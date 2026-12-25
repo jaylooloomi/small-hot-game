@@ -7,7 +7,7 @@
 | 階段 | 負責 | 狀態 | 成果 |
 |---|---|---|---|
 | 做 / 不做、範圍、停損 | 產品經理 | ✅ 完成 | [product-brief.md](product-brief.md) |
-| 玩法規格 v1 | 遊戲企劃 | ✅ 完成，簽入中 | docs/game-spec-cat.md（待簽入） |
+| 玩法規格 v1 | 遊戲企劃 | ✅ 完成 | [game-spec-cat.md](game-spec-cat.md) |
 | 第一關線框（選定 A 中軸近景） | 設計師 | ✅ 完成，在分支 level-one-mobile-wireframes 待合併 | [線框圖](https://github.com/jaylooloomi/small-hot-game/blob/level-one-mobile-wireframes/docs/design/paw-v1.png)・[HTML](https://github.com/jaylooloomi/small-hot-game/blob/level-one-mobile-wireframes/docs/design/paw-v1.html)・[說明](https://github.com/jaylooloomi/small-hot-game/blob/level-one-mobile-wireframes/docs/design/README.md) |
 | 視覺方向：Three.js 寫實（五張概念圖） | 設計師 | ✅ 主人已指定 | [product-brief.md 第 8 節](product-brief.md) |
 | 高擬真設計稿 / 原型 | 設計師 | 🔄 進行中 | — |
