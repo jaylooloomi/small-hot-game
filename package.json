@@ -1,0 +1,29 @@
+{
+  "name": "paw-ty-crasher-realistic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "喵的破壞王（Paw-ty Crasher）— 寫實即時 3D 視覺驗證（Phase 1: Scene 01）",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit",
+    "optimize-assets": "node scripts/optimize-assets.mjs"
+  },
+  "dependencies": {
+    "meshoptimizer": "^0.24.0",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.1.0",
+    "@gltf-transform/core": "^4.1.0",
+    "@gltf-transform/extensions": "^4.1.0",
+    "@gltf-transform/functions": "^4.1.0",
+    "@types/three": "^0.172.0",
+    "sharp": "^0.34.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}

@@ -1,14 +1,25 @@
-# 別回頭！Don't Look Back
+# 別回頭！Don't Look Back — 喵的破壞王（寫實 3D 版 Phase 1）
 
-趁對方不注意偷偷做壞事的網頁一分鐘小遊戲系列，共用同一套「躲視線引擎」。
+本分支（`feat/realistic-phase1-scene01`）為**第一階段：Scene 01 寫實視覺驗證**，以 [docs/concept/01-opening.png](docs/concept/01-opening.png) 為最高視覺基準，使用真實即時 WebGL 2 3D 場景、合法 CC0 Meshopt 壓縮骨骼 GLB 模型、PBR 物理材質、HDRI 環境光、ACES Filmic 色調映射與 Bloom 後處理建置。
 
-- 喵的破壞王（Paw-ty Crasher）：你是貓，趁主人轉頭把桌上東西推下去。（第一款）
-- 上課偷吃（Snack Sneak）：老師轉身寫黑板時偷吃零食，咬太大聲會被抓。（第二款）
+## 快速啟動與建置
 
-詳細做法見 [docs/product-brief.md](docs/product-brief.md)。
+```bash
+npm install
+npm run dev       # 啟動本機開發伺服器（建議使用 9:16 手機直式或開發者工具行動裝置模式檢視）
+npm run typecheck # TypeScript 嚴格型別檢查
+npm run build     # 正式打包至 dist/
+```
 
-## 題材研究
+### 檢視模式與快捷鍵
 
-- [docs/ideas.md](docs/ideas.md)：30 個題材總表與篩選五關（3 秒鉤子、全球共同經驗、一指操作、可截圖比較數字、失敗也好笑）。
-- [docs/shortlist.md](docs/shortlist.md)：主人挑選清單（第 1 款貓的復仇、第 2 款上課偷吃零食），含候補與暫緩。
-- [docs/reference-zangeki-tofu.md](docs/reference-zangeki-tofu.md)：參考作《斬撃豆腐》的玩法、爆紅原因、技術棧與宣傳方式。
+- **按住螢幕 / 滑鼠左鍵 / 空白鍵**：即時預覽橘貓伸掌靠近並輕推黃色馬克杯的骨骼動畫反應。
+- **按 `D` 鍵或於網址列加上 `?debug=1`**：開啟即時效能監控面板（FPS、Draw Calls、Triangles、Geometries/Textures、JS Heap）並即時切換 `High / Med / Low` 畫質分級。
+- **重新壓縮與校準 3D 資產**：`npm run optimize-assets`（執行 `scripts/optimize-assets.mjs`）。
+
+## 視覺驗證與授權文件
+
+- [docs/design/phase1-visual-verification.md](docs/design/phase1-visual-verification.md)：第一階段並排渲染對照、實機效能數據、與概念圖視覺差距分析與第二階段改善方案。
+- [docs/design/scene01-comparison.png](docs/design/scene01-comparison.png)：`01-opening.png` 與實機即時渲染並排對照圖。
+- [docs/assets.md](docs/assets.md)：所有採用之 CC0 模型／貼圖／HDRI 授權清單，以及免費與付費寫實角色升級評估。
+- [docs/product-brief.md](docs/product-brief.md) / [docs/game-spec-cat.md](docs/game-spec-cat.md)：產品說明與玩法規格 v1。
