@@ -140,3 +140,15 @@ worker/          # Cloudflare Workers：提交分數、驗算、排名查詢
 - Push Pussy：https://rawg.io/games/push-pussy
 - Teacher is Coming!：https://rivenducks.itch.io/teacher-is-coming
 - Goofy Learning：https://ricky5650.itch.io/goofy-learning
+
+## 8. 視覺方向（2026-12-25 主人指定）
+
+主人指定以 **Three.js 寫實風格** 開發，撤下先前三款風格方案。以下五張為 ChatGPT 生成的**概念參考圖，不是實機截圖**；實作時花瓶的尺寸與材質需統一。
+
+| 順序 | 場景 | 圖 |
+|---|---|---|
+| 1 | 開場 | ![開場](concept/01-opening.png) |
+| 2 | 推杯 | ![推杯](concept/02-push-cup.png) |
+| 3 | 主人轉頭預兆 | ![轉頭預兆](concept/03-turn-warning.png) |
+| 4 | 及時舔爪裝乖 | ![及時舔爪](concept/04-lick-paw.png) |
+| 5 | 另一局被抓 | ![被抓](concept/05-caught.png) |
