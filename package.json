@@ -1,0 +1,23 @@
+{
+  "name": "paw-ty-crasher",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "別回頭！Don't Look Back — 喵的破壞王 (Paw-ty Crasher)",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.172.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^3.0.5"
+  }
+}

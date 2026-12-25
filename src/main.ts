@@ -1,0 +1,765 @@
+import './style.css';
+import {
+  EngineEvent,
+  EngineSnapshot,
+  HideSightEngine,
+  generateSeed,
+} from './engine';
+import {
+  LOCALES,
+  Locale,
+  detectInitialLocale,
+  formatSkinScore,
+  getSkinTitle,
+} from './i18n/locales';
+import { SKIN_REGISTRY, resolveSkinFromQuery } from './skins/registry';
+import { GameSceneAdapter, GameSkinDefinition, SkinItemVisual } from './skins/types';
+import { trackEvent } from './ui/analytics';
+import { GameSoundEngine } from './ui/audio';
+import {
+  RankingResponse,
+  getPersonalBest,
+  submitRoundAndRank,
+} from './ui/ranking';
+import { ShareCardInput, downloadShareCard } from './ui/shareCard';
+
+const LOCALE_ORDER: Locale[] = ['zh-TW', 'en', 'ja'];
+const LOCALE_LABELS: Record<Locale, string> = {
+  'zh-TW': '繁中',
+  en: 'EN',
+  ja: '日本語',
+};
+
+class DontLookBackApp {
+  private skin: GameSkinDefinition;
+  private locale: Locale = detectInitialLocale();
+  private engine: HideSightEngine;
+  private sound = new GameSoundEngine();
+  private scene: GameSceneAdapter;
+
+  private pointerHeld = false;
+  private keyHeld = false;
+  private endedAtMs = 0;
+  private fakeoutBannerUntil = 0;
+  private slowMoUntil = 0;
+  private lastRanking: RankingResponse | null = null;
+  private lastShareCardInput: ShareCardInput | null = null;
+  private lastRenderedItemId = '';
+  private lastRenderedNextId = '';
+  private lastRenderedScore = -1;
+  private lastFrameTime = performance.now();
+  private toastTimer: number | null = null;
+
+  // DOM refs
+  private stageEl: HTMLElement;
+  private uiLayer: HTMLElement;
+  private vignetteEl!: HTMLElement;
+  private fxLayer!: HTMLElement;
+  private hudScoreEl!: HTMLElement;
+  private damagePillEl!: HTMLElement;
+  private hudItemsEl!: HTMLElement;
+  private hudTimerEl!: HTMLElement;
+  private hudPhaseEl!: HTMLElement;
+  private watcherBannerEl!: HTMLElement;
+  private bottomHudEl!: HTMLElement;
+  private triggerBarWrapEl!: HTMLElement;
+  private triggerBarLabelEl!: HTMLElement;
+  private triggerBarFillEl!: HTMLElement;
+  private itemCardEl!: HTMLElement;
+  private itemEmojiEl!: HTMLElement;
+  private itemNameEl!: HTMLElement;
+  private itemTierEl!: HTMLElement;
+  private itemPriceEl!: HTMLElement;
+  private nextItemPillEl!: HTMLElement;
+  private progressFillEl!: HTMLElement;
+  private actionHintEl!: HTMLElement;
+  private btnMuteEl!: HTMLButtonElement;
+  private btnLangEl!: HTMLButtonElement;
+  private startOverlayEl!: HTMLElement;
+  private resultOverlayEl!: HTMLElement;
+  private toastEl!: HTMLElement;
+
+  constructor(initialSkin: GameSkinDefinition) {
+    this.skin = initialSkin;
+    this.engine = new HideSightEngine(this.skin.engineConfig);
+
+    const stage = document.getElementById('stage-container');
+    const ui = document.getElementById('ui-layer');
+    if (!stage || !ui) {
+      throw new Error('Missing #stage-container or #ui-layer');
+    }
+    this.stageEl = stage;
+    this.uiLayer = ui;
+
+    this.scene = this.skin.createScene(this.stageEl, (spec) => {
+      this.sound.playImpact(spec.soundKind);
+    });
+
+    this.mountUI();
+    this.bindInputs();
+    this.renderLocalizedStaticCopy();
+    this.syncHud(this.engine.getSnapshot());
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private switchSkin(nextSkin: GameSkinDefinition): void {
+    if (nextSkin.id === this.skin.id) return;
+    this.scene.dispose();
+    this.skin = nextSkin;
+    this.engine = new HideSightEngine(this.skin.engineConfig);
+    this.scene = this.skin.createScene(this.stageEl, (spec) => {
+      this.sound.playImpact(spec.soundKind);
+    });
+    this.pointerHeld = false;
+    this.keyHeld = false;
+    this.lastRenderedItemId = '';
+    this.lastRenderedNextId = '';
+    this.lastRenderedScore = -1;
+    this.lastRanking = null;
+
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      if (nextSkin.id === 'cat') {
+        url.searchParams.delete('skin');
+      } else {
+        url.searchParams.set('skin', nextSkin.id);
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    this.startOverlayEl.classList.remove('hidden');
+    this.resultOverlayEl.classList.add('hidden');
+    this.bottomHudEl.classList.add('hidden');
+    this.renderLocalizedStaticCopy();
+    this.syncHud(this.engine.getSnapshot());
+  }
+
+  private mountUI(): void {
+    this.uiLayer.innerHTML = `
+      <div class="tension-vignette" id="tension-vignette"></div>
+      <div class="fx-layer" id="fx-layer"></div>
+
+      <header class="top-bar">
+        <div class="hud-stats">
+          <div class="damage-pill" id="damage-pill">
+            <span class="damage-label" id="hud-damage-label"></span>
+            <span class="damage-value" id="hud-score">NT$0</span>
+          </div>
+          <div class="items-chip" id="hud-items">💥 0</div>
+        </div>
+
+        <div class="timer-wrap">
+          <div class="timer-pill" id="hud-timer">60.0</div>
+          <div class="phase-badge" id="hud-phase"></div>
+        </div>
+      </header>
+
+      <div class="top-controls">
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Sound">🔊</button>
+        <button type="button" class="icon-btn" id="btn-lang" aria-label="Switch Language"></button>
+      </div>
+
+      <div class="watcher-banner-wrap">
+        <div class="watcher-banner" id="hud-watcher-banner" role="status" aria-live="polite"></div>
+      </div>
+
+      <footer class="bottom-hud hidden" id="bottom-hud">
+        <div class="trigger-bar-wrap hidden" id="hud-trigger-wrap">
+          <span class="trigger-label" id="hud-trigger-label">🔊</span>
+          <div class="trigger-track">
+            <div class="trigger-fill" id="hud-trigger-fill"></div>
+          </div>
+        </div>
+
+        <div class="item-card" id="hud-item-card">
+          <div class="item-row">
+            <div class="item-title-group">
+              <span class="item-emoji" id="hud-item-emoji">☕</span>
+              <span class="item-name" id="hud-item-name"></span>
+              <span class="item-tier-tag" id="hud-item-tier" style="display:none"></span>
+            </div>
+            <span class="item-price" id="hud-item-price"></span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="hud-progress-fill"></div>
+          </div>
+          <div class="next-item-row">
+            <span class="next-item-pill" id="hud-next-item"></span>
+          </div>
+        </div>
+        <div class="action-hint" id="hud-action-hint"></div>
+      </footer>
+
+      <section class="overlay-backdrop start-backdrop" id="start-overlay" aria-label="Start Screen">
+        <div class="start-card">
+          <div class="series-kicker" id="start-series"></div>
+          <h1 class="game-title" id="start-title"></h1>
+          <p class="game-subtitle" id="start-subtitle"></p>
+          <div class="rules-list">
+            <div class="rule-item"><span class="rule-icon">🐾</span><span id="rule-hold"></span></div>
+            <div class="rule-item"><span class="rule-icon">😇</span><span id="rule-release"></span></div>
+          </div>
+          <div class="best-strip" id="start-best" style="display:none"></div>
+          <button type="button" class="primary-btn" id="btn-start"></button>
+          <button type="button" class="skin-swap-btn" id="btn-switch-skin"></button>
+        </div>
+      </section>
+
+      <section class="overlay-backdrop result-backdrop hidden" id="result-overlay" aria-label="Result Screen">
+        <div class="result-card" id="result-modal"></div>
+      </section>
+
+      <div class="toast" id="toast" role="status"></div>
+    `;
+
+    this.vignetteEl = document.getElementById('tension-vignette')!;
+    this.fxLayer = document.getElementById('fx-layer')!;
+    this.hudScoreEl = document.getElementById('hud-score')!;
+    this.damagePillEl = document.getElementById('damage-pill')!;
+    this.hudItemsEl = document.getElementById('hud-items')!;
+    this.hudTimerEl = document.getElementById('hud-timer')!;
+    this.hudPhaseEl = document.getElementById('hud-phase')!;
+    this.watcherBannerEl = document.getElementById('hud-watcher-banner')!;
+    this.bottomHudEl = document.getElementById('bottom-hud')!;
+    this.triggerBarWrapEl = document.getElementById('hud-trigger-wrap')!;
+    this.triggerBarLabelEl = document.getElementById('hud-trigger-label')!;
+    this.triggerBarFillEl = document.getElementById('hud-trigger-fill')!;
+    this.itemCardEl = document.getElementById('hud-item-card')!;
+    this.itemEmojiEl = document.getElementById('hud-item-emoji')!;
+    this.itemNameEl = document.getElementById('hud-item-name')!;
+    this.itemTierEl = document.getElementById('hud-item-tier')!;
+    this.itemPriceEl = document.getElementById('hud-item-price')!;
+    this.nextItemPillEl = document.getElementById('hud-next-item')!;
+    this.progressFillEl = document.getElementById('hud-progress-fill')!;
+    this.actionHintEl = document.getElementById('hud-action-hint')!;
+    this.btnMuteEl = document.getElementById('btn-mute') as HTMLButtonElement;
+    this.btnLangEl = document.getElementById('btn-lang') as HTMLButtonElement;
+    this.startOverlayEl = document.getElementById('start-overlay')!;
+    this.resultOverlayEl = document.getElementById('result-overlay')!;
+    this.toastEl = document.getElementById('toast')!;
+
+    document.getElementById('btn-start')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.startRound();
+    });
+
+    document.getElementById('btn-switch-skin')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const target = this.skin.id === 'cat' ? SKIN_REGISTRY.snack : SKIN_REGISTRY.cat;
+      this.switchSkin(target);
+    });
+
+    this.btnMuteEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const muted = this.sound.toggleMute();
+      this.btnMuteEl.textContent = muted ? '🔇' : '🔊';
+    });
+
+    this.btnLangEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = LOCALE_ORDER.indexOf(this.locale);
+      this.locale = LOCALE_ORDER[(idx + 1) % LOCALE_ORDER.length];
+      window.localStorage.setItem('pawty_locale', this.locale);
+      trackEvent('locale_change', { locale: this.locale });
+      this.renderLocalizedStaticCopy();
+      this.lastRenderedItemId = '';
+      this.lastRenderedNextId = '';
+      this.lastRenderedScore = -1;
+      const snap = this.engine.getSnapshot();
+      this.syncHud(snap);
+      if (snap.status === 'ended' && this.lastRanking) {
+        this.renderResultModal(snap, this.lastRanking);
+      }
+    });
+  }
+
+  private bindInputs(): void {
+    const syncActing = () => {
+      const next = this.pointerHeld || this.keyHeld;
+      const prev = this.engine.getSnapshot().acting;
+      this.engine.setActing(next);
+      if (prev && !next && this.engine.getSnapshot().status === 'playing') {
+        this.sound.playInnocent();
+      }
+    };
+
+    const releaseAll = () => {
+      this.pointerHeld = false;
+      this.keyHeld = false;
+      syncActing();
+    };
+
+    this.stageEl.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (this.engine.getSnapshot().status !== 'playing') return;
+      e.preventDefault();
+      this.sound.unlock();
+      this.pointerHeld = true;
+      syncActing();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!this.pointerHeld) return;
+      this.pointerHeld = false;
+      syncActing();
+    });
+
+    window.addEventListener('pointercancel', releaseAll);
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) releaseAll();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      const isActionKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
+      if (!isActionKey) return;
+      e.preventDefault();
+      if (e.repeat) return;
+
+      const status = this.engine.getSnapshot().status;
+      if (status === 'idle') {
+        this.startRound();
+        return;
+      }
+      if (status === 'ended') {
+        // 1.0s input lock per docs/game-spec-cat.md §2 so players don't accidentally skip the ending
+        if (performance.now() - this.endedAtMs > 1_000) {
+          this.startRound();
+        }
+        return;
+      }
+
+      this.sound.unlock();
+      this.keyHeld = true;
+      syncActing();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const isActionKey = e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW';
+      if (!isActionKey) return;
+      if (!this.keyHeld) return;
+      this.keyHeld = false;
+      syncActing();
+    });
+  }
+
+  private renderLocalizedStaticCopy(): void {
+    const t = LOCALES[this.locale][this.skin.id];
+    document.title = `${t.title} — ${t.seriesTag}`;
+    this.btnLangEl.textContent = LOCALE_LABELS[this.locale];
+    document.getElementById('hud-damage-label')!.textContent = t.scoreLabel;
+    this.hudPhaseEl.textContent = t.phaseSprint;
+    document.getElementById('start-series')!.textContent = t.seriesTag;
+    document.getElementById('start-title')!.textContent = t.title;
+    document.getElementById('start-subtitle')!.textContent = t.subtitle;
+    document.getElementById('rule-hold')!.textContent = t.howToHold;
+    document.getElementById('rule-release')!.textContent = t.howToRelease;
+    document.getElementById('btn-start')!.textContent = t.startButton;
+    document.getElementById('btn-switch-skin')!.textContent = t.switchSkinLabel;
+
+    if (this.skin.engineConfig.triggerBar?.enabled && t.triggerBarLabel) {
+      this.triggerBarWrapEl.classList.remove('hidden');
+      this.triggerBarLabelEl.textContent = t.triggerBarLabel;
+    } else {
+      this.triggerBarWrapEl.classList.add('hidden');
+    }
+
+    const best = getPersonalBest(this.skin.id);
+    const bestEl = document.getElementById('start-best')!;
+    if (best > 0) {
+      bestEl.style.display = 'block';
+      const colon = this.locale === 'en' ? ': ' : '：';
+      bestEl.textContent = `🏆 ${t.bestLabel}${colon}${formatSkinScore(best, this.skin.id, this.locale)}`;
+    } else {
+      bestEl.style.display = 'none';
+    }
+  }
+
+  private startRound(): void {
+    this.sound.unlock();
+    this.pointerHeld = false;
+    this.keyHeld = false;
+    this.fakeoutBannerUntil = 0;
+    this.slowMoUntil = 0;
+    this.lastRanking = null;
+    this.lastShareCardInput = null;
+    this.lastRenderedItemId = '';
+    this.lastRenderedNextId = '';
+    this.lastRenderedScore = -1;
+
+    this.scene.clearFallingFX();
+    const seed = generateSeed();
+    const initEvents = this.engine.start(seed);
+    this.handleEngineEvents(initEvents);
+
+    this.startOverlayEl.classList.add('hidden');
+    this.resultOverlayEl.classList.add('hidden');
+    this.bottomHudEl.classList.remove('hidden');
+    this.vignetteEl.className = 'tension-vignette';
+    this.watcherBannerEl.className = 'watcher-banner';
+
+    trackEvent('round_start', { locale: this.locale, skin: this.skin.id });
+    this.syncHud(this.engine.getSnapshot());
+  }
+
+  private loop(now: number): void {
+    const rawDelta = Math.min(60, Math.max(0, now - this.lastFrameTime));
+    this.lastFrameTime = now;
+
+    // Subtle 0.3s dramatic slow-mo polish on Close Call ("千鈞一髮")
+    const visualDelta = now < this.slowMoUntil ? rawDelta * 0.45 : rawDelta;
+
+    const events = this.engine.update(rawDelta);
+    if (events.length > 0) {
+      this.handleEngineEvents(events);
+    }
+
+    const snap = this.engine.getSnapshot();
+    if (snap.status === 'playing' && snap.acting && snap.spawnCooldownMs === 0) {
+      this.sound.playActionTick(snap.itemProgress, this.skin.id === 'snack');
+    }
+
+    this.scene.render(visualDelta / 1000, snap);
+    this.syncHud(snap);
+
+    requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private handleEngineEvents(events: EngineEvent[]): void {
+    const t = LOCALES[this.locale][this.skin.id];
+    const snap = this.engine.getSnapshot();
+
+    for (const ev of events) {
+      if (ev.type === 'watcher_state_change') {
+        if (ev.to === 'tell') {
+          this.sound.playTell(ev.tellVariant, snap.phase, ev.isDoubleCheck);
+        } else if (
+          (ev.from === 'tell' && ev.to === 'work' && ev.turnOutcome === 'fakeout') ||
+          (ev.from === 'turning' && ev.to === 'return' && ev.turnOutcome === 'fake_turn')
+        ) {
+          this.sound.playFakeout();
+          this.fakeoutBannerUntil = performance.now() + 750;
+        } else if (ev.to === 'look') {
+          this.sound.playLook();
+        }
+      } else if (ev.type === 'item_completed') {
+        this.scene.launchCompletedItem(ev.item.id);
+        const isBig = ev.item.tier === 'jackpot' || ev.item.tier === 'rare';
+        this.spawnFloatPop(
+          `+${formatSkinScore(ev.value, this.skin.id, this.locale)}!`,
+          isBig ? 'kind-jackpot' : 'kind-score',
+          64,
+          48
+        );
+        this.damagePillEl.classList.remove('pop');
+        void this.damagePillEl.offsetWidth;
+        this.damagePillEl.classList.add('pop');
+        setTimeout(() => this.damagePillEl.classList.remove('pop'), 150);
+      } else if (ev.type === 'close_call') {
+        this.sound.playCloseCall();
+        this.slowMoUntil = performance.now() + 300;
+        this.spawnFloatPop(t.closeCall, 'kind-close', 38, 38);
+      } else if (ev.type === 'game_ended') {
+        this.endedAtMs = performance.now();
+        this.pointerHeld = false;
+        this.keyHeld = false;
+        if (ev.reason === 'caught') {
+          this.sound.playCaught();
+          this.scene.triggerCaughtShake();
+        } else {
+          this.sound.playVictory();
+        }
+        void this.showResultFlow(this.engine.getSnapshot());
+      }
+    }
+  }
+
+  private syncHud(snap: EngineSnapshot): void {
+    const t = LOCALES[this.locale][this.skin.id];
+
+    if (snap.score !== this.lastRenderedScore) {
+      this.lastRenderedScore = snap.score;
+      this.hudScoreEl.textContent = formatSkinScore(snap.score, this.skin.id, this.locale);
+      this.hudItemsEl.textContent = `💥 ${t.itemsUnit(snap.itemsCompleted)}`;
+    }
+
+    const sec = (snap.remainingMs / 1000).toFixed(1);
+    this.hudTimerEl.textContent = sec;
+    const isUrgent = snap.status === 'playing' && snap.remainingMs <= 20_000;
+    this.hudTimerEl.classList.toggle('is-urgent', isUrgent);
+    this.hudPhaseEl.classList.toggle('visible', isUrgent);
+
+    // Optional trigger bar (e.g. chewing noise in Snack Sneak)
+    if (this.skin.engineConfig.triggerBar?.enabled) {
+      const noisePct = Math.round(snap.triggerLevel * 100);
+      this.triggerBarFillEl.style.width = `${noisePct}%`;
+      this.triggerBarFillEl.classList.toggle('is-danger', noisePct >= 70);
+    }
+
+    // Watcher vignette & telegraph banner
+    if (snap.status === 'playing') {
+      const isWarn = snap.watcherState === 'tell' || snap.watcherState === 'turning';
+      this.vignetteEl.className =
+        snap.watcherState === 'look'
+          ? 'tension-vignette is-looking'
+          : isWarn
+            ? 'tension-vignette is-warning'
+            : 'tension-vignette';
+
+      if (isWarn) {
+        this.watcherBannerEl.textContent = t.tellLabels[snap.tellVariant] ?? t.warnDefault;
+        this.watcherBannerEl.className = 'watcher-banner visible state-warning';
+      } else if (snap.watcherState === 'look') {
+        this.watcherBannerEl.textContent = t.lookText;
+        this.watcherBannerEl.className = 'watcher-banner visible state-looking';
+      } else if (performance.now() < this.fakeoutBannerUntil) {
+        this.watcherBannerEl.textContent = t.fakeoutText;
+        this.watcherBannerEl.className = 'watcher-banner visible state-fakeout';
+      } else {
+        this.watcherBannerEl.className = 'watcher-banner';
+      }
+    } else {
+      this.vignetteEl.className =
+        snap.status === 'ended' && snap.endReason === 'caught'
+          ? 'tension-vignette is-looking'
+          : 'tension-vignette';
+      this.watcherBannerEl.className = 'watcher-banner';
+    }
+
+    const spec: SkinItemVisual | undefined = this.skin.itemMap.get(snap.currentItem.id);
+    if (spec && this.lastRenderedItemId !== spec.id) {
+      this.lastRenderedItemId = spec.id;
+      this.itemEmojiEl.textContent = spec.emoji;
+      this.itemNameEl.textContent = t.items[spec.id] ?? spec.id;
+      this.itemPriceEl.textContent = formatSkinScore(spec.value, this.skin.id, this.locale);
+      this.itemCardEl.className = `item-card tier-${spec.tier}`;
+
+      if (spec.tier === 'jackpot') {
+        this.itemTierEl.style.display = 'inline-block';
+        this.itemTierEl.className = 'item-tier-tag';
+        this.itemTierEl.textContent = t.jackpotTag;
+      } else if (spec.tier === 'rare') {
+        this.itemTierEl.style.display = 'inline-block';
+        this.itemTierEl.className = 'item-tier-tag rare';
+        this.itemTierEl.textContent = t.rareTag;
+      } else {
+        this.itemTierEl.style.display = 'none';
+      }
+    }
+
+    const nextSpec = this.skin.itemMap.get(snap.nextItem.id);
+    if (nextSpec && this.lastRenderedNextId !== nextSpec.id) {
+      this.lastRenderedNextId = nextSpec.id;
+      const colon = this.locale === 'en' ? ': ' : '：';
+      const nextName = t.items[nextSpec.id] ?? nextSpec.id;
+      this.nextItemPillEl.textContent = `${t.nextLabel}${colon}${nextSpec.emoji} ${nextName} (${formatSkinScore(nextSpec.value, this.skin.id, this.locale)})`;
+    }
+
+    const pct = Math.round(snap.itemProgress * 100);
+    this.progressFillEl.style.width = `${pct}%`;
+    this.progressFillEl.classList.toggle('near-edge', pct >= 68);
+
+    if (snap.status === 'playing') {
+      if (snap.acting) {
+        this.actionHintEl.textContent = t.hintActing;
+        this.actionHintEl.className = 'action-hint is-pushing';
+      } else if (snap.watcherState === 'look') {
+        this.actionHintEl.textContent = t.hintInnocent;
+        this.actionHintEl.className = 'action-hint is-innocent';
+      } else {
+        this.actionHintEl.textContent = t.hintHold;
+        this.actionHintEl.className = 'action-hint';
+      }
+    }
+  }
+
+  private spawnFloatPop(text: string, kind: string, leftPct: number, topPct: number): void {
+    const el = document.createElement('div');
+    el.className = `float-pop ${kind}`;
+    el.textContent = text;
+    el.style.left = `${leftPct + (Math.random() - 0.5) * 8}%`;
+    el.style.top = `${topPct + (Math.random() - 0.5) * 5}%`;
+    this.fxLayer.appendChild(el);
+    setTimeout(() => el.remove(), 980);
+  }
+
+  private async showResultFlow(snap: EngineSnapshot): Promise<void> {
+    this.bottomHudEl.classList.add('hidden');
+    const escaped = snap.endReason === 'timeout';
+    const endingKey = escaped ? 'perfect_escape' : snap.failEndingId;
+
+    // 1.1s comedic beat so player sees owner eye-contact freeze + picking up the innocent cat!
+    const beatMs = escaped ? 550 : 1_100;
+    const [ranking] = await Promise.all([
+      submitRoundAndRank({
+        skin: this.skin,
+        seed: snap.seed,
+        inputs: this.engine.getInputLog(),
+        endingKey,
+      }),
+      new Promise((resolve) => setTimeout(resolve, beatMs)),
+    ]);
+
+    this.lastRanking = ranking;
+    this.renderLocalizedStaticCopy();
+    this.renderResultModal(snap, ranking);
+    this.resultOverlayEl.classList.remove('hidden');
+
+    trackEvent('round_end', {
+      skin: this.skin.id,
+      score: ranking.verifiedScore,
+      items: snap.itemsCompleted,
+      escaped,
+      percentile: ranking.percentile,
+    });
+  }
+
+  private renderResultModal(snap: EngineSnapshot, ranking: RankingResponse): void {
+    const t = LOCALES[this.locale][this.skin.id];
+    const escaped = snap.endReason === 'timeout';
+    const failCopy = !escaped && snap.failEndingId ? t.endings[snap.failEndingId] : undefined;
+
+    const endingEmoji = escaped ? '😼' : (failCopy?.emoji ?? '🙀');
+    const endingTitle = escaped ? t.escapeTitle : (failCopy?.title ?? t.caughtHeader);
+    const endingDesc = escaped ? t.escapeDesc : (failCopy?.desc ?? '');
+    const endingKicker = escaped ? t.escapeBadge : (failCopy?.badge ?? t.caughtHeader);
+    const titleRank = getSkinTitle(ranking.verifiedScore, this.skin.id, this.locale);
+
+    const counts = new Map<string, number>();
+    for (const id of snap.completedItemIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+    const grouped = [...counts.entries()]
+      .map(([id, count]) => ({ spec: this.skin.itemMap.get(id), count }))
+      .filter((r): r is { spec: SkinItemVisual; count: number } => Boolean(r.spec))
+      .sort((a, b) => b.spec.value - a.spec.value);
+
+    const receiptHtml =
+      grouped.length === 0
+        ? `<div class="receipt-chip">${t.noItemsText}</div>`
+        : grouped
+            .map(
+              (r) =>
+                `<span class="receipt-chip">${r.spec.emoji} ${t.items[r.spec.id] ?? r.spec.id} ×${r.count}</span>`
+            )
+            .join('');
+
+    const colon = this.locale === 'en' ? ': ' : '：';
+    const countryHtml = ranking.countryBenchmarks
+      .map(
+        (c) =>
+          `<span class="country-item">${c.flag} ${c.names[this.locale]} ${formatSkinScore(c.avgScore, this.skin.id, this.locale)}</span>`
+      )
+      .join('');
+
+    this.lastShareCardInput = {
+      skinId: this.skin.id,
+      locale: this.locale,
+      score: ranking.verifiedScore,
+      itemsCompleted: snap.itemsCompleted,
+      completedItemIds: snap.completedItemIds,
+      itemMap: this.skin.itemMap,
+      closeCalls: snap.closeCalls,
+      percentile: ranking.percentile,
+      escaped,
+      endingEmoji,
+      endingTitle,
+    };
+
+    const modal = document.getElementById('result-modal')!;
+    modal.innerHTML = `
+      <div class="result-header">
+        <div class="ending-avatar ${escaped ? 'is-escaped' : ''}">${endingEmoji}</div>
+        <div class="ending-meta">
+          <div class="ending-tag-row">
+            <span class="ending-kicker ${escaped ? 'is-escaped' : ''}">${endingKicker}</span>
+            <span class="ending-collection">
+              ${t.endingProgress(ranking.collectedEndings.length, this.skin.totalEndingsCount)}
+              ${ranking.isNewEnding ? `<strong class="new-badge">${t.newEndingTag}</strong>` : ''}
+            </span>
+          </div>
+          <h2 class="ending-title">${endingTitle}</h2>
+          <p class="ending-desc">${endingDesc}</p>
+        </div>
+      </div>
+
+      <div class="result-hero">
+        <div class="result-hero-label">
+          ${t.totalScoreLabel}
+          ${snap.perfectEscapeBonusApplied ? ` · ${t.perfectBonusTag}` : ''}
+          ${ranking.isNewBest ? ' ✨ NEW BEST!' : ''}
+        </div>
+        <div class="result-hero-amount" id="result-damage-value">${formatSkinScore(ranking.verifiedScore, this.skin.id, this.locale)}</div>
+        <div class="title-rank-pill">🏷️ ${titleRank}</div>
+        <div class="result-substats">
+          <span>💥 ${t.itemsCountLabel(snap.itemsCompleted)}</span>
+          <span>·</span>
+          <span>⚡ ${t.closeCallsLabel(snap.closeCalls)}</span>
+        </div>
+        <div class="percentile-banner">${t.percentileText(ranking.percentile)}</div>
+        <div class="country-strip"><span class="country-label">${t.countryAvgLabel}${colon}</span>${countryHtml}</div>
+      </div>
+
+      <div class="receipt-box">
+        <div class="receipt-heading">🧾 ${t.receiptTitle}</div>
+        <div class="receipt-items">${receiptHtml}</div>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" class="primary-btn" id="btn-play-again">${t.playAgain}</button>
+        <div class="secondary-row">
+          <button type="button" class="secondary-btn" id="btn-save-card">📸 ${t.saveCard}</button>
+          <button type="button" class="secondary-btn" id="btn-copy-share">🔗 ${t.copyShare}</button>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-play-again')!.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.startRound();
+    });
+
+    document.getElementById('btn-save-card')!.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!this.lastShareCardInput) return;
+      const ok = await downloadShareCard(this.lastShareCardInput);
+      if (ok) {
+        trackEvent('share_card_download', { score: ranking.verifiedScore, skin: this.skin.id });
+        this.showToast(t.cardSavedToast);
+      }
+    });
+
+    document.getElementById('btn-copy-share')!.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const shareText = t.shareTemplate(
+        formatSkinScore(ranking.verifiedScore, this.skin.id, this.locale),
+        snap.itemsCompleted,
+        ranking.percentile,
+        escaped
+      );
+      const url = typeof window !== 'undefined' ? window.location.href : '';
+      const fullText = `${shareText}\n${url}`;
+
+      try {
+        if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
+          await navigator.share({ title: t.title, text: shareText, url });
+        } else if (navigator.clipboard) {
+          await navigator.clipboard.writeText(fullText);
+        }
+        trackEvent('share_copy', { score: ranking.verifiedScore, skin: this.skin.id });
+        this.showToast(t.copiedToast);
+      } catch {
+        this.showToast(t.copiedToast);
+      }
+    });
+  }
+
+  private showToast(msg: string): void {
+    this.toastEl.textContent = msg;
+    this.toastEl.classList.add('visible');
+    if (this.toastTimer !== null) window.clearTimeout(this.toastTimer);
+    this.toastTimer = window.setTimeout(() => {
+      this.toastEl.classList.remove('visible');
+    }, 2400);
+  }
+}
+
+new DontLookBackApp(resolveSkinFromQuery());
