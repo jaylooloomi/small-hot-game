@@ -102,7 +102,7 @@ export const CAT_ITEMS: readonly SkinItemVisual[] = [
   },
   {
     id: 'succulent',
-    emoji: '🪴',
+    emoji: '🌿',
     value: 800,
     pushDurationMs: 1_200,
     tier: 'common',

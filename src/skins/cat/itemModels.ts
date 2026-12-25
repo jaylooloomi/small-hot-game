@@ -1,12 +1,34 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { createCeramicBumpTexture, createMonitorScreenTexture } from './proceduralMaps';
 
-function mat(
+export interface PreloadedItemModels {
+  eraser?: THREE.Group;
+  vase?: THREE.Group;
+  succulent?: THREE.Group;
+  laptop?: THREE.Group;
+}
+
+let cachedBump: THREE.CanvasTexture | null = null;
+let cachedScreen: THREE.CanvasTexture | null = null;
+
+function getBump(): THREE.CanvasTexture {
+  if (!cachedBump) cachedBump = createCeramicBumpTexture();
+  return cachedBump;
+}
+
+function getScreen(): THREE.CanvasTexture {
+  if (!cachedScreen) cachedScreen = createMonitorScreenTexture();
+  return cachedScreen;
+}
+
+function pbr(
   color: number,
-  roughness = 0.45,
+  roughness = 0.35,
   metalness = 0.05,
-  extra?: THREE.MeshStandardMaterialParameters
-): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+  extra?: THREE.MeshPhysicalMaterialParameters
+): THREE.MeshPhysicalMaterial {
+  return new THREE.MeshPhysicalMaterial({
     color,
     roughness,
     metalness,
@@ -25,354 +47,428 @@ function enableShadows(group: THREE.Object3D): THREE.Group {
 }
 
 /**
- * Procedural 3D models for all 11 Paw-ty Crasher items (docs/game-spec-cat.md §6.1).
- * Easy to replace with glTF loaders later without touching engine or scene logic.
+ * Hero glazed mustard-yellow stoneware coffee mug matching docs/concept/01-opening.png & 02-push-cup.png.
+ * Metric scale: ~0.106m tall, thick rounded rim, left-facing D-handle, glossy clearcoat, dark brewed coffee.
  */
-export function createCatItemMesh(itemId: string): THREE.Group {
+export function createRealisticYellowMug(): THREE.Group {
+  const mug = new THREE.Group();
+  mug.name = 'YellowCeramicMug';
+
+  const ceramicMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#d89c1d'),
+    roughness: 0.2,
+    metalness: 0.02,
+    clearcoat: 0.92,
+    clearcoatRoughness: 0.12,
+    bumpMap: getBump(),
+    bumpScale: 0.0018,
+    envMapIntensity: 1.2,
+  });
+
+  const pts = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.036, 0.0),
+    new THREE.Vector2(0.041, 0.004),
+    new THREE.Vector2(0.0435, 0.015),
+    new THREE.Vector2(0.0445, 0.095),
+    new THREE.Vector2(0.044, 0.103),
+    new THREE.Vector2(0.0415, 0.106),
+    new THREE.Vector2(0.0385, 0.103),
+    new THREE.Vector2(0.038, 0.014),
+    new THREE.Vector2(0.0, 0.012),
+  ];
+  const body = new THREE.Mesh(new THREE.LatheGeometry(pts, 48), ceramicMat);
+  mug.add(body);
+
+  // Ergonomic swept D-handle facing left toward the cat!
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.041, 0.086, 0),
+    new THREE.Vector3(-0.068, 0.088, 0),
+    new THREE.Vector3(-0.075, 0.056, 0),
+    new THREE.Vector3(-0.066, 0.024, 0),
+    new THREE.Vector3(-0.041, 0.022, 0),
+  ]);
+  const handle = new THREE.Mesh(
+    new THREE.TubeGeometry(handleCurve, 28, 0.0072, 14, false),
+    ceramicMat
+  );
+  mug.add(handle);
+
+  // Dark brewed espresso coffee recessed safely inside (zero Z-fighting!)
+  const coffee = new THREE.Mesh(
+    new THREE.CircleGeometry(0.0385, 32),
+    new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#211007'),
+      roughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.05,
+    })
+  );
+  coffee.rotation.x = -Math.PI / 2;
+  coffee.position.y = 0.091;
+  mug.add(coffee);
+
+  return enableShadows(mug);
+}
+
+/**
+ * Metric-scale photorealistic PBR 3D models for all 11 Paw-ty Crasher desk items.
+ * Uses real photogrammetry CC0 GLB/GLTF models when preloaded (eraser, vase, succulent, laptop),
+ * and real-world metric PBR clearcoat/metallic models for all remaining items.
+ */
+export function createCatItemMesh(
+  itemId: string,
+  preloaded?: PreloadedItemModels
+): THREE.Group {
+  if (itemId === 'eraser' && preloaded?.eraser) {
+    return enableShadows(preloaded.eraser.clone(true));
+  }
+  if (itemId === 'vase' && preloaded?.vase) {
+    return enableShadows(preloaded.vase.clone(true));
+  }
+  if (itemId === 'succulent' && preloaded?.succulent) {
+    return enableShadows(preloaded.succulent.clone(true));
+  }
+  if (itemId === 'laptop' && preloaded?.laptop) {
+    return enableShadows(preloaded.laptop.clone(true));
+  }
+
   const g = new THREE.Group();
 
   switch (itemId) {
+    case 'mug':
+      return createRealisticYellowMug();
+
     case 'eraser': {
-      const white = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), mat(0xfafafa, 0.7));
-      white.position.y = 0.07;
-      g.add(white);
-      const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.155, 0.255), mat(0x2563eb, 0.5));
-      sleeve.position.set(-0.04, 0.072, 0);
-      g.add(sleeve);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.26), mat(0x1e293b, 0.45));
-      stripe.position.set(0.06, 0.072, 0);
-      g.add(stripe);
+      const body = new THREE.Mesh(
+        new RoundedBoxGeometry(0.052, 0.018, 0.028, 3, 0.004),
+        pbr(0xe89ca6, 0.84, 0)
+      );
+      body.position.y = 0.009;
+      g.add(body);
       break;
     }
 
     case 'pen': {
+      const penGroup = new THREE.Group();
+      penGroup.rotation.y = 0.28;
+      penGroup.position.y = 0.009;
       const barrel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.045, 0.045, 0.92, 12),
-        mat(0x2563eb, 0.28, 0.2)
+        new THREE.CylinderGeometry(0.0065, 0.0068, 0.138, 20),
+        pbr(0x1b3668, 0.18, 0.45, { clearcoat: 0.85, clearcoatRoughness: 0.1 })
       );
       barrel.rotation.z = Math.PI / 2;
-      barrel.rotation.y = 0.22;
-      barrel.position.y = 0.055;
-      g.add(barrel);
+      penGroup.add(barrel);
 
-      const tip = new THREE.Mesh(
-        new THREE.ConeGeometry(0.045, 0.16, 12),
-        mat(0xe2e8f0, 0.2, 0.7)
-      );
+      const chrome = pbr(0xe2e8f0, 0.14, 0.94);
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.0072, 0.0072, 0.008, 20), chrome);
+      ring.rotation.z = Math.PI / 2;
+      ring.position.x = 0.016;
+      penGroup.add(ring);
+
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0065, 0.024, 20), chrome);
       tip.rotation.z = -Math.PI / 2;
-      tip.rotation.y = 0.22;
-      tip.position.set(0.52, 0.055, -0.11);
-      g.add(tip);
+      tip.position.x = 0.081;
+      penGroup.add(tip);
 
       const grip = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.052, 0.052, 0.22, 12),
-        mat(0x1e293b, 0.7)
+        new THREE.CylinderGeometry(0.0072, 0.0072, 0.036, 20),
+        pbr(0x161920, 0.88, 0.02)
       );
       grip.rotation.z = Math.PI / 2;
-      grip.rotation.y = 0.22;
-      grip.position.set(0.26, 0.055, -0.055);
-      g.add(grip);
-      break;
-    }
+      grip.position.x = 0.044;
+      penGroup.add(grip);
 
-    case 'mug': {
-      const body = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.28, 0.56, 20),
-        mat(0xfff6e8, 0.28)
-      );
-      body.position.y = 0.28;
-      g.add(body);
-
-      const stripe = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.326, 0.308, 0.14, 20, 1, true),
-        mat(0xe86f52, 0.32)
-      );
-      stripe.position.y = 0.31;
-      g.add(stripe);
-
-      const coffee = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.27, 0.27, 0.04, 18),
-        mat(0x4a2c2a, 0.15)
-      );
-      coffee.position.y = 0.54;
-      g.add(coffee);
-
-      const handle = new THREE.Mesh(
-        new THREE.TorusGeometry(0.16, 0.045, 10, 18, Math.PI),
-        mat(0xfff6e8, 0.28)
-      );
-      handle.rotation.z = -Math.PI / 2;
-      handle.position.set(0.3, 0.3, 0);
-      g.add(handle);
+      const clip = new THREE.Mesh(new RoundedBoxGeometry(0.046, 0.0025, 0.0038, 2, 0.001), chrome);
+      clip.position.set(-0.034, 0.0082, 0);
+      penGroup.add(clip);
+      g.add(penGroup);
       break;
     }
 
     case 'succulent': {
-      const pot = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.34, 0.24, 0.42, 16),
-        mat(0xc96d46, 0.75)
-      );
-      pot.position.y = 0.21;
-      g.add(pot);
-
-      const rim = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.37, 0.35, 0.09, 16),
-        mat(0xd87b54, 0.7)
-      );
-      rim.position.y = 0.4;
-      g.add(rim);
-
-      const soil = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.31, 0.31, 0.04, 14),
-        mat(0x4b3621, 0.95)
-      );
-      soil.position.y = 0.43;
+      const potPts = [
+        new THREE.Vector2(0.001, 0),
+        new THREE.Vector2(0.038, 0),
+        new THREE.Vector2(0.054, 0.072),
+        new THREE.Vector2(0.058, 0.076),
+        new THREE.Vector2(0.058, 0.088),
+        new THREE.Vector2(0.048, 0.088),
+        new THREE.Vector2(0.046, 0.075),
+        new THREE.Vector2(0.001, 0.075),
+      ];
+      g.add(new THREE.Mesh(new THREE.LatheGeometry(potPts, 28), pbr(0xb85d3b, 0.86, 0.02)));
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.006, 20), pbr(0x362417, 0.98, 0));
+      soil.position.y = 0.078;
       g.add(soil);
-
-      const leafMat = mat(0x5da05c, 0.55);
-      const leafTipMat = mat(0x82c975, 0.5);
-      for (let i = 0; i < 8; i++) {
-        const angle = (i / 8) * Math.PI * 2;
-        const leaf = new THREE.Mesh(
-          new THREE.SphereGeometry(0.14, 10, 8),
-          i % 2 ? leafMat : leafTipMat
-        );
-        leaf.scale.set(1.2, 0.55, 0.8);
-        leaf.position.set(Math.cos(angle) * 0.16, 0.5, Math.sin(angle) * 0.16);
-        leaf.rotation.y = -angle;
+      const leafMat = pbr(0x4f8a52, 0.48, 0.02, { clearcoat: 0.22 });
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), leafMat);
+        leaf.scale.set(1.25, 0.48, 0.82);
+        leaf.position.set(Math.cos(a) * 0.026, 0.092, Math.sin(a) * 0.026);
+        leaf.rotation.y = -a;
         leaf.rotation.z = 0.35;
         g.add(leaf);
       }
-      const center = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), leafTipMat);
-      center.position.y = 0.57;
-      g.add(center);
       break;
     }
 
     case 'remote': {
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.1, 0.28), mat(0x282c34, 0.45));
-      body.position.y = 0.05;
-      g.add(body);
-      const powerBtn = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.036, 0.036, 0.04, 12),
-        mat(0xef4444, 0.3)
+      const body = new THREE.Mesh(
+        new RoundedBoxGeometry(0.155, 0.019, 0.046, 4, 0.006),
+        pbr(0x1b1e25, 0.42, 0.08, { clearcoat: 0.25 })
       );
-      powerBtn.position.set(0.32, 0.11, -0.06);
-      g.add(powerBtn);
-      const btnMat = mat(0x94a3b8, 0.4);
+      body.position.y = 0.0095;
+      body.rotation.y = -0.25;
+      g.add(body);
+
+      const pwr = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0055, 0.0058, 0.005, 16),
+        pbr(0xdc2626, 0.28, 0.05, { clearcoat: 0.45 })
+      );
+      pwr.position.set(-0.055, 0.0205, 0.008);
+      body.add(pwr);
+
+      const dpad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.0145, 0.004, 24),
+        pbr(0x2f3744, 0.38, 0.14)
+      );
+      dpad.position.set(-0.024, 0.02, 0);
+      body.add(dpad);
+
+      const btnMat = pbr(0x4b5563, 0.45, 0.1);
       for (let i = 0; i < 4; i++) {
         for (let j = 0; j < 2; j++) {
-          const btn = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.03, 0.065), btnMat);
-          btn.position.set(-0.28 + i * 0.14, 0.11, -0.055 + j * 0.11);
-          g.add(btn);
+          const btn = new THREE.Mesh(new RoundedBoxGeometry(0.012, 0.004, 0.01, 2, 0.0015), btnMat);
+          btn.position.set(0.01 + i * 0.018, 0.02, -0.009 + j * 0.018);
+          body.add(btn);
         }
       }
       break;
     }
 
     case 'gamepad': {
-      const center = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.34), mat(0x23262e, 0.35));
-      center.position.y = 0.12;
-      g.add(center);
+      const pad = new THREE.Group();
+      pad.rotation.y = -0.18;
+      const center = new THREE.Mesh(
+        new RoundedBoxGeometry(0.115, 0.032, 0.07, 4, 0.01),
+        pbr(0x1d2129, 0.35, 0.12, { clearcoat: 0.35 })
+      );
+      center.position.y = 0.022;
+      pad.add(center);
 
       const leftGrip = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.11, 0.24, 8, 10),
-        mat(0x2ec4ff, 0.35)
+        new THREE.CapsuleGeometry(0.022, 0.048, 12, 16),
+        pbr(0x0284c7, 0.3, 0.1, { clearcoat: 0.55 })
       );
       leftGrip.rotation.x = Math.PI / 2;
       leftGrip.rotation.z = 0.25;
-      leftGrip.position.set(-0.3, 0.1, 0.08);
-      g.add(leftGrip);
+      leftGrip.position.set(-0.058, 0.02, 0.016);
+      pad.add(leftGrip);
 
       const rightGrip = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.11, 0.24, 8, 10),
-        mat(0xff4d5a, 0.35)
+        new THREE.CapsuleGeometry(0.022, 0.048, 12, 16),
+        pbr(0xe11d48, 0.3, 0.1, { clearcoat: 0.55 })
       );
       rightGrip.rotation.x = Math.PI / 2;
       rightGrip.rotation.z = -0.25;
-      rightGrip.position.set(0.3, 0.1, 0.08);
-      g.add(rightGrip);
+      rightGrip.position.set(0.058, 0.02, 0.016);
+      pad.add(rightGrip);
 
-      for (const sx of [-0.14, 0.14]) {
+      for (const sx of [-0.028, 0.028]) {
         const stick = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.055, 0.04, 0.09, 12),
-          mat(0xf8fafc, 0.4)
+          new THREE.CylinderGeometry(0.011, 0.007, 0.017, 16),
+          pbr(0x111418, 0.65, 0.05)
         );
-        stick.position.set(sx, 0.22, 0);
-        g.add(stick);
+        stick.position.set(sx, 0.042, 0);
+        pad.add(stick);
       }
+      g.add(pad);
       break;
     }
 
     case 'vase': {
       const pts = [
-        new THREE.Vector2(0.01, 0),
-        new THREE.Vector2(0.22, 0.02),
-        new THREE.Vector2(0.36, 0.28),
-        new THREE.Vector2(0.32, 0.56),
-        new THREE.Vector2(0.16, 0.72),
-        new THREE.Vector2(0.22, 0.88),
-        new THREE.Vector2(0.18, 0.88),
+        new THREE.Vector2(0.001, 0),
+        new THREE.Vector2(0.042, 0.002),
+        new THREE.Vector2(0.068, 0.068),
+        new THREE.Vector2(0.064, 0.125),
+        new THREE.Vector2(0.032, 0.162),
+        new THREE.Vector2(0.046, 0.192),
+        new THREE.Vector2(0.04, 0.192),
       ];
-      const vase = new THREE.Mesh(new THREE.LatheGeometry(pts, 24), mat(0xf6f8fc, 0.18));
-      g.add(vase);
-
-      const band = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.365, 0.34, 0.18, 24, 1, true),
-        mat(0x3664b5, 0.22)
+      g.add(
+        new THREE.Mesh(
+          new THREE.LatheGeometry(pts, 36),
+          pbr(0x21498f, 0.12, 0.04, { clearcoat: 1.0, clearcoatRoughness: 0.06, bumpMap: getBump(), bumpScale: 0.001 })
+        )
       );
-      band.position.y = 0.38;
-      g.add(band);
-
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.02, 0.02, 0.4, 8),
-        mat(0x4c9a55, 0.6)
-      );
-      stem.position.set(0.04, 0.96, 0);
-      stem.rotation.z = -0.15;
-      g.add(stem);
-
-      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mat(0xff8fab, 0.4));
-      flower.position.set(0.08, 1.15, 0);
-      g.add(flower);
       break;
     }
 
     case 'glasses': {
-      const frameMat = mat(0x3b2c26, 0.28, 0.3);
-      const lensMat = mat(0xdff6ff, 0.08, 0.1, { transparent: true, opacity: 0.68 });
-      for (const sx of [-0.19, 0.19]) {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.024, 10, 20), frameMat);
-        rim.position.set(sx, 0.15, 0.16);
-        g.add(rim);
+      const frameMat = pbr(0x3a2419, 0.18, 0.3, { clearcoat: 0.85 });
+      const lensMat = pbr(0xe8f6ff, 0.04, 0.05, {
+        transparent: true,
+        opacity: 0.36,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+      });
+      const gl = new THREE.Group();
+      gl.rotation.y = -0.22;
+      for (const sx of [-0.036, 0.036]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0036, 12, 28), frameMat);
+        rim.position.set(sx, 0.027, 0.03);
+        gl.add(rim);
 
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.125, 18), lensMat);
-        lens.position.set(sx, 0.15, 0.16);
-        g.add(lens);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.024, 24), lensMat);
+        lens.position.set(sx, 0.027, 0.03);
+        gl.add(lens);
 
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.032, 0.56), frameMat);
-        arm.position.set(sx > 0 ? 0.32 : -0.32, 0.17, -0.11);
-        g.add(arm);
+        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.004, 0.0045, 0.11, 2, 0.001), frameMat);
+        arm.position.set(sx > 0 ? 0.061 : -0.061, 0.03, -0.024);
+        gl.add(arm);
       }
-      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.025), frameMat);
-      bridge.position.set(0, 0.17, 0.16);
-      g.add(bridge);
+      const bridge = new THREE.Mesh(
+        new THREE.TorusGeometry(0.011, 0.0024, 10, 16, Math.PI),
+        pbr(0xd4af37, 0.18, 0.92)
+      );
+      bridge.position.set(0, 0.027, 0.03);
+      gl.add(bridge);
+      g.add(gl);
       break;
     }
 
     case 'phone': {
+      const ph = new THREE.Group();
+      ph.rotation.y = -0.35;
       const body = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.055, 0.78),
-        mat(0x1f242e, 0.22, 0.65)
+        new RoundedBoxGeometry(0.074, 0.009, 0.148, 4, 0.004),
+        pbr(0x353942, 0.22, 0.88, { clearcoat: 0.5 })
       );
-      body.position.y = 0.03;
-      g.add(body);
+      body.position.y = 0.005;
+      ph.add(body);
+
+      const screenTex = getScreen();
       const screen = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.36, 0.7),
-        mat(0x7dd3fc, 0.1, 0, { emissive: 0x3b82f6, emissiveIntensity: 0.55 })
+        new THREE.PlaneGeometry(0.066, 0.138),
+        pbr(0xffffff, 0.05, 0.05, {
+          map: screenTex,
+          emissiveMap: screenTex,
+          emissive: 0x99d6ff,
+          emissiveIntensity: 0.55,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+        })
       );
       screen.rotation.x = -Math.PI / 2;
-      screen.position.y = 0.06;
-      g.add(screen);
+      screen.position.y = 0.0098;
+      ph.add(screen);
+      g.add(ph);
       break;
     }
 
     case 'laptop': {
-      const base = new THREE.Mesh(
-        new THREE.BoxGeometry(1.06, 0.06, 0.7),
-        mat(0xd3d8e0, 0.25, 0.72)
-      );
-      base.position.y = 0.03;
+      const alum = pbr(0xcfd5de, 0.22, 0.88, { clearcoat: 0.25 });
+      const base = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.011, 0.16, 4, 0.003), alum);
+      base.position.y = 0.0055;
       g.add(base);
 
-      const kb = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.02, 0.38), mat(0x282c34, 0.45));
-      kb.position.set(0, 0.065, -0.05);
-      g.add(kb);
-
       const lidPivot = new THREE.Group();
-      lidPivot.position.set(0, 0.06, -0.34);
-      lidPivot.rotation.x = -0.25;
+      lidPivot.position.set(0, 0.011, -0.078);
+      lidPivot.rotation.x = -0.22;
 
-      const lid = new THREE.Mesh(
-        new THREE.BoxGeometry(1.06, 0.68, 0.045),
-        mat(0xcfd4dc, 0.22, 0.75)
-      );
-      lid.position.set(0, 0.34, 0);
+      const lid = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.155, 0.007, 3, 0.002), alum);
+      lid.position.y = 0.078;
       lidPivot.add(lid);
 
+      const screenTex = getScreen();
       const screen = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.96, 0.58),
-        mat(0x7be0ff, 0.1, 0, { emissive: 0x3b82f6, emissiveIntensity: 0.65 })
+        new THREE.PlaneGeometry(0.22, 0.135),
+        pbr(0xffffff, 0.06, 0, {
+          map: screenTex,
+          emissiveMap: screenTex,
+          emissive: 0x7dd3fc,
+          emissiveIntensity: 0.6,
+          clearcoat: 0.9,
+        })
       );
-      screen.position.set(0, 0.34, 0.026);
+      screen.position.set(0, 0.078, 0.0042);
       lidPivot.add(screen);
-
-      const bar1 = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.55, 0.07),
-        mat(0xffffff, 0.1, 0, { emissive: 0xffffff, emissiveIntensity: 0.9 })
-      );
-      bar1.position.set(-0.12, 0.46, 0.029);
-      lidPivot.add(bar1);
-
-      const bar2 = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.7, 0.07),
-        mat(0xfde047, 0.1, 0, { emissive: 0xfde047, emissiveIntensity: 0.8 })
-      );
-      bar2.position.set(-0.04, 0.33, 0.029);
-      lidPivot.add(bar2);
-
       g.add(lidPivot);
       break;
     }
 
     case 'figure': {
       const stand = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.34, 0.08, 20),
-        mat(0x22252d, 0.3, 0.5)
+        new THREE.CylinderGeometry(0.058, 0.062, 0.014, 32),
+        pbr(0x1a1d24, 0.22, 0.86, { clearcoat: 0.5 })
       );
-      stand.position.y = 0.04;
+      stand.position.y = 0.007;
       g.add(stand);
 
-      const goldMat = mat(0xffd700, 0.2, 0.85, {
-        emissive: 0x5c3d00,
+      const goldMat = pbr(0xffcf40, 0.14, 0.96, {
+        clearcoat: 0.8,
+        emissive: 0x5c3c00,
         emissiveIntensity: 0.22,
       });
+      const armorBlue = pbr(0x1d4ed8, 0.18, 0.52, { clearcoat: 0.88 });
+      const armorWhite = pbr(0xf1f5f9, 0.16, 0.18, { clearcoat: 0.92 });
+      const armorRed = pbr(0xc81e1e, 0.2, 0.42, { clearcoat: 0.85 });
 
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.22), mat(0x3a86ff, 0.25, 0.3));
-      torso.position.y = 0.42;
+      const torso = new THREE.Mesh(new RoundedBoxGeometry(0.054, 0.062, 0.038, 3, 0.006), armorBlue);
+      torso.position.y = 0.088;
       g.add(torso);
 
-      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.24), goldMat);
-      chest.position.y = 0.48;
+      const chest = new THREE.Mesh(new RoundedBoxGeometry(0.044, 0.026, 0.042, 2, 0.004), goldMat);
+      chest.position.y = 0.098;
       g.add(chest);
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.24), mat(0xf8f9fa, 0.25));
-      head.position.y = 0.74;
+      for (const sx of [-0.038, 0.038]) {
+        const pauldron = new THREE.Mesh(new RoundedBoxGeometry(0.024, 0.03, 0.034, 3, 0.005), armorWhite);
+        pauldron.position.set(sx, 0.106, 0);
+        pauldron.rotation.z = sx < 0 ? 0.25 : -0.25;
+        g.add(pauldron);
+      }
+
+      const head = new THREE.Mesh(new RoundedBoxGeometry(0.042, 0.04, 0.04, 3, 0.005), armorWhite);
+      head.position.y = 0.145;
       g.add(head);
 
       const visor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.08, 0.25),
-        mat(0x00f5d4, 0.1, 0.2, { emissive: 0x00c9a7, emissiveIntensity: 0.75 })
+        new RoundedBoxGeometry(0.036, 0.012, 0.042, 2, 0.003),
+        pbr(0x00f5d4, 0.08, 0.2, {
+          emissive: 0x00e0c0,
+          emissiveIntensity: 1.4,
+          clearcoat: 1.0,
+        })
       );
-      visor.position.y = 0.75;
+      visor.position.y = 0.146;
       g.add(visor);
 
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 4), goldMat);
-      fin.position.set(0, 0.95, 0.06);
-      g.add(fin);
+      for (const sx of [-1, 1]) {
+        const fin = new THREE.Mesh(new RoundedBoxGeometry(0.038, 0.005, 0.004, 2, 0.001), goldMat);
+        fin.position.set(sx * 0.016, 0.175, 0.018);
+        fin.rotation.z = sx * 0.45;
+        g.add(fin);
 
-      for (const sx of [-0.09, 0.09]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.12), mat(0xe63946, 0.3));
-        leg.position.set(sx, 0.18, 0);
+        const wing = new THREE.Mesh(new RoundedBoxGeometry(0.012, 0.095, 0.022, 2, 0.002), armorBlue);
+        wing.position.set(sx * 0.048, 0.11, -0.024);
+        wing.rotation.z = -sx * 0.42;
+        g.add(wing);
+
+        const leg = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.048, 0.024, 2, 0.004), armorRed);
+        leg.position.set(sx * 0.018, 0.042, 0);
         g.add(leg);
       }
       break;
     }
 
     default: {
-      const fallback = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), mat(0xff9f1c, 0.35));
-      fallback.position.y = 0.225;
-      g.add(fallback);
+      const box = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.08, 0.08, 3, 0.008), pbr(0xd89c1d, 0.25, 0.1));
+      box.position.y = 0.04;
+      g.add(box);
     }
   }
 
