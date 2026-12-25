@@ -21,6 +21,7 @@ export interface GameSceneAdapter {
   launchCompletedItem(itemId: string): void;
   triggerCaughtShake(): void;
   clearFallingFX(): void;
+  setRoomTheme?(room: 'studio' | 'girls', time: 'day' | 'sunset' | 'night'): void;
   dispose(): void;
 }
 

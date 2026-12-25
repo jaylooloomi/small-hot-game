@@ -14,6 +14,7 @@ import { normalizeModelToHeight } from './assetLoader';
 export class RealisticOwnerController {
   public readonly root: THREE.Group;
   private model: THREE.Object3D;
+  private bodyMaterials: THREE.MeshPhysicalMaterial[] = [];
   private bones = new Map<string, THREE.Bone>();
   private baseQuats = new Map<string, THREE.Quaternion>();
   private warnArcsGroup = new THREE.Group();
@@ -32,7 +33,7 @@ export class RealisticOwnerController {
 
         const mat = obj.material as THREE.MeshStandardMaterial;
         if (mat && mat.isMeshStandardMaterial) {
-          obj.material = new THREE.MeshPhysicalMaterial({
+          const phys = new THREE.MeshPhysicalMaterial({
             map: mat.map,
             normalMap: mat.normalMap,
             roughnessMap: mat.roughnessMap,
@@ -44,6 +45,8 @@ export class RealisticOwnerController {
             envMapIntensity: 0.4,
             side: mat.side,
           });
+          this.bodyMaterials.push(phys);
+          obj.material = phys;
         }
       }
       if (obj instanceof THREE.Bone) {
@@ -108,6 +111,15 @@ export class RealisticOwnerController {
       .multiply(parentWorldQ);
 
     bone.quaternion.copy(localDelta).multiply(base);
+  }
+
+  setThemeTint(hexColor: string, sheenHex = '#c8d4b0'): void {
+    const col = new THREE.Color(hexColor);
+    const sheen = new THREE.Color(sheenHex);
+    for (const m of this.bodyMaterials) {
+      m.color.copy(col);
+      m.sheenColor.copy(sheen);
+    }
   }
 
   update(dtSec: number, snap: EngineSnapshot): void {

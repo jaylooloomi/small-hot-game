@@ -7,11 +7,22 @@ import { CatAnimMode, RealisticCatController } from './catController';
 import { PreloadedItemModels, createCatItemMesh } from './itemModels';
 import { RealisticOwnerController } from './ownerController';
 import {
+  createDeskMatTexture,
+  createGirlsWallArtTexture,
   createMonitorScreenTexture,
   createMoonLampTexture,
   createPlasterWallBumpTexture,
+  createPolaroidTexture,
   createTaipeiSkylineTexture,
+  recolorTextureForGirls,
 } from './proceduralMaps';
+import {
+  RoomStyle,
+  TimeOfDay,
+  getLightingPreset,
+  getRoomPalette,
+  loadSavedRoomTheme,
+} from './roomThemes';
 import { CAT_ITEM_MAP } from './tuning';
 import { UE5PostPipeline, createUE5PostPipeline } from './ue5PostProcess';
 
@@ -58,10 +69,60 @@ export class CatGameScene implements GameSceneAdapter {
   private ownerBasePos = new THREE.Vector3(0.08, -0.2, -1.34);
 
   // Dynamic lights & volumetric atmosphere
+  private hemiLight!: THREE.HemisphereLight;
   private sunLight!: THREE.DirectionalLight;
+  private catRimLight!: THREE.SpotLight;
+  private faceFillLight!: THREE.PointLight;
+  private lampLight!: THREE.PointLight;
+  private monitorGlowLight!: THREE.PointLight;
+  private moonLight!: THREE.PointLight;
+  private fairyLight!: THREE.PointLight;
   private dangerLight!: THREE.PointLight;
   private dustMotes!: THREE.Points;
-  private godRayUniforms: { uTime: { value: number } }[] = [];
+  private dustMat!: THREE.PointsMaterial;
+  private godRayUniforms: {
+    uTime: { value: number };
+    uColor: { value: THREE.Color };
+    uOpacity: { value: number };
+  }[] = [];
+
+  // Room theme state, cached textures, and themeable materials/props
+  private currentRoom: RoomStyle = 'studio';
+  private currentTime: TimeOfDay = 'sunset';
+  private baseFairyLightIntensity = 0;
+  private baseFairyEmissive = 0;
+  private skylineTextures: Partial<Record<TimeOfDay, THREE.CanvasTexture>> = {};
+  private monitorTextures: Partial<Record<RoomStyle, THREE.CanvasTexture>> = {};
+  private girlsArtTexture: THREE.CanvasTexture | null = null;
+  private walnutMat!: THREE.MeshPhysicalMaterial;
+  private deskLegMat!: THREE.MeshStandardMaterial;
+  private wallMat!: THREE.MeshStandardMaterial;
+  private floorMat!: THREE.MeshStandardMaterial;
+  private ceilingMat!: THREE.MeshStandardMaterial;
+  private winFrameMat!: THREE.MeshStandardMaterial;
+  private slatMat!: THREE.MeshStandardMaterial;
+  private photoFrameMat!: THREE.MeshStandardMaterial;
+  private photoArtMat!: THREE.MeshPhysicalMaterial;
+  private screenMat!: THREE.MeshStandardMaterial;
+  private moonLampMat!: THREE.MeshStandardMaterial;
+  private skylineMat!: THREE.MeshBasicMaterial;
+  private fairyBulbMat!: THREE.MeshStandardMaterial;
+  private girlsRoomProps = new THREE.Group();
+  private girlsWindowCurtains = new THREE.Group();
+  private studioShelfProps = new THREE.Group();
+  private chairGroup: THREE.Group | null = null;
+  private shelfGroup: THREE.Group | null = null;
+  private lampGroup: THREE.Group | null = null;
+  private glbOriginalMats = new Map<
+    THREE.MeshStandardMaterial,
+    {
+      color: THREE.Color;
+      map: THREE.Texture | null;
+      girlsMap: THREE.Texture | null;
+      roughness: number;
+      metalness: number;
+    }
+  >();
 
   // Items & FX
   private currentItemId = '';
@@ -143,6 +204,9 @@ export class CatGameScene implements GameSceneAdapter {
     this.buildVolumetricAtmosphere();
     this.buildRareAura();
 
+    const savedTheme = loadSavedRoomTheme();
+    this.setRoomTheme(savedTheme.room, savedTheme.time);
+
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
@@ -152,8 +216,8 @@ export class CatGameScene implements GameSceneAdapter {
 
   private setupLights(): void {
     // Moody studio ambient bounce: warm amber sky vs deep dark teal floor bounce
-    const hemi = new THREE.HemisphereLight('#ffc68a', '#162426', 0.42);
-    this.scene.add(hemi);
+    this.hemiLight = new THREE.HemisphereLight('#ffc68a', '#162426', 0.42);
+    this.scene.add(this.hemiLight);
 
     // Primary Taipei golden-hour sunset streaming diagonally through left wooden Venetian blinds!
     this.sunLight = new THREE.DirectionalLight('#ff9538', 3.4);
@@ -173,31 +237,36 @@ export class CatGameScene implements GameSceneAdapter {
     this.scene.add(this.sunLight.target);
 
     // Subtle warm sunset rim light kissing the cat's ears & fur silhouette
-    const catRim = new THREE.SpotLight('#ff9f4a', 0.42, 2.4, Math.PI / 5, 0.85, 1.8);
-    catRim.position.set(-0.72, 1.12, -0.02);
-    catRim.target.position.set(-0.14, 0.84, 0.14);
-    this.scene.add(catRim);
-    this.scene.add(catRim.target);
+    this.catRimLight = new THREE.SpotLight('#ff9f4a', 0.42, 2.4, Math.PI / 5, 0.85, 1.8);
+    this.catRimLight.position.set(-0.72, 1.12, -0.02);
+    this.catRimLight.target.position.set(-0.14, 0.84, 0.14);
+    this.scene.add(this.catRimLight);
+    this.scene.add(this.catRimLight.target);
 
     // Soft warm bounce from desktop so cat's amber eyes & pink nose stay vivid (positioned high so no white dot reflects on desk)
-    const faceFill = new THREE.PointLight('#ffd8ad', 0.2, 1.0, 2.0);
-    faceFill.position.set(-0.08, 1.18, 0.58);
-    this.scene.add(faceFill);
+    this.faceFillLight = new THREE.PointLight('#ffd8ad', 0.2, 1.0, 2.0);
+    this.faceFillLight.position.set(-0.08, 1.18, 0.58);
+    this.scene.add(this.faceFillLight);
 
     // Warm architect desk lamp pool near the left window desk (angled away from monitor glare)
-    const lampLight = new THREE.PointLight('#ffb654', 1.45, 2.2, 1.9);
-    lampLight.position.set(-0.46, 1.06, -1.52);
-    this.scene.add(lampLight);
+    this.lampLight = new THREE.PointLight('#ffb654', 1.45, 2.2, 1.9);
+    this.lampLight.position.set(-0.46, 1.06, -1.52);
+    this.scene.add(this.lampLight);
 
     // Subtle cool cyan monitor bounce on the owner's face & shoulders
-    const monitorGlow = new THREE.PointLight('#6eb0e8', 0.75, 1.8, 2.0);
-    monitorGlow.position.set(0.08, 1.12, -1.65);
-    this.scene.add(monitorGlow);
+    this.monitorGlowLight = new THREE.PointLight('#6eb0e8', 0.75, 1.8, 2.0);
+    this.monitorGlowLight.position.set(0.08, 1.12, -1.65);
+    this.scene.add(this.monitorGlowLight);
 
     // Warm moon-lamp glow inside the right deep-teal bookshelf
-    const moonLight = new THREE.PointLight('#ffb85c', 1.15, 1.5, 2.0);
-    moonLight.position.set(0.68, 1.46, -1.84);
-    this.scene.add(moonLight);
+    this.moonLight = new THREE.PointLight('#ffb85c', 1.15, 1.5, 2.0);
+    this.moonLight.position.set(0.68, 1.46, -1.84);
+    this.scene.add(this.moonLight);
+
+    // Warm fairy string-light ambient wash for Girls' Room (0 in Studio Room)
+    this.fairyLight = new THREE.PointLight('#ffca88', 0, 2.8, 1.8);
+    this.fairyLight.position.set(0.32, 1.72, -1.88);
+    this.scene.add(this.fairyLight);
 
     // Dynamic thriller tension rim light when owner turns/glare/caught
     this.dangerLight = new THREE.PointLight('#ff3b30', 0, 3.2, 1.8);
@@ -227,7 +296,7 @@ export class CatGameScene implements GameSceneAdapter {
     });
 
     // Rich dark roasted oiled walnut wood (matches docs/concept/01-opening.png!)
-    const walnutMat = new THREE.MeshPhysicalMaterial({
+    this.walnutMat = new THREE.MeshPhysicalMaterial({
       map: walnutDiff,
       normalMap: walnutNor,
       normalScale: new THREE.Vector2(1.05, 1.05),
@@ -245,15 +314,18 @@ export class CatGameScene implements GameSceneAdapter {
     const deskW = 1.12;
     const fgTop = new THREE.Mesh(
       new RoundedBoxGeometry(deskW, 0.048, 0.9, 4, 0.006),
-      walnutMat
+      this.walnutMat
     );
     fgTop.position.set(DESK_RIGHT_EDGE - deskW / 2, TABLE_Y - 0.024, 0.16);
     fgTop.castShadow = true;
     fgTop.receiveShadow = true;
     fgDeskGroup.add(fgTop);
 
-    const legMat = new THREE.MeshStandardMaterial({ color: '#2b190f', roughness: 0.65 });
-    const fgLeg = new THREE.Mesh(new THREE.BoxGeometry(0.052, TABLE_Y - 0.04, 0.052), legMat);
+    this.deskLegMat = new THREE.MeshStandardMaterial({ color: '#2b190f', roughness: 0.65 });
+    const fgLeg = new THREE.Mesh(
+      new THREE.BoxGeometry(0.052, TABLE_Y - 0.04, 0.052),
+      this.deskLegMat
+    );
     fgLeg.position.set(DESK_RIGHT_EDGE - 0.04, (TABLE_Y - 0.04) / 2, 0.46);
     fgDeskGroup.add(fgLeg);
     this.scene.add(fgDeskGroup);
@@ -261,7 +333,7 @@ export class CatGameScene implements GameSceneAdapter {
     // 2. Background Computer Desk for Owner
     const bgDesk = new THREE.Mesh(
       new RoundedBoxGeometry(2.05, 0.044, 0.72, 3, 0.005),
-      walnutMat
+      this.walnutMat
     );
     bgDesk.position.set(0.08, TABLE_Y - 0.02, -1.78);
     bgDesk.receiveShadow = true;
@@ -269,30 +341,26 @@ export class CatGameScene implements GameSceneAdapter {
 
     // 3. Moody Deep-Teal Plaster Walls & Dark Hardwood Floor
     const plasterBump = createPlasterWallBumpTexture();
-    const wallMat = new THREE.MeshStandardMaterial({
+    this.wallMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#1d3032'),
       bumpMap: plasterBump,
       bumpScale: 0.004,
       roughness: 0.92,
       metalness: 0.02,
     });
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.6), wallMat);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.6), this.wallMat);
     backWall.position.set(0.2, 1.55, -2.22);
     backWall.receiveShadow = true;
     this.scene.add(backWall);
 
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.0, 6.0),
-      new THREE.MeshStandardMaterial({ color: '#281d15', roughness: 0.72 })
-    );
+    this.floorMat = new THREE.MeshStandardMaterial({ color: '#281d15', roughness: 0.72 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 6.0), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    const ceiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(6.0, 6.0),
-      new THREE.MeshStandardMaterial({ color: '#1b2323', roughness: 0.94 })
-    );
+    this.ceilingMat = new THREE.MeshStandardMaterial({ color: '#1b2323', roughness: 0.94 });
+    const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 6.0), this.ceilingMat);
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = 2.95;
     this.scene.add(ceiling);
@@ -302,31 +370,31 @@ export class CatGameScene implements GameSceneAdapter {
     winGroup.position.set(-0.66, 0, -1.18);
     winGroup.rotation.y = Math.PI * 0.46;
 
-    const sillWall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.95, 0.14), wallMat);
+    const sillWall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.95, 0.14), this.wallMat);
     sillWall.position.set(0, 0.475, 0);
     sillWall.receiveShadow = true;
     winGroup.add(sillWall);
 
-    const frameMat = new THREE.MeshStandardMaterial({ color: '#332013', roughness: 0.56 });
-    const sill = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 0.22), frameMat);
+    this.winFrameMat = new THREE.MeshStandardMaterial({ color: '#332013', roughness: 0.56 });
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.05, 0.22), this.winFrameMat);
     sill.position.set(0, 0.96, 0.03);
     winGroup.add(sill);
 
     for (const sx of [-1.08, -0.05, 1.05]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.95, 0.12), frameMat);
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.95, 0.12), this.winFrameMat);
       mullion.position.set(sx, 1.92, 0.01);
       mullion.castShadow = true;
       winGroup.add(mullion);
     }
 
-    const slatMat = new THREE.MeshStandardMaterial({
+    this.slatMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#7a4d2a'),
       roughness: 0.52,
       metalness: 0.04,
     });
     const slatCount = 30;
     const slatGeom = new THREE.BoxGeometry(2.14, 0.011, 0.036);
-    const blindInstances = new THREE.InstancedMesh(slatGeom, slatMat, slatCount);
+    const blindInstances = new THREE.InstancedMesh(slatGeom, this.slatMat, slatCount);
     blindInstances.castShadow = true;
     blindInstances.receiveShadow = true;
     const dummy = new THREE.Object3D();
@@ -339,22 +407,25 @@ export class CatGameScene implements GameSceneAdapter {
     blindInstances.instanceMatrix.needsUpdate = true;
     winGroup.add(blindInstances);
 
-    // Photorealistic Golden-Hour Taipei 101 Sunset Skyline visible right through the blinds
-    const skylineTex = createTaipeiSkylineTexture();
-    const skyline = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.1, 2.5),
-      new THREE.MeshBasicMaterial({ map: skylineTex })
-    );
+    // Photorealistic Taipei 101 Skyline visible right through the blinds (switches Day/Sunset/Night!)
+    const skylineTex = this.getSkylineTexture('sunset');
+    this.skylineMat = new THREE.MeshBasicMaterial({ map: skylineTex });
+    const skyline = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 2.5), this.skylineMat);
     skyline.position.set(-0.22, 1.85, -0.35);
     winGroup.add(skyline);
+
+    // Sheer Draped Linen Curtains + Brushed Gold Rod (visible only in Girls' Room)
+    this.buildGirlsWindowCurtains();
+    winGroup.add(this.girlsWindowCurtains);
     this.scene.add(winGroup);
 
-    // 5. Framed Taipei 101 Sunset Print on Back Wall above Owner
+    // 5. Framed Wall Print on Back Wall above Owner
     const photoGroup = new THREE.Group();
     photoGroup.position.set(-0.02, 1.76, -2.18);
+    this.photoFrameMat = new THREE.MeshStandardMaterial({ color: '#382417', roughness: 0.44, metalness: 0.12 });
     const pFrame = new THREE.Mesh(
       new RoundedBoxGeometry(0.42, 0.48, 0.026, 2, 0.003),
-      new THREE.MeshStandardMaterial({ color: '#382417', roughness: 0.52 })
+      this.photoFrameMat
     );
     pFrame.castShadow = true;
     photoGroup.add(pFrame);
@@ -364,15 +435,13 @@ export class CatGameScene implements GameSceneAdapter {
     );
     pMatte.position.z = 0.014;
     photoGroup.add(pMatte);
-    const pArt = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.28, 0.34),
-      new THREE.MeshPhysicalMaterial({
-        map: skylineTex,
-        roughness: 0.18,
-        clearcoat: 0.85,
-        clearcoatRoughness: 0.08,
-      })
-    );
+    this.photoArtMat = new THREE.MeshPhysicalMaterial({
+      map: skylineTex,
+      roughness: 0.18,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.08,
+    });
+    const pArt = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.34), this.photoArtMat);
     pArt.position.z = 0.016;
     photoGroup.add(pArt);
     this.scene.add(photoGroup);
@@ -400,18 +469,16 @@ export class CatGameScene implements GameSceneAdapter {
     monitorBody.castShadow = true;
     monGroup.add(monitorBody);
 
-    const screenTex = createMonitorScreenTexture();
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.94, 0.38),
-      new THREE.MeshStandardMaterial({
-        map: screenTex,
-        emissiveMap: screenTex,
-        emissive: new THREE.Color('#ffffff'),
-        emissiveIntensity: 0.72,
-        roughness: 0.48,
-        metalness: 0.02,
-      })
-    );
+    const screenTex = this.getMonitorTexture('studio');
+    this.screenMat = new THREE.MeshStandardMaterial({
+      map: screenTex,
+      emissiveMap: screenTex,
+      emissive: new THREE.Color('#ffffff'),
+      emissiveIntensity: 0.72,
+      roughness: 0.48,
+      metalness: 0.02,
+    });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.38), this.screenMat);
     screen.position.set(0, 0.36, 0.015);
     monGroup.add(screen);
     this.scene.add(monGroup);
@@ -419,16 +486,14 @@ export class CatGameScene implements GameSceneAdapter {
     // 7. Signature Bookshelf Props matching docs/concept/01-opening.png!
     // 7a. Glowing cratered Moon Lamp
     const moonTex = createMoonLampTexture();
-    const moonLamp = new THREE.Mesh(
-      new THREE.SphereGeometry(0.05, 24, 20),
-      new THREE.MeshStandardMaterial({
-        map: moonTex,
-        emissiveMap: moonTex,
-        emissive: new THREE.Color('#ffaa3b'),
-        emissiveIntensity: 2.5,
-        roughness: 0.72,
-      })
-    );
+    this.moonLampMat = new THREE.MeshStandardMaterial({
+      map: moonTex,
+      emissiveMap: moonTex,
+      emissive: new THREE.Color('#ffaa3b'),
+      emissiveIntensity: 2.5,
+      roughness: 0.72,
+    });
+    const moonLamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 20), this.moonLampMat);
     moonLamp.position.set(0.7, 1.44, -1.86);
     this.scene.add(moonLamp);
 
@@ -456,7 +521,7 @@ export class CatGameScene implements GameSceneAdapter {
     luckyGroup.add(lcCollar);
     this.scene.add(luckyGroup);
 
-    // 7c. Miniature Taipei 101 collectible on middle shelf
+    // 7c. Miniature Taipei 101 collectible on middle shelf (Studio Room exclusive)
     const mini101 = new THREE.Group();
     mini101.position.set(0.61, 1.4, -1.87);
     const miniMat = new THREE.MeshPhysicalMaterial({
@@ -473,7 +538,8 @@ export class CatGameScene implements GameSceneAdapter {
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.006, 0.055, 6), miniMat);
     spire.position.y = 0.175;
     mini101.add(spire);
-    this.scene.add(mini101);
+    this.studioShelfProps.add(mini101);
+    this.scene.add(this.studioShelfProps);
 
     // 7d. Trailing Pothos Ivy Vines draping organically down the left edge of the bookshelf!
     const ivyGroup = new THREE.Group();
@@ -508,6 +574,456 @@ export class CatGameScene implements GameSceneAdapter {
       }
     }
     this.scene.add(ivyGroup);
+
+    // 8. Girls' Room Exclusive 3D Props (fairy lights, blush desk mat, wainscoting, ceramic bunny, rose vase & scented candle)
+    this.buildGirlsRoomProps();
+    this.scene.add(this.girlsRoomProps);
+  }
+
+  private buildGirlsWindowCurtains(): void {
+    const rodMat = new THREE.MeshStandardMaterial({
+      color: '#d4b37a',
+      roughness: 0.28,
+      metalness: 0.82,
+    });
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 2.42, 12), rodMat);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.set(0, 2.86, 0.11);
+    this.girlsWindowCurtains.add(rod);
+
+    for (const fx of [-1.22, 1.22]) {
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), rodMat);
+      finial.position.set(fx, 2.86, 0.11);
+      this.girlsWindowCurtains.add(finial);
+    }
+
+    const curtainMat = new THREE.MeshPhysicalMaterial({
+      color: '#fff8f3',
+      roughness: 0.88,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.86,
+      sheen: 0.4,
+      sheenColor: new THREE.Color('#fce5df'),
+      side: THREE.DoubleSide,
+    });
+
+    const createPleatedPanel = (xPos: number, width: number) => {
+      const geo = new THREE.PlaneGeometry(width, 1.94, 14, 14);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const t = (vy + 0.97) / 1.94; // 0 bottom -> 1 top
+        const pleat = Math.sin(vx * 36.0) * (0.022 + (1 - t) * 0.012);
+        const sway = Math.sin(t * Math.PI) * 0.015;
+        pos.setZ(i, pleat + sway);
+      }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, curtainMat);
+      mesh.position.set(xPos, 1.88, 0.115);
+      mesh.receiveShadow = true;
+      return mesh;
+    };
+
+    this.girlsWindowCurtains.add(createPleatedPanel(-0.95, 0.48));
+    this.girlsWindowCurtains.add(createPleatedPanel(0.92, 0.48));
+    this.girlsWindowCurtains.visible = false;
+  }
+
+  private buildGirlsRoomProps(): void {
+    // 1. Cream architectural wainscoting chair-rail & upper crown trim on back wall
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#f3eae4', roughness: 0.65 });
+    const chairRail = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.036, 0.02), trimMat);
+    chairRail.position.set(0.2, 0.96, -2.208);
+    chairRail.receiveShadow = true;
+    this.girlsRoomProps.add(chairRail);
+
+    const upperTrim = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.045, 0.024), trimMat);
+    upperTrim.position.set(0.2, 2.48, -2.206);
+    this.girlsRoomProps.add(upperTrim);
+
+    // 2. Draped Warm Fairy String Lights (雙弧暖金串燈) clearly visible right across the upper-mid wall + right Polaroid wall!
+    const fairyCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.62, 1.92, -2.17),
+      new THREE.Vector3(-0.34, 1.66, -2.15),
+      new THREE.Vector3(-0.02, 1.92, -2.16),
+      new THREE.Vector3(0.28, 1.7, -2.15),
+      new THREE.Vector3(0.56, 1.92, -2.16),
+    ]);
+    const rightFairyCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(1.12, 1.82, -2.16),
+      new THREE.Vector3(1.36, 1.54, -2.15),
+      new THREE.Vector3(1.64, 1.48, -2.15),
+      new THREE.Vector3(1.92, 1.68, -2.16),
+    ]);
+    const wireMat = new THREE.MeshStandardMaterial({
+      color: '#b8945e',
+      roughness: 0.35,
+      metalness: 0.78,
+    });
+    this.girlsRoomProps.add(
+      new THREE.Mesh(new THREE.TubeGeometry(fairyCurve, 36, 0.0024, 6, false), wireMat),
+      new THREE.Mesh(new THREE.TubeGeometry(rightFairyCurve, 28, 0.0024, 6, false), wireMat)
+    );
+
+    this.fairyBulbMat = new THREE.MeshStandardMaterial({
+      color: '#fff6e0',
+      emissive: new THREE.Color('#ffca7a'),
+      emissiveIntensity: 2.4,
+      roughness: 0.18,
+    });
+    const bulbGeom = new THREE.SphereGeometry(0.013, 10, 8);
+    const mainBulbs = 17;
+    const rightBulbs = 11;
+    const bulbInstances = new THREE.InstancedMesh(
+      bulbGeom,
+      this.fairyBulbMat,
+      mainBulbs + rightBulbs
+    );
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < mainBulbs; i++) {
+      const pt = fairyCurve.getPoint(i / (mainBulbs - 1));
+      dummy.position.set(pt.x, pt.y - 0.013, pt.z + 0.008);
+      dummy.scale.set(0.92, 1.18, 0.92);
+      dummy.updateMatrix();
+      bulbInstances.setMatrixAt(i, dummy.matrix);
+    }
+    for (let i = 0; i < rightBulbs; i++) {
+      const pt = rightFairyCurve.getPoint(i / (rightBulbs - 1));
+      dummy.position.set(pt.x, pt.y - 0.013, pt.z + 0.008);
+      dummy.scale.set(0.92, 1.18, 0.92);
+      dummy.updateMatrix();
+      bulbInstances.setMatrixAt(mainBulbs + i, dummy.matrix);
+    }
+    bulbInstances.instanceMatrix.needsUpdate = true;
+    this.girlsRoomProps.add(bulbInstances);
+
+    // 2b. Three Cozy Polaroid Snapshots clipped along the right-wall fairy light strand!
+    const polaroidTs = [0.22, 0.52, 0.8];
+    const polaroidTilts = [-0.08, 0.06, -0.05];
+    polaroidTs.forEach((t, idx) => {
+      const pt = rightFairyCurve.getPoint(t);
+      const tex = createPolaroidTexture(idx as 0 | 1 | 2);
+      const card = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.145, 0.175),
+        new THREE.MeshStandardMaterial({ map: tex, roughness: 0.62, metalness: 0.02 })
+      );
+      card.position.set(pt.x, pt.y - 0.115, pt.z + 0.005);
+      card.rotation.z = polaroidTilts[idx];
+      card.receiveShadow = true;
+      this.girlsRoomProps.add(card);
+    });
+
+    // 3. Woven Dusty-Rose Linen Desk Mat with stitched border (stops cleanly left of item pushing zone!)
+    const deskMatTex = createDeskMatTexture();
+    const feltMat = new THREE.MeshStandardMaterial({
+      map: deskMatTex,
+      roughness: 0.93,
+      metalness: 0.0,
+    });
+    const deskMat = new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.004, 0.56, 2, 0.002), feltMat);
+    deskMat.position.set(-0.27, TABLE_Y + 0.001, 0.17);
+    deskMat.receiveShadow = true;
+    this.girlsRoomProps.add(deskMat);
+
+    // 4. Pastel Ceramic Bunny Figurine on middle bookshelf (replaces mini-101 in Girls' Room)
+    const bunnyGroup = new THREE.Group();
+    bunnyGroup.position.set(0.61, 1.4, -1.87);
+    const ceramicCream = new THREE.MeshPhysicalMaterial({
+      color: '#fff8f2',
+      roughness: 0.14,
+      clearcoat: 0.92,
+    });
+    const blushInner = new THREE.MeshStandardMaterial({ color: '#f0b6c0', roughness: 0.4 });
+    const bBody = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 14), ceramicCream);
+    bBody.scale.set(0.95, 1.22, 0.95);
+    bBody.position.y = 0.044;
+    bunnyGroup.add(bBody);
+    const bHead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 16, 14), ceramicCream);
+    bHead.position.y = 0.098;
+    bunnyGroup.add(bHead);
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.034, 6, 10), ceramicCream);
+      ear.position.set(side * 0.013, 0.138, 0);
+      ear.rotation.z = -side * 0.14;
+      bunnyGroup.add(ear);
+      const inner = new THREE.Mesh(new THREE.CapsuleGeometry(0.0042, 0.022, 4, 8), blushInner);
+      inner.position.set(side * 0.013, 0.137, 0.0055);
+      inner.rotation.z = -side * 0.14;
+      bunnyGroup.add(inner);
+    }
+    this.girlsRoomProps.add(bunnyGroup);
+
+    // 5. Frosted Glass Bud Vase with Blush Roses & Eucalyptus on back-right desk (no heavy transmission pass!)
+    const vaseGroup = new THREE.Group();
+    vaseGroup.position.set(0.56, TABLE_Y, -1.66);
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: '#f9e5eb',
+      roughness: 0.16,
+      metalness: 0.04,
+      transparent: true,
+      opacity: 0.84,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+    });
+    const budVase = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.032, 0.125, 16), glassMat);
+    budVase.position.y = 0.0625;
+    vaseGroup.add(budVase);
+
+    const stemMat = new THREE.MeshStandardMaterial({ color: '#587856', roughness: 0.6 });
+    const roseMat1 = new THREE.MeshStandardMaterial({ color: '#e896a6', roughness: 0.65 });
+    const roseMat2 = new THREE.MeshStandardMaterial({ color: '#f5ccd4', roughness: 0.65 });
+    const roseSpecs = [
+      { x: 0.0, y: 0.19, z: 0.0, tiltX: 0.06, tiltZ: -0.05, mat: roseMat1 },
+      { x: -0.026, y: 0.172, z: 0.014, tiltX: 0.14, tiltZ: 0.22, mat: roseMat2 },
+      { x: 0.024, y: 0.165, z: -0.012, tiltX: -0.1, tiltZ: -0.24, mat: roseMat1 },
+    ];
+    for (const r of roseSpecs) {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0025, 0.11, 6), stemMat);
+      stem.position.set(r.x * 0.5, 0.135, r.z * 0.5);
+      stem.rotation.set(r.tiltX, 0, r.tiltZ);
+      vaseGroup.add(stem);
+      const bud = new THREE.Mesh(new THREE.DodecahedronGeometry(0.019, 1), r.mat);
+      bud.position.set(r.x, r.y, r.z);
+      bud.scale.set(1.0, 0.85, 1.0);
+      vaseGroup.add(bud);
+    }
+    this.girlsRoomProps.add(vaseGroup);
+
+    // 6. Warm Rose-Glass Scented Candle on left side of back desk
+    const candleGroup = new THREE.Group();
+    candleGroup.position.set(-0.27, TABLE_Y, -1.56);
+    const jarMat = new THREE.MeshPhysicalMaterial({
+      color: '#e9c3c8',
+      roughness: 0.2,
+      clearcoat: 0.85,
+    });
+    const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.03, 0.072, 16), jarMat);
+    jar.position.y = 0.036;
+    candleGroup.add(jar);
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.005, 0.018, 8),
+      new THREE.MeshBasicMaterial({ color: '#ffd98a' })
+    );
+    flame.position.y = 0.082;
+    candleGroup.add(flame);
+    this.girlsRoomProps.add(candleGroup);
+
+    this.girlsRoomProps.visible = false;
+  }
+
+  private getSkylineTexture(time: TimeOfDay): THREE.CanvasTexture {
+    if (!this.skylineTextures[time]) {
+      this.skylineTextures[time] = createTaipeiSkylineTexture(time);
+    }
+    return this.skylineTextures[time]!;
+  }
+
+  private getMonitorTexture(room: RoomStyle): THREE.CanvasTexture {
+    if (!this.monitorTextures[room]) {
+      this.monitorTextures[room] = createMonitorScreenTexture(room);
+    }
+    return this.monitorTextures[room]!;
+  }
+
+  private getGirlsArtTexture(): THREE.CanvasTexture {
+    if (!this.girlsArtTexture) {
+      this.girlsArtTexture = createGirlsWallArtTexture();
+    }
+    return this.girlsArtTexture;
+  }
+
+  private cacheGlbOriginals(root: THREE.Object3D, recolorKind?: 'shelf' | 'chair'): void {
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial && !this.glbOriginalMats.has(m)) {
+            const skipRecolor =
+              m.name.includes('plant') || m.name.includes('light');
+            const girlsMap =
+              !skipRecolor && recolorKind && m.map
+                ? recolorTextureForGirls(m.map, recolorKind)
+                : null;
+            this.glbOriginalMats.set(m, {
+              color: m.color.clone(),
+              map: m.map,
+              girlsMap,
+              roughness: m.roughness,
+              metalness: m.metalness,
+            });
+          }
+        }
+      }
+    });
+  }
+
+  private whiteTex: THREE.DataTexture | null = null;
+
+  private getWhiteTexture(): THREE.DataTexture {
+    if (!this.whiteTex) {
+      const data = new Uint8Array([255, 255, 255, 255]);
+      this.whiteTex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+      this.whiteTex.colorSpace = THREE.SRGBColorSpace;
+      this.whiteTex.needsUpdate = true;
+    }
+    return this.whiteTex;
+  }
+
+  private styleGlbGroup(
+    root: THREE.Object3D | null,
+    girlsMode: boolean,
+    override: { color: string; roughness: number; metalness: number; dropMap?: boolean }
+  ): void {
+    if (!root) return;
+    const white = this.getWhiteTexture();
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          if (m instanceof THREE.MeshStandardMaterial) {
+            const orig = this.glbOriginalMats.get(m);
+            if (!orig) continue;
+            // Preserve natural lush green succulent plant & glowing lamp bulb in both rooms!
+            if (m.name.includes('plant') || m.name.includes('light')) continue;
+            if (girlsMode) {
+              if (orig.girlsMap) {
+                m.map = orig.girlsMap;
+                m.color.set('#ffffff');
+              } else {
+                m.color.set(override.color);
+                if (override.dropMap && orig.map) m.map = white;
+              }
+              m.roughness = override.roughness;
+              m.metalness = override.metalness;
+            } else {
+              m.color.copy(orig.color);
+              m.map = orig.map;
+              m.roughness = orig.roughness;
+              m.metalness = orig.metalness;
+            }
+          }
+        }
+      }
+    });
+  }
+
+  setRoomTheme(room: RoomStyle, time: TimeOfDay): void {
+    this.currentRoom = room;
+    this.currentTime = time;
+
+    const isGirls = room === 'girls';
+    const palette = getRoomPalette(room);
+    const preset = getLightingPreset(room, time);
+
+    this.scene.background = new THREE.Color(preset.bgHex);
+    this.scene.fog = new THREE.FogExp2(preset.fogHex, preset.fogDensity);
+    this.renderer.toneMappingExposure = preset.exposure;
+    this.scene.environmentIntensity = preset.envIntensity;
+
+    // Lights
+    this.hemiLight.color.set(preset.hemiSky);
+    this.hemiLight.groundColor.set(preset.hemiGround);
+    this.hemiLight.intensity = preset.hemiIntensity;
+
+    this.sunLight.color.set(preset.sunColor);
+    this.sunLight.intensity = preset.sunIntensity;
+    this.sunLight.position.set(preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]);
+
+    this.catRimLight.color.set(preset.catRimColor);
+    this.catRimLight.intensity = preset.catRimIntensity;
+
+    this.faceFillLight.color.set(preset.faceFillColor);
+    this.faceFillLight.intensity = preset.faceFillIntensity;
+
+    this.lampLight.color.set(preset.lampColor);
+    this.lampLight.intensity = preset.lampIntensity;
+
+    this.monitorGlowLight.color.set(preset.monitorGlowColor);
+    this.monitorGlowLight.intensity = preset.monitorGlowIntensity;
+
+    this.moonLight.color.set(preset.moonColor);
+    this.moonLight.intensity = preset.moonIntensity;
+
+    this.baseFairyLightIntensity = preset.fairyLightIntensity;
+    this.baseFairyEmissive = preset.fairyEmissive;
+    this.fairyLight.intensity = preset.fairyLightIntensity;
+
+    // Volumetric god-rays & dust motes
+    this.godRayUniforms.forEach((u, idx) => {
+      u.uColor.value.set(preset.godRayColor);
+      u.uOpacity.value = Math.max(0.01, preset.godRayOpacity - idx * 0.008);
+    });
+    if (this.dustMat) {
+      this.dustMat.color.set(preset.dustColor);
+      this.dustMat.opacity = preset.dustOpacity;
+    }
+
+    // Room architectural materials
+    this.walnutMat.color.set(palette.deskTint);
+    this.deskLegMat.color.set(palette.deskLegColor);
+    this.wallMat.color.set(palette.wallColor);
+    this.floorMat.color.set(palette.floorColor);
+    this.ceilingMat.color.set(palette.ceilingColor);
+    this.winFrameMat.color.set(palette.windowFrameColor);
+    this.slatMat.color.set(palette.blindColor);
+    this.photoFrameMat.color.set(palette.frameColor);
+    this.photoFrameMat.metalness = isGirls ? 0.65 : 0.08;
+    this.photoFrameMat.roughness = isGirls ? 0.3 : 0.52;
+    this.moonLampMat.emissiveIntensity = preset.moonEmissiveIntensity;
+    this.fairyBulbMat.emissiveIntensity = preset.fairyEmissive;
+
+    // Swap dynamic procedural textures (Skyline by TimeOfDay, Monitor & Wall Art by RoomStyle)
+    this.skylineMat.map = this.getSkylineTexture(time);
+    this.skylineMat.needsUpdate = true;
+
+    const monTex = this.getMonitorTexture(room);
+    this.screenMat.map = monTex;
+    this.screenMat.emissiveMap = monTex;
+    this.screenMat.emissiveIntensity = isGirls
+      ? time === 'night'
+        ? 0.62
+        : time === 'day'
+          ? 0.42
+          : 0.5
+      : time === 'night'
+        ? 0.92
+        : time === 'day'
+          ? 0.62
+          : 0.72;
+    this.screenMat.needsUpdate = true;
+
+    this.photoArtMat.map = isGirls ? this.getGirlsArtTexture() : this.getSkylineTexture('sunset');
+    this.photoArtMat.needsUpdate = true;
+
+    // Toggle room-exclusive 3D props
+    this.girlsRoomProps.visible = isGirls;
+    this.girlsWindowCurtains.visible = isGirls;
+    this.studioShelfProps.visible = !isGirls;
+
+    // Update loaded 3D furniture & actors
+    this.styleGlbGroup(this.shelfGroup, isGirls, {
+      color: palette.shelfTint,
+      roughness: 0.46,
+      metalness: 0.04,
+      dropMap: true,
+    });
+    this.styleGlbGroup(this.chairGroup, isGirls, {
+      color: palette.chairTint,
+      roughness: 0.84,
+      metalness: 0.02,
+      dropMap: true,
+    });
+    this.styleGlbGroup(this.lampGroup, isGirls, {
+      color: palette.lampTint,
+      roughness: 0.3,
+      metalness: 0.72,
+      dropMap: true,
+    });
+
+    this.cat?.setLightingTint(preset.furSunTint, preset.furRimTint);
+    this.owner?.setThemeTint(palette.ownerShirtTint, isGirls ? '#f0c4cf' : '#c8d4b0');
   }
 
   /**
@@ -571,17 +1087,15 @@ export class CatGameScene implements GameSceneAdapter {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    this.dustMotes = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({
-        color: '#ffe4b5',
-        size: 0.0085,
-        transparent: true,
-        opacity: 0.45,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
+    this.dustMat = new THREE.PointsMaterial({
+      color: '#ffe4b5',
+      size: 0.0085,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.dustMotes = new THREE.Points(geo, this.dustMat);
     this.scene.add(this.dustMotes);
   }
 
@@ -672,6 +1186,8 @@ export class CatGameScene implements GameSceneAdapter {
       const chair = normalizeModelToHeight(chairGltf.scene, 1.04);
       chair.position.set(0.08, 0.0, -1.25);
       chair.rotation.y = Math.PI;
+      this.cacheGlbOriginals(chair, 'chair');
+      this.chairGroup = chair;
       this.scene.add(chair);
 
       const disableShadowCast = (obj: THREE.Object3D) => {
@@ -684,6 +1200,8 @@ export class CatGameScene implements GameSceneAdapter {
       const shelf = normalizeModelToHeight(shelfGltf.scene, 2.3);
       shelf.position.set(0.72, 0.0, -2.0);
       disableShadowCast(shelf);
+      this.cacheGlbOriginals(shelf, 'shelf');
+      this.shelfGroup = shelf;
       this.scene.add(shelf);
 
       // 5. Poly Haven Vintage SLR Camera + Hardcover Books on Bookshelf
@@ -703,6 +1221,8 @@ export class CatGameScene implements GameSceneAdapter {
       lamp.position.set(-0.42, TABLE_Y, -1.55);
       lamp.rotation.y = 0.78;
       disableShadowCast(lamp);
+      this.cacheGlbOriginals(lamp);
+      this.lampGroup = lamp;
       this.scene.add(lamp);
 
       // 7. Potted Houseplant near Left Window Sill
@@ -710,6 +1230,9 @@ export class CatGameScene implements GameSceneAdapter {
       plant.position.set(-0.5, TABLE_Y - 0.04, -1.32);
       disableShadowCast(plant);
       this.scene.add(plant);
+
+      // Re-apply active room theme so loaded GLBs (cat, owner, shelf, chair, lamp) immediately match!
+      this.setRoomTheme(this.currentRoom, this.currentTime);
 
       // Force current/next items to upgrade to real GLB/GLTF meshes if currently showing fallback
       this.assetsReady = true;
@@ -878,6 +1401,11 @@ export class CatGameScene implements GameSceneAdapter {
     if (this.dustMotes) {
       this.dustMotes.rotation.y = this.time * 0.018;
       this.dustMotes.position.y = Math.sin(this.time * 0.35) * 0.02;
+    }
+    if (this.currentRoom === 'girls' && this.baseFairyLightIntensity > 0) {
+      const twinkle = 0.92 + Math.sin(this.time * 2.4) * 0.05 + Math.sin(this.time * 5.7) * 0.03;
+      this.fairyLight.intensity = this.baseFairyLightIntensity * twinkle;
+      this.fairyBulbMat.emissiveIntensity = this.baseFairyEmissive * twinkle;
     }
 
     this.syncItems(snapshot.currentItem.id, snapshot.nextItem.id);

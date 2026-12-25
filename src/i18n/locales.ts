@@ -646,6 +646,35 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
   },
 };
 
+export const ROOM_THEME_LABELS: Record<
+  Locale,
+  {
+    roomLabel: string;
+    timeLabel: string;
+    rooms: { studio: string; girls: string };
+    times: { day: string; sunset: string; night: string };
+  }
+> = {
+  'zh-TW': {
+    roomLabel: '房間風格',
+    timeLabel: '時段光影',
+    rooms: { studio: '🏠 男主書房', girls: '🌸 女生房間' },
+    times: { day: '☀️ 白天', sunset: '🌇 傍晚', night: '🌙 晚上' },
+  },
+  en: {
+    roomLabel: 'Room',
+    timeLabel: 'Time',
+    rooms: { studio: '🏠 Studio', girls: '🌸 Cozy Room' },
+    times: { day: '☀️ Day', sunset: '🌇 Sunset', night: '🌙 Night' },
+  },
+  ja: {
+    roomLabel: '部屋',
+    timeLabel: '時間帯',
+    rooms: { studio: '🏠 書斎', girls: '🌸 マイルーム' },
+    times: { day: '☀️ 昼', sunset: '🌇 夕方', night: '🌙 夜' },
+  },
+};
+
 export function detectInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'zh-TW';
   const saved = window.localStorage.getItem('pawty_locale');

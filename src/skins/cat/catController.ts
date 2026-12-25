@@ -131,6 +131,8 @@ const SHELL_FUR_FRAG = /* glsl */ `
   uniform sampler2D uFurNoise;
   uniform float uShellHeight;
   uniform vec3 uSunDir;
+  uniform vec3 uSunTint;
+  uniform vec3 uRimTint;
   varying vec2 vUv;
   varying vec3 vObjPos;
   varying vec3 vWorldNormal;
@@ -172,8 +174,8 @@ const SHELL_FUR_FRAG = /* glsl */ `
     float ndl = dot(N, L) * 0.5 + 0.5;
     float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.8);
 
-    vec3 sunLight = vec3(1.0, 0.8, 0.56) * (0.52 + ndl * 0.68);
-    vec3 rimGlow = vec3(1.0, 0.74, 0.4) * fresnel * (0.28 + uShellHeight * 0.55);
+    vec3 sunLight = uSunTint * (0.52 + ndl * 0.68);
+    vec3 rimGlow = uRimTint * fresnel * (0.28 + uShellHeight * 0.55);
     vec3 color = coat * furAO * pawGroundAO * sunLight + rimGlow * 0.26;
 
     float finalAlpha = alpha * mix(0.92, 0.36, uShellHeight * uShellHeight);
@@ -243,6 +245,8 @@ export class RealisticCatController {
     uHeadYaw: { value: 0 },
     uTailSway: { value: 0 },
     uBreath: { value: 0 },
+    uSunTint: { value: new THREE.Vector3(1.0, 0.8, 0.56) },
+    uRimTint: { value: new THREE.Vector3(1.0, 0.74, 0.4) },
   };
 
   private time = 0;
@@ -393,6 +397,11 @@ export class RealisticCatController {
     this.bodyGroup.add(this.innocentHalo);
 
     this.root.add(this.bodyGroup);
+  }
+
+  setLightingTint(sunTint: [number, number, number], rimTint: [number, number, number]): void {
+    this.sharedUniforms.uSunTint.value.set(sunTint[0], sunTint[1], sunTint[2]);
+    this.sharedUniforms.uRimTint.value.set(rimTint[0], rimTint[1], rimTint[2]);
   }
 
   update(dtSec: number, mode: CatAnimMode, itemProgress = 0): void {

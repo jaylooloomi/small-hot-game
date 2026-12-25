@@ -9,7 +9,7 @@
 
 ## 視覺與技術特色（喵的破壞王）
 
-- **純 Three.js（WebGL2）寫實 3D 書房場景**：對齊台北 101 夕陽百葉窗書房概念圖（[docs/concept/](docs/concept/01-opening.png)），整合 Poly Haven 真實 HDRI（`pine_attic_1k.hdr`）、胡桃木 PBR 貼圖、30 片 `InstancedMesh` 木質百葉窗、體積夕陽丁達爾光束、漂浮微塵與雙分割螢幕書房佈景。
+- **純 Three.js（WebGL2）寫實 3D 書房場景（2 種房間 × 3 種時段即時切換）**：對齊台北 101 夕陽百葉窗書房概念圖（[docs/concept/](docs/concept/01-opening.png)），支援 **男主書房／女生房間** × **白天／傍晚／晚上** 共 6 種即時光影與佈景切換，整合 Poly Haven 真實 HDRI（`pine_attic_1k.hdr`）、胡桃木／淺橡木 PBR 貼圖、30 片 `InstancedMesh` 木質百葉窗、體積丁達爾光束、漂浮微塵、窗邊紗簾、暖金閃爍串燈與雙分割螢幕書房佈景。
 - **GPU 關節蒙皮 ＋ 體積順毛橘白貓**：採用減面最佳化之 CC0 短毛家貓 3D 掃描模型（`cat_shorthair_opt.glb`），搭配自訂 GLSL 體積順毛殼層、同步變形陰影（`customDepthMaterial`）與 GPU 關節變形，支援按住伸出右前白掌撥推物件、主人轉頭時舔爪裝乖、以及尾巴與頭部聯動。
 - **24 骨實作男主人與 11 件寫實 3D 道具**：整合 Meshopt GLB 與 Poly Haven 1K GLTF 掃描物件（青花瓷花瓶、陶盆多肉、筆電、粉紅橡皮擦）及芥末黃釉面馬克杯（推落時噴濺 3D 咖啡液滴）等 11 件公尺級 PBR 道具。
 - **自適應後製與流暢度保護**：高階顯卡啟用 HDR `HalfFloat` `UnrealBloomPass` ＋ ACES Filmic ＋ 電影雙色調分級／色散／微顆粒後製；低頻寬顯卡或行動端自動切換直出硬體抗鋸齒 ACES 渲染並動態偵測 FPS，兼顧畫質與操作流暢度。
@@ -39,7 +39,8 @@ src/
   i18n/          # 集中多語系檔（繁體中文 / English / 日本語）
   skins/
     cat/         # 第一款「喵的破壞王」
-      scene.ts           # Three.js 台北 101 夕陽書房場景、物理掉落與咖啡噴濺特效
+      scene.ts           # Three.js 台北 101 夕陽書房／女生房間場景、物理掉落與咖啡噴濺特效
+      roomThemes.ts      # 2 種房間風格（男主書房／女生房間）× 3 種時段（白天／傍晚／晚上）光影配置
       catController.ts   # GPU 蒙皮伸爪／舔爪動作與體積順毛 GLSL 著色器
       ownerController.ts # 24 骨男主人工作、預兆（伸懶腰／打噴嚏／金色預警弧線）與回頭動畫
       itemModels.ts      # 11 件寫實 3D PBR／GLTF 桌上道具工廠
@@ -60,6 +61,8 @@ worker/          # Cloudflare Workers + D1 分數重播驗算與 Origin 檢查 A
 
 - [docs/product-brief.md](docs/product-brief.md)：產品說明、技術棧、停損條件與 5 張寫實概念參考圖。
 - [docs/game-spec-cat.md](docs/game-spec-cat.md)：喵的破壞王玩法規格 v1。
+- [docs/assets.md](docs/assets.md)：3D 模型、PBR 貼圖與 HDRI 素材授權清單（100% CC0 / 原創）。
+- [docs/design/README.md](docs/design/README.md)：第一關手機直式線框設計與 Phase 1 寫實視覺驗證報告。
 - [docs/status.md](docs/status.md)：專案進度匯總。
 - [docs/ideas.md](docs/ideas.md)：30 個題材總表與篩選五關（3 秒鉤子、全球共同經驗、一指操作、可截圖比較數字、失敗也好笑）。
 - [docs/shortlist.md](docs/shortlist.md)：挑選清單（第 1 款貓的復仇、第 2 款上課偷吃零食），含候補與暫緩。

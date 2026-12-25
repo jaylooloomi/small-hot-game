@@ -1,10 +1,10 @@
 import * as THREE from 'three';
+import { RoomStyle, TimeOfDay } from './roomThemes';
 
 /**
- * Photorealistic golden-hour Taipei 101 sunset skyline seen through the Venetian blinds
- * and framed in the wall art print (homage to docs/concept/01-opening.png).
+ * Photorealistic Taipei 101 skyline supporting Day, Golden-Hour Sunset, and Neon Night!
  */
-export function createTaipeiSkylineTexture(): THREE.CanvasTexture {
+export function createTaipeiSkylineTexture(time: TimeOfDay = 'sunset'): THREE.CanvasTexture {
   const w = 1024;
   const h = 1024;
   const canvas = document.createElement('canvas');
@@ -12,49 +12,111 @@ export function createTaipeiSkylineTexture(): THREE.CanvasTexture {
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  // Rich golden-hour atmospheric sunset sky gradient
+  // 1. Sky Gradient
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0.0, '#465d78');
-  sky.addColorStop(0.22, '#7b7c8a');
-  sky.addColorStop(0.45, '#d18e62');
-  sky.addColorStop(0.68, '#f5b873');
-  sky.addColorStop(0.84, '#ffe1a8');
-  sky.addColorStop(1.0, '#d98952');
+  if (time === 'day') {
+    sky.addColorStop(0.0, '#2f78c4');
+    sky.addColorStop(0.32, '#5ca4e6');
+    sky.addColorStop(0.65, '#a8d5f7');
+    sky.addColorStop(0.88, '#e3f1fc');
+    sky.addColorStop(1.0, '#d8e6f0');
+  } else if (time === 'night') {
+    sky.addColorStop(0.0, '#050914');
+    sky.addColorStop(0.35, '#0b142c');
+    sky.addColorStop(0.68, '#162547');
+    sky.addColorStop(0.9, '#233052');
+    sky.addColorStop(1.0, '#2a2b44');
+  } else {
+    sky.addColorStop(0.0, '#465d78');
+    sky.addColorStop(0.22, '#7b7c8a');
+    sky.addColorStop(0.45, '#d18e62');
+    sky.addColorStop(0.68, '#f5b873');
+    sky.addColorStop(0.84, '#ffe1a8');
+    sky.addColorStop(1.0, '#d98952');
+  }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  // Molten golden sun glow low behind Xiangshan horizon
-  const sunX = w * 0.34;
-  const sunY = h * 0.67;
-  const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 460);
-  sunGlow.addColorStop(0.0, 'rgba(255, 250, 224, 0.96)');
-  sunGlow.addColorStop(0.22, 'rgba(255, 214, 138, 0.72)');
-  sunGlow.addColorStop(0.55, 'rgba(255, 162, 86, 0.28)');
-  sunGlow.addColorStop(1.0, 'rgba(255, 140, 66, 0)');
-  ctx.fillStyle = sunGlow;
-  ctx.fillRect(0, 0, w, h);
+  // 2. Celestial body / Clouds / Stars
+  if (time === 'night') {
+    // Twinkling stars
+    for (let i = 0; i < 120; i++) {
+      const sx = (i * 197 + 43) % w;
+      const sy = (i * 113 + 29) % Math.floor(h * 0.58);
+      const sr = 0.8 + (i % 3) * 0.6;
+      ctx.fillStyle = `rgba(225, 238, 255, ${0.35 + (i % 5) * 0.14})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Soft glowing moonlight halo + crescent moon
+    const mx = w * 0.28;
+    const my = h * 0.26;
+    const moonGlow = ctx.createRadialGradient(mx, my, 10, mx, my, 170);
+    moonGlow.addColorStop(0, 'rgba(210, 230, 255, 0.55)');
+    moonGlow.addColorStop(0.4, 'rgba(120, 165, 235, 0.22)');
+    moonGlow.addColorStop(1, 'rgba(80, 120, 200, 0)');
+    ctx.fillStyle = moonGlow;
+    ctx.fillRect(0, 0, w, h);
 
-  // Dramatic backlit sunset clouds (warm underside, deep cool-violet tops)
-  const clouds = [
-    [180, 230, 240, 34, 0.45],
-    [680, 190, 290, 42, 0.42],
-    [420, 320, 340, 36, 0.38],
-    [790, 370, 220, 28, 0.35],
-    [220, 420, 260, 26, 0.32],
-  ];
-  for (const [cx, cy, rx, ry, alpha] of clouds) {
-    const topGrad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
-    topGrad.addColorStop(0, `rgba(74, 72, 92, ${alpha})`);
-    topGrad.addColorStop(0.65, `rgba(218, 128, 78, ${alpha * 1.1})`);
-    topGrad.addColorStop(1, `rgba(255, 214, 145, ${alpha * 1.25})`);
-    ctx.fillStyle = topGrad;
+    ctx.fillStyle = '#eef5ff';
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, -0.05, 0, Math.PI * 2);
+    ctx.arc(mx, my, 24, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#091126';
+    ctx.beginPath();
+    ctx.arc(mx + 9, my - 5, 22, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const sunX = time === 'day' ? w * 0.26 : w * 0.34;
+    const sunY = time === 'day' ? h * 0.28 : h * 0.67;
+    const sunGlow = ctx.createRadialGradient(sunX, sunY, 16, sunX, sunY, 440);
+    if (time === 'day') {
+      sunGlow.addColorStop(0.0, 'rgba(255, 255, 245, 0.95)');
+      sunGlow.addColorStop(0.25, 'rgba(255, 248, 220, 0.45)');
+      sunGlow.addColorStop(1.0, 'rgba(220, 240, 255, 0)');
+    } else {
+      sunGlow.addColorStop(0.0, 'rgba(255, 250, 224, 0.96)');
+      sunGlow.addColorStop(0.22, 'rgba(255, 214, 138, 0.72)');
+      sunGlow.addColorStop(0.55, 'rgba(255, 162, 86, 0.28)');
+      sunGlow.addColorStop(1.0, 'rgba(255, 140, 66, 0)');
+    }
+    ctx.fillStyle = sunGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Clouds
+    const clouds = [
+      [180, 230, 240, 34, 0.45],
+      [680, 190, 290, 42, 0.42],
+      [420, 320, 340, 36, 0.38],
+      [790, 370, 220, 28, 0.35],
+      [220, 420, 260, 26, 0.32],
+    ];
+    for (const [cx, cy, rx, ry, alpha] of clouds) {
+      const cg = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
+      if (time === 'day') {
+        cg.addColorStop(0, `rgba(255, 255, 255, ${alpha * 1.65})`);
+        cg.addColorStop(0.75, `rgba(232, 242, 252, ${alpha * 1.2})`);
+        cg.addColorStop(1, `rgba(185, 206, 228, ${alpha * 0.75})`);
+      } else {
+        cg.addColorStop(0, `rgba(74, 72, 92, ${alpha})`);
+        cg.addColorStop(0.65, `rgba(218, 128, 78, ${alpha * 1.1})`);
+        cg.addColorStop(1, `rgba(255, 214, 145, ${alpha * 1.25})`);
+      }
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
-  // Distant misty Yangmingshan / Xiangshan layered mountain silhouettes
-  ctx.fillStyle = 'rgba(116, 98, 102, 0.58)';
+  // 3. Layered Xiangshan / Yangmingshan mountain ridges
+  ctx.fillStyle =
+    time === 'day'
+      ? 'rgba(104, 142, 134, 0.56)'
+      : time === 'night'
+        ? 'rgba(14, 22, 42, 0.85)'
+        : 'rgba(116, 98, 102, 0.58)';
   ctx.beginPath();
   ctx.moveTo(0, h);
   ctx.lineTo(0, h * 0.72);
@@ -64,7 +126,12 @@ export function createTaipeiSkylineTexture(): THREE.CanvasTexture {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = 'rgba(84, 72, 74, 0.72)';
+  ctx.fillStyle =
+    time === 'day'
+      ? 'rgba(78, 118, 98, 0.72)'
+      : time === 'night'
+        ? 'rgba(9, 15, 30, 0.92)'
+        : 'rgba(84, 72, 74, 0.72)';
   ctx.beginPath();
   ctx.moveTo(0, h);
   ctx.lineTo(0, h * 0.79);
@@ -74,22 +141,38 @@ export function createTaipeiSkylineTexture(): THREE.CanvasTexture {
   ctx.closePath();
   ctx.fill();
 
-  // Iconic Taipei 101 Silhouette (crisp architectural tiers + warm sunset rim light)
+  // 4. Iconic Taipei 101 Silhouette
   const tx = w * 0.53;
   const baseY = h * 0.92;
-  ctx.fillStyle = '#475c6a';
+  const towerFill = time === 'day' ? '#588296' : time === 'night' ? '#142038' : '#465d6c';
+  const rimFill =
+    time === 'day'
+      ? 'rgba(230, 248, 255, 0.72)'
+      : time === 'night'
+        ? 'rgba(110, 215, 255, 0.55)'
+        : 'rgba(255, 208, 138, 0.65)';
 
-  // Needle & pinnacle
+  ctx.fillStyle = towerFill;
   ctx.fillRect(tx - 3, h * 0.21, 6, h * 0.08);
   ctx.fillRect(tx - 10, h * 0.28, 20, h * 0.045);
   ctx.fillRect(tx - 16, h * 0.32, 32, h * 0.042);
 
-  // 8 iconic flared ruyi pagoda segments
+  // Night red aviation beacon on top of Taipei 101 spire!
+  if (time === 'night') {
+    const beacon = ctx.createRadialGradient(tx, h * 0.21, 1, tx, h * 0.21, 18);
+    beacon.addColorStop(0, 'rgba(255, 80, 80, 1)');
+    beacon.addColorStop(1, 'rgba(255, 50, 50, 0)');
+    ctx.fillStyle = beacon;
+    ctx.beginPath();
+    ctx.arc(tx, h * 0.21, 18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   for (let tier = 0; tier < 8; tier++) {
     const yTop = h * 0.358 + tier * 39;
     const topW = 54;
     const botW = 40;
-    ctx.fillStyle = '#465d6c';
+    ctx.fillStyle = towerFill;
     ctx.beginPath();
     ctx.moveTo(tx - topW / 2, yTop);
     ctx.lineTo(tx + topW / 2, yTop);
@@ -98,50 +181,81 @@ export function createTaipeiSkylineTexture(): THREE.CanvasTexture {
     ctx.closePath();
     ctx.fill();
 
-    // Warm sunset specular rim on left facade
-    ctx.fillStyle = 'rgba(255, 208, 138, 0.65)';
+    ctx.fillStyle = rimFill;
     ctx.beginPath();
     ctx.moveTo(tx - topW / 2, yTop);
-    ctx.lineTo(tx - topW / 2 + 8, yTop);
-    ctx.lineTo(tx - botW / 2 + 7, yTop + 37);
+    ctx.lineTo(tx - topW / 2 + 7, yTop);
+    ctx.lineTo(tx - botW / 2 + 6, yTop + 37);
     ctx.lineTo(tx - botW / 2, yTop + 37);
     ctx.closePath();
     ctx.fill();
 
-    // Subtle glass curtain horizontal bands
-    ctx.fillStyle = 'rgba(255, 232, 188, 0.25)';
-    ctx.fillRect(tx - botW / 2 + 4, yTop + 14, botW - 8, 2);
+    // Glowing architectural tier bands (iconic golden-amber Taipei 101 night lights!)
+    ctx.fillStyle =
+      time === 'night'
+        ? 'rgba(255, 214, 118, 0.85)'
+        : time === 'day'
+          ? 'rgba(220, 245, 255, 0.45)'
+          : 'rgba(255, 232, 188, 0.25)';
+    ctx.fillRect(tx - topW / 2 + 5, yTop + 3, topW - 10, time === 'night' ? 4 : 2);
+    if (time === 'night') {
+      ctx.fillStyle = 'rgba(120, 225, 245, 0.55)';
+      ctx.fillRect(tx - botW / 2 + 5, yTop + 17, botW - 10, 3);
+    }
   }
-  // Tapered podium base
-  ctx.fillStyle = '#3c4e59';
+  ctx.fillStyle = time === 'night' ? '#0e172a' : time === 'day' ? '#4f6e7d' : '#3c4e59';
   ctx.fillRect(tx - 34, h * 0.67, 68, baseY - h * 0.67);
 
-  // Dense foreground Taipei city skyline with warm sunlit edges & tiny glowing office windows
+  // 5. Dense Taipei Cityscape
   for (let i = 0; i < 42; i++) {
     const bx = i * 26 - 10;
     const bh = 95 + ((i * 73) % 165);
     const bw = 20 + ((i * 19) % 24);
-    ctx.fillStyle = i % 3 === 0 ? '#4d413e' : i % 3 === 1 ? '#5b4b45' : '#3d3739';
+    if (time === 'day') {
+      ctx.fillStyle = i % 3 === 0 ? '#7d8e99' : i % 3 === 1 ? '#8fa0ab' : '#6c7d88';
+    } else if (time === 'night') {
+      ctx.fillStyle = i % 3 === 0 ? '#0d1426' : i % 3 === 1 ? '#121c33' : '#0a101f';
+    } else {
+      ctx.fillStyle = i % 3 === 0 ? '#4d413e' : i % 3 === 1 ? '#5b4b45' : '#3d3739';
+    }
     ctx.fillRect(bx, h - bh, bw, bh);
 
-    // Golden sunset rim edge on left side of each building
-    ctx.fillStyle = 'rgba(255, 198, 128, 0.42)';
-    ctx.fillRect(bx, h - bh, 3, bh);
+    if (time !== 'night') {
+      ctx.fillStyle = time === 'day' ? 'rgba(240, 250, 255, 0.45)' : 'rgba(255, 198, 128, 0.42)';
+      ctx.fillRect(bx, h - bh, 3, bh);
+    }
 
-    // Subtle warm lit windows
-    ctx.fillStyle = 'rgba(255, 224, 158, 0.45)';
-    for (let wy = h - bh + 12; wy < h - 14; wy += 12) {
-      if ((wy + i * 7) % 3 === 0) {
-        ctx.fillRect(bx + 5, wy, Math.max(4, bw - 10), 3);
+    // Lit city windows (dramatic sparkling Taipei skyline at night!)
+    for (let wy = h - bh + 10; wy < h - 12; wy += 10) {
+      if (time === 'night' ? (wy + i * 11) % 2 === 0 : (wy + i * 7) % 4 === 0) {
+        ctx.fillStyle =
+          time === 'night'
+            ? (i + wy) % 5 === 0
+              ? 'rgba(130, 215, 255, 0.85)'
+              : 'rgba(255, 216, 130, 0.88)'
+            : time === 'day'
+              ? 'rgba(215, 238, 255, 0.35)'
+              : 'rgba(255, 224, 158, 0.45)';
+        ctx.fillRect(bx + 4, wy, Math.max(4, bw - 8), 3);
       }
     }
   }
 
-  // Atmospheric golden sunset mist near horizon
+  // 6. Horizon atmospheric mist
   const haze = ctx.createLinearGradient(0, h * 0.52, 0, h);
-  haze.addColorStop(0, 'rgba(255, 198, 130, 0)');
-  haze.addColorStop(0.55, 'rgba(255, 184, 114, 0.28)');
-  haze.addColorStop(1, 'rgba(72, 46, 32, 0.42)');
+  if (time === 'day') {
+    haze.addColorStop(0, 'rgba(220, 240, 255, 0)');
+    haze.addColorStop(0.65, 'rgba(220, 238, 250, 0.25)');
+    haze.addColorStop(1, 'rgba(195, 218, 235, 0.38)');
+  } else if (time === 'night') {
+    haze.addColorStop(0, 'rgba(28, 42, 78, 0)');
+    haze.addColorStop(0.7, 'rgba(42, 54, 92, 0.3)');
+    haze.addColorStop(1, 'rgba(72, 62, 88, 0.42)');
+  } else {
+    haze.addColorStop(0, 'rgba(255, 198, 130, 0)');
+    haze.addColorStop(0.55, 'rgba(255, 184, 114, 0.28)');
+    haze.addColorStop(1, 'rgba(72, 46, 32, 0.42)');
+  }
   ctx.fillStyle = haze;
   ctx.fillRect(0, h * 0.52, w, h * 0.48);
 
@@ -150,12 +264,12 @@ export function createTaipeiSkylineTexture(): THREE.CanvasTexture {
   tex.needsUpdate = true;
   return tex;
 }
-
 /**
  * Dual-pane ultrawide monitor texture:
- * Left: dark TypeScript/UE5 IDE; Right: 3D DCC viewport with metallic chrome sphere on floor grid.
+ * - 'studio': Dark TypeScript/UE5 IDE + 3D DCC metallic sphere viewport
+ * - 'girls': Warm cozy aesthetic study desktop (pastel illustration + music player + planner)
  */
-export function createMonitorScreenTexture(): THREE.CanvasTexture {
+export function createMonitorScreenTexture(room: RoomStyle = 'studio'): THREE.CanvasTexture {
   const w = 1024;
   const h = 440;
   const canvas = document.createElement('canvas');
@@ -163,14 +277,80 @@ export function createMonitorScreenTexture(): THREE.CanvasTexture {
   canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
+  if (room === 'girls') {
+    // Cozy warm dusty-plum & rose-latte dusk wallpaper (rich contrast so ACES never clips to white!)
+    const bg = ctx.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#5a3f52');
+    bg.addColorStop(0.52, '#8b6074');
+    bg.addColorStop(1, '#c48f97');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Top translucent macOS-style menu bar
+    ctx.fillStyle = 'rgba(32, 20, 28, 0.55)';
+    ctx.fillRect(0, 0, w, 26);
+
+    // Left aesthetic journal / Notion study notes window
+    ctx.fillStyle = 'rgba(248, 236, 234, 0.94)';
+    ctx.fillRect(46, 52, 434, 340);
+    ctx.fillStyle = '#c9788b';
+    ctx.fillRect(46, 52, 434, 52);
+    // Window traffic-light dots
+    for (let d = 0; d < 3; d++) {
+      ctx.fillStyle = d === 0 ? '#ffd2d8' : d === 1 ? '#ffe6b8' : '#c8ead6';
+      ctx.beginPath();
+      ctx.arc(72 + d * 18, 78, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 11; i++) {
+      ctx.fillStyle = i % 3 === 0 ? '#b85c74' : '#735b63';
+      ctx.fillRect(76, 126 + i * 22, 130 + ((i * 53) % 220), 8);
+    }
+
+    // Right Lo-Fi Music & Sunset Illustration card
+    ctx.fillStyle = 'rgba(46, 32, 42, 0.88)';
+    ctx.fillRect(520, 52, 452, 340);
+    const artBg = ctx.createLinearGradient(546, 74, 546, 294);
+    artBg.addColorStop(0, '#4f3a65');
+    artBg.addColorStop(0.55, '#c97b8b');
+    artBg.addColorStop(1, '#f2b88b');
+    ctx.fillStyle = artBg;
+    ctx.fillRect(546, 74, 400, 218);
+    // Glowing moon & silhouette hills
+    ctx.fillStyle = '#fff0cc';
+    ctx.beginPath();
+    ctx.arc(746, 152, 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#332238';
+    ctx.beginPath();
+    ctx.moveTo(546, 292);
+    ctx.quadraticCurveTo(646, 236, 746, 266);
+    ctx.quadraticCurveTo(846, 292, 946, 240);
+    ctx.lineTo(946, 292);
+    ctx.closePath();
+    ctx.fill();
+    // Music progress bar & play controls
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(546, 330, 400, 9);
+    ctx.fillStyle = '#f29eb0';
+    ctx.fillRect(546, 330, 248, 9);
+    ctx.fillStyle = '#fff3f5';
+    ctx.beginPath();
+    ctx.arc(794, 334.5, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
   ctx.fillStyle = '#11151d';
   ctx.fillRect(0, 0, w, h);
 
-  // Top menu bar
   ctx.fillStyle = '#1a202c';
   ctx.fillRect(0, 0, w, 24);
 
-  // Left pane: Sidebar + Code lines
   ctx.fillStyle = '#151b26';
   ctx.fillRect(0, 24, 72, h - 24);
   const colors = ['#7dd3fc', '#c084fc', '#fbbf24', '#86efac', '#94a3b8', '#f87171'];
@@ -189,11 +369,9 @@ export function createMonitorScreenTexture(): THREE.CanvasTexture {
   }
   ctx.globalAlpha = 1;
 
-  // Center pane divider
   ctx.fillStyle = '#2a3342';
   ctx.fillRect(w * 0.52, 24, 4, h - 24);
 
-  // Right pane: 3D PBR Viewport (exact homage to 01-opening.png)
   const rx = w * 0.525;
   const rw = w - rx;
   const bg = ctx.createLinearGradient(rx, 24, rx, h);
@@ -203,7 +381,6 @@ export function createMonitorScreenTexture(): THREE.CanvasTexture {
   ctx.fillStyle = bg;
   ctx.fillRect(rx, 24, rw, h - 24);
 
-  // Perspective floor grid
   ctx.save();
   ctx.beginPath();
   ctx.rect(rx, h * 0.64, rw, h * 0.36);
@@ -216,7 +393,6 @@ export function createMonitorScreenTexture(): THREE.CanvasTexture {
   }
   ctx.restore();
 
-  // Glossy metallic PBR sphere
   const cx = rx + rw * 0.5;
   const cy = h * 0.54;
   const cr = 74;
@@ -236,10 +412,255 @@ export function createMonitorScreenTexture(): THREE.CanvasTexture {
   tex.needsUpdate = true;
   return tex;
 }
+/**
+ * Framed pastel floral & golden-arch botanical print for the Girls' Room wall!
+ */
+export function createGirlsWallArtTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 640;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#fbf4ee';
+  ctx.fillRect(0, 0, w, h);
+
+  // Soft blush arch
+  ctx.fillStyle = '#e8c4be';
+  ctx.beginPath();
+  ctx.arc(w / 2, 270, 150, Math.PI, 0);
+  ctx.lineTo(w / 2 + 150, 540);
+  ctx.lineTo(w / 2 - 150, 540);
+  ctx.closePath();
+  ctx.fill();
+
+  // Warm terracotta sun
+  ctx.fillStyle = '#d98a73';
+  ctx.beginPath();
+  ctx.arc(w / 2 + 35, 225, 58, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Delicate eucalyptus botanical branch
+  ctx.strokeStyle = '#536b58';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 45, 540);
+  ctx.quadraticCurveTo(w / 2 - 10, 380, w / 2 + 30, 215);
+  ctx.stroke();
+
+  ctx.fillStyle = '#6c8770';
+  for (let i = 0; i < 9; i++) {
+    const t = i / 8;
+    const lx = w / 2 - 35 + t * 62;
+    const ly = 500 - t * 265;
+    const side = i % 2 === 0 ? -1 : 1;
+    ctx.beginPath();
+    ctx.ellipse(lx + side * 26, ly, 26, 13, side * 0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 /**
- * Tactile stoneware ceramic micro-bump texture for glazed mugs.
+ * Woven dusty-rose-linen felt desk mat with fine textile grain & stitched border for Girls' Room.
  */
+export function createDeskMatTexture(): THREE.CanvasTexture {
+  const s = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#c4a19b';
+  ctx.fillRect(0, 0, s, s);
+
+  // Subtle woven linen warp & weft fibers
+  for (let y = 0; y < s; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(255,245,242,0.09)' : 'rgba(92,58,54,0.07)';
+    ctx.fillRect(0, y, s, 1);
+  }
+  for (let x = 0; x < s; x += 4) {
+    ctx.fillStyle = x % 8 === 0 ? 'rgba(255,244,240,0.07)' : 'rgba(84,52,48,0.06)';
+    ctx.fillRect(x, 0, 1, s);
+  }
+
+  // Organic felt speckle grain
+  for (let i = 0; i < 2400; i++) {
+    const px = (i * 197) % s;
+    const py = (i * 353) % s;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,246,242,0.12)' : 'rgba(98,64,58,0.1)';
+    ctx.fillRect(px, py, 2, 1);
+  }
+
+  // Delicate stitched cream border inset
+  ctx.strokeStyle = 'rgba(246, 232, 224, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 6]);
+  ctx.strokeRect(18, 18, s - 36, s - 36);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Cozy minimalist Polaroid snapshot textures clipped along the Girls' Room fairy light wall.
+ */
+export function createPolaroidTexture(variant: 0 | 1 | 2): THREE.CanvasTexture {
+  const w = 192;
+  const h = 232;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Warm matte Polaroid white paper frame
+  ctx.fillStyle = '#f8f2ec';
+  ctx.fillRect(0, 0, w, h);
+
+  const px = 14;
+  const py = 14;
+  const pw = w - 28;
+  const ph = 158;
+
+  if (variant === 0) {
+    // Sunset ocean horizon
+    const g = ctx.createLinearGradient(px, py, px, py + ph);
+    g.addColorStop(0, '#c88ea7');
+    g.addColorStop(0.55, '#f2b898');
+    g.addColorStop(0.56, '#6e7e98');
+    g.addColorStop(1, '#4b5a73');
+    ctx.fillStyle = g;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = '#fff0cc';
+    ctx.beginPath();
+    ctx.arc(px + pw * 0.55, py + ph * 0.44, 18, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (variant === 1) {
+    // Cute cat silhouette in sunlit window
+    const g = ctx.createLinearGradient(px, py, px, py + ph);
+    g.addColorStop(0, '#f3d4c2');
+    g.addColorStop(1, '#d89b84');
+    ctx.fillStyle = g;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = '#5c4036';
+    ctx.beginPath();
+    ctx.arc(px + pw * 0.5, py + ph * 0.72, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px + pw * 0.5, py + ph * 0.46, 18, 0, Math.PI * 2);
+    ctx.fill();
+    // Ears
+    ctx.beginPath();
+    ctx.moveTo(px + pw * 0.38, py + ph * 0.42);
+    ctx.lineTo(px + pw * 0.41, py + ph * 0.28);
+    ctx.lineTo(px + pw * 0.48, py + ph * 0.38);
+    ctx.moveTo(px + pw * 0.62, py + ph * 0.42);
+    ctx.lineTo(px + pw * 0.59, py + ph * 0.28);
+    ctx.lineTo(px + pw * 0.52, py + ph * 0.38);
+    ctx.fill();
+  } else {
+    // Pastel cherry blossoms against soft blue sky
+    const g = ctx.createLinearGradient(px, py, px, py + ph);
+    g.addColorStop(0, '#9bc2df');
+    g.addColorStop(1, '#e8dce6');
+    ctx.fillStyle = g;
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = '#6c4f48';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(px, py + ph * 0.7);
+    ctx.quadraticCurveTo(px + pw * 0.45, py + ph * 0.48, px + pw * 0.85, py + ph * 0.25);
+    ctx.stroke();
+    for (let b = 0; b < 14; b++) {
+      ctx.fillStyle = b % 2 === 0 ? '#f7c5d2' : '#fce4ec';
+      ctx.beginPath();
+      ctx.arc(px + 25 + ((b * 37) % 120), py + 28 + ((b * 29) % 88), 9 + (b % 4), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Recolors a GLB's original PBR albedo texture on an offscreen canvas ONCE so Girls' Room
+ * furniture (cream lacquer bookshelf + pastel books, oat-blush woven chair) preserves 100%
+ * of the original ambient occlusion, wood/fabric grain, and crevice shading with ZERO chalk flatness!
+ */
+export function recolorTextureForGirls(
+  source: THREE.Texture,
+  kind: 'shelf' | 'chair'
+): THREE.CanvasTexture | null {
+  const img = source.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap | undefined;
+  if (!img || !('width' in img) || !img.width || !img.height) return null;
+
+  const w = Math.min(512, img.width);
+  const h = Math.min(512, img.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255;
+    const g = d[i + 1] / 255;
+    const b = d[i + 2] / 255;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+    if (kind === 'shelf') {
+      // Preserve dark book-gap AO & wood grain while shifting deep teal -> warm cream lacquer & pastel spines!
+      const tealness = Math.max(0, g + b - 2 * r);
+      const shade = Math.min(1, 0.34 + Math.pow(lum, 0.58) * 0.72);
+      if (tealness > 0.16 && lum < 0.36) {
+        // Bookshelf frame & dark teal books -> warm creamy ivory lacquer with soft blush/oat undertone
+        d[i] = Math.min(255, Math.round(240 * shade));
+        d[i + 1] = Math.min(255, Math.round(226 * shade));
+        d[i + 2] = Math.min(255, Math.round(216 * shade));
+      } else if (g > r + 0.04 && g > b) {
+        // Sage vase / greenish accents -> soft celadon-sage pastel!
+        d[i] = Math.min(255, Math.round(182 * shade));
+        d[i + 1] = Math.min(255, Math.round(206 * shade));
+        d[i + 2] = Math.min(255, Math.round(188 * shade));
+      } else {
+        // Lighter book pages / highlights -> dusty rose-blush & warm linen accents
+        d[i] = Math.min(255, Math.round(234 * shade));
+        d[i + 1] = Math.min(255, Math.round(202 * shade));
+        d[i + 2] = Math.min(255, Math.round(204 * shade));
+      }
+    } else {
+      // Dark ergonomic chair -> cozy woven oat-blush upholstery preserving stitch & mesh contrast
+      const shade = Math.min(1, 0.38 + Math.pow(lum, 0.52) * 0.68);
+      d[i] = Math.min(255, Math.round(220 * shade));
+      d[i + 1] = Math.min(255, Math.round(196 * shade));
+      d[i + 2] = Math.min(255, Math.round(192 * shade));
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.flipY = source.flipY;
+  tex.wrapS = source.wrapS;
+  tex.wrapT = source.wrapT;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function createCeramicBumpTexture(): THREE.CanvasTexture {
   const s = 256;
   const canvas = document.createElement('canvas');
@@ -262,9 +683,6 @@ export function createCeramicBumpTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Subtle matte architectural plaster wall micro-bump & roughness map.
- */
 export function createPlasterWallBumpTexture(): THREE.CanvasTexture {
   const s = 512;
   const canvas = document.createElement('canvas');
@@ -291,9 +709,6 @@ export function createPlasterWallBumpTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-/**
- * Textured lunar surface emissive map for the warm bookshelf moon lamp.
- */
 export function createMoonLampTexture(): THREE.CanvasTexture {
   const s = 256;
   const canvas = document.createElement('canvas');

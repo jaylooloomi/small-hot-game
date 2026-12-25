@@ -8,10 +8,17 @@ import {
 import {
   LOCALES,
   Locale,
+  ROOM_THEME_LABELS,
   detectInitialLocale,
   formatSkinScore,
   getSkinTitle,
 } from './i18n/locales';
+import {
+  RoomStyle,
+  TimeOfDay,
+  loadSavedRoomTheme,
+  saveRoomTheme,
+} from './skins/cat/roomThemes';
 import { SKIN_REGISTRY, resolveSkinFromQuery } from './skins/registry';
 import { GameSceneAdapter, GameSkinDefinition, SkinItemVisual } from './skins/types';
 import { trackEvent } from './ui/analytics';
@@ -30,9 +37,17 @@ const LOCALE_LABELS: Record<Locale, string> = {
   ja: '日本語',
 };
 
+const TIME_ORDER: TimeOfDay[] = ['day', 'sunset', 'night'];
+const TIME_ICONS: Record<TimeOfDay, string> = {
+  day: '☀️',
+  sunset: '🌇',
+  night: '🌙',
+};
+
 class DontLookBackApp {
   private skin: GameSkinDefinition;
   private locale: Locale = detectInitialLocale();
+  private roomTheme = loadSavedRoomTheme();
   private engine: HideSightEngine;
   private sound = new GameSoundEngine();
   private scene: GameSceneAdapter;
@@ -73,8 +88,11 @@ class DontLookBackApp {
   private nextItemPillEl!: HTMLElement;
   private progressFillEl!: HTMLElement;
   private actionHintEl!: HTMLElement;
+  private btnRoomEl!: HTMLButtonElement;
+  private btnTimeEl!: HTMLButtonElement;
   private btnMuteEl!: HTMLButtonElement;
   private btnLangEl!: HTMLButtonElement;
+  private themePickerEl!: HTMLElement;
   private startOverlayEl!: HTMLElement;
   private resultOverlayEl!: HTMLElement;
   private toastEl!: HTMLElement;
@@ -97,9 +115,33 @@ class DontLookBackApp {
 
     this.mountUI();
     this.bindInputs();
+    this.applyRoomTheme(this.roomTheme.room, this.roomTheme.time, false);
     this.renderLocalizedStaticCopy();
     this.syncHud(this.engine.getSnapshot());
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private applyRoomTheme(room: RoomStyle, time: TimeOfDay, persist = true): void {
+    this.roomTheme = { room, time };
+    if (persist) saveRoomTheme(this.roomTheme);
+    this.scene.setRoomTheme?.(room, time);
+    this.syncThemeControls();
+  }
+
+  private syncThemeControls(): void {
+    const isCat = this.skin.id === 'cat';
+    this.themePickerEl.style.display = isCat ? '' : 'none';
+    this.btnRoomEl.style.display = isCat ? '' : 'none';
+    this.btnTimeEl.style.display = isCat ? '' : 'none';
+    this.btnRoomEl.textContent = this.roomTheme.room === 'girls' ? '🌸' : '🏠';
+    this.btnTimeEl.textContent = TIME_ICONS[this.roomTheme.time];
+
+    this.themePickerEl.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.room === this.roomTheme.room);
+    });
+    this.themePickerEl.querySelectorAll<HTMLButtonElement>('[data-time]').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.time === this.roomTheme.time);
+    });
   }
 
   private switchSkin(nextSkin: GameSkinDefinition): void {
@@ -130,6 +172,7 @@ class DontLookBackApp {
     this.startOverlayEl.classList.remove('hidden');
     this.resultOverlayEl.classList.add('hidden');
     this.bottomHudEl.classList.add('hidden');
+    this.applyRoomTheme(this.roomTheme.room, this.roomTheme.time, false);
     this.renderLocalizedStaticCopy();
     this.syncHud(this.engine.getSnapshot());
   }
@@ -155,6 +198,8 @@ class DontLookBackApp {
       </header>
 
       <div class="top-controls">
+        <button type="button" class="icon-btn" id="btn-room-toggle" aria-label="Switch Room Style">🏠</button>
+        <button type="button" class="icon-btn" id="btn-time-toggle" aria-label="Switch Time of Day">🌇</button>
         <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Sound">🔊</button>
         <button type="button" class="icon-btn" id="btn-lang" aria-label="Switch Language"></button>
       </div>
@@ -199,6 +244,17 @@ class DontLookBackApp {
             <div class="rule-item"><span class="rule-icon">🐾</span><span id="rule-hold"></span></div>
             <div class="rule-item"><span class="rule-icon">😇</span><span id="rule-release"></span></div>
           </div>
+          <div class="theme-picker" id="theme-picker">
+            <div class="theme-row">
+              <button type="button" class="theme-pill" data-room="studio" id="pill-room-studio"></button>
+              <button type="button" class="theme-pill" data-room="girls" id="pill-room-girls"></button>
+            </div>
+            <div class="theme-row">
+              <button type="button" class="theme-pill" data-time="day" id="pill-time-day"></button>
+              <button type="button" class="theme-pill" data-time="sunset" id="pill-time-sunset"></button>
+              <button type="button" class="theme-pill" data-time="night" id="pill-time-night"></button>
+            </div>
+          </div>
           <div class="best-strip" id="start-best" style="display:none"></div>
           <button type="button" class="primary-btn" id="btn-start"></button>
           <button type="button" class="skin-swap-btn" id="btn-switch-skin"></button>
@@ -232,8 +288,11 @@ class DontLookBackApp {
     this.nextItemPillEl = document.getElementById('hud-next-item')!;
     this.progressFillEl = document.getElementById('hud-progress-fill')!;
     this.actionHintEl = document.getElementById('hud-action-hint')!;
+    this.btnRoomEl = document.getElementById('btn-room-toggle') as HTMLButtonElement;
+    this.btnTimeEl = document.getElementById('btn-time-toggle') as HTMLButtonElement;
     this.btnMuteEl = document.getElementById('btn-mute') as HTMLButtonElement;
     this.btnLangEl = document.getElementById('btn-lang') as HTMLButtonElement;
+    this.themePickerEl = document.getElementById('theme-picker')!;
     this.startOverlayEl = document.getElementById('start-overlay')!;
     this.resultOverlayEl = document.getElementById('result-overlay')!;
     this.toastEl = document.getElementById('toast')!;
@@ -247,6 +306,34 @@ class DontLookBackApp {
       e.stopPropagation();
       const target = this.skin.id === 'cat' ? SKIN_REGISTRY.snack : SKIN_REGISTRY.cat;
       this.switchSkin(target);
+    });
+
+    this.btnRoomEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextRoom: RoomStyle = this.roomTheme.room === 'studio' ? 'girls' : 'studio';
+      this.applyRoomTheme(nextRoom, this.roomTheme.time);
+    });
+
+    this.btnTimeEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const idx = TIME_ORDER.indexOf(this.roomTheme.time);
+      const nextTime = TIME_ORDER[(idx + 1) % TIME_ORDER.length];
+      this.applyRoomTheme(this.roomTheme.room, nextTime);
+    });
+
+    this.themePickerEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.theme-pill');
+      if (!btn) return;
+      if (btn.dataset.room === 'studio' || btn.dataset.room === 'girls') {
+        this.applyRoomTheme(btn.dataset.room, this.roomTheme.time);
+      } else if (
+        btn.dataset.time === 'day' ||
+        btn.dataset.time === 'sunset' ||
+        btn.dataset.time === 'night'
+      ) {
+        this.applyRoomTheme(this.roomTheme.room, btn.dataset.time);
+      }
     });
 
     this.btnMuteEl.addEventListener('click', (e) => {
@@ -356,6 +443,14 @@ class DontLookBackApp {
     document.getElementById('rule-release')!.textContent = t.howToRelease;
     document.getElementById('btn-start')!.textContent = t.startButton;
     document.getElementById('btn-switch-skin')!.textContent = t.switchSkinLabel;
+
+    const tl = ROOM_THEME_LABELS[this.locale];
+    document.getElementById('pill-room-studio')!.textContent = tl.rooms.studio;
+    document.getElementById('pill-room-girls')!.textContent = tl.rooms.girls;
+    document.getElementById('pill-time-day')!.textContent = tl.times.day;
+    document.getElementById('pill-time-sunset')!.textContent = tl.times.sunset;
+    document.getElementById('pill-time-night')!.textContent = tl.times.night;
+    this.syncThemeControls();
 
     if (this.skin.engineConfig.triggerBar?.enabled && t.triggerBarLabel) {
       this.triggerBarWrapEl.classList.remove('hidden');

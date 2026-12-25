@@ -106,7 +106,7 @@ body,
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  padding-right: 112px;
+  padding-right: 196px;
 }
 
 .hud-stats {
@@ -276,7 +276,7 @@ body,
 
 @media (max-width: 480px) {
   .top-bar {
-    padding-right: 102px;
+    padding-right: 164px;
   }
   .damage-pill {
     padding: 6px 10px;
@@ -622,9 +622,52 @@ body,
 .rules-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 20px;
+  gap: 7px;
+  margin-bottom: 13px;
   text-align: left;
+}
+
+.theme-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.theme-row {
+  display: flex;
+  gap: 6px;
+}
+
+.theme-pill {
+  flex: 1;
+  appearance: none;
+  border: 1px solid rgba(255, 224, 178, 0.18);
+  background: rgba(255, 244, 228, 0.08);
+  color: rgba(255, 244, 228, 0.85);
+  border-radius: 12px;
+  padding: 7px 8px;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+}
+
+.theme-pill:hover {
+  background: rgba(255, 244, 228, 0.16);
+}
+
+.theme-pill:active {
+  transform: scale(0.97);
+}
+
+.theme-pill.is-active {
+  background: rgba(255, 184, 92, 0.24);
+  border-color: rgba(255, 200, 112, 0.78);
+  color: #fffaf0;
+  box-shadow: 0 2px 12px rgba(255, 168, 64, 0.28);
 }
 
 .rule-item {
