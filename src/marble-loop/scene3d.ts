@@ -63,6 +63,10 @@ export class MarbleScene {
   private followId = -1;
   /** 導播要拍的珠子 */
   directorTarget = -1;
+  /** 比賽時，被木頭擋住的珠子以半透明剪影透出來 */
+  private readonly ghosts: THREE.InstancedMesh;
+  private readonly tmpAim = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
   /** 衝線前後鎖定終點鏡頭 */
   finishShot = false;
   private shot: ShotId = 'funnel';
@@ -115,6 +119,16 @@ export class MarbleScene {
     this.balls.frustumCulled = false;
     for (let i = 0; i < MAX_BALLS; i++) this.balls.setColorAt(i, this.tint.set('#ffffff'));
     this.scene.add(this.balls);
+    this.ghosts = new THREE.InstancedMesh(
+      this.balls.geometry,
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.42, depthFunc: THREE.GreaterDepth, depthWrite: false, toneMapped: false }),
+      MAX_BALLS
+    );
+    this.ghosts.instanceMatrix = this.balls.instanceMatrix;
+    this.ghosts.instanceColor = this.balls.instanceColor;
+    this.ghosts.frustumCulled = false;
+    this.ghosts.visible = false;
+    this.scene.add(this.ghosts);
     this.confetti = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(0.13, 0.08), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), CONFETTI
     );
@@ -232,6 +246,8 @@ export class MarbleScene {
     });
     this.balls.instanceMatrix.needsUpdate = true;
     if (this.balls.instanceColor) this.balls.instanceColor.needsUpdate = true;
+    this.ghosts.count = this.balls.count;
+    this.ghosts.visible = this.colors !== null;
     this.stepConfetti(dt);
     this.updateCamera(sim, dt);
     this.adaptResolution(dt);
@@ -304,15 +320,23 @@ export class MarbleScene {
     else if (q.mode === 'cup') want = LIFT_SHOTS[q.index] ?? this.shot;
     if (this.finishShot) want = 'top';
     this.shotAge += dt;
-    if ((this.finishShot && this.shot !== 'top') || this.shotAge === Infinity || (want !== this.shot && this.shotAge > SHOT_HOLD)) {
+    // 主角已經離開畫面就提早切，不留空鏡頭
+    const at = this.project(m.pos);
+    const lost = !at.visible && this.shotAge > 1.6;
+    if ((this.finishShot && this.shot !== 'top') || this.shotAge === Infinity || (want !== this.shot && (lost || this.shotAge > SHOT_HOLD))) {
       this.shot = want;
       this.shotAge = 0;
     }
     const [eye, look] = SHOTS[this.shot];
-    const wide = Math.max(1, 1.05 / this.camera.aspect) * (1 - 0.1 * Math.min(1, this.shotAge / 14));
+    // 鏡頭朝主角偏轉一部分：跟得上珠子，又保留機構的構圖
+    const aim = this.v.set(...look).lerp(this.tmpAim.set(m.pos.x, m.pos.y, m.pos.z), 0.5);
+    if (this.shotAge === 0) this.look.copy(aim);
+    else this.look.lerp(aim, 1 - Math.exp(-dt * 2));
+    const wide = Math.max(1, 1.3 / this.camera.aspect) * (1 - 0.1 * Math.min(1, this.shotAge / 14));
     this.controls.target.set(...look);
     this.camera.position.set(...eye).sub(this.controls.target).multiplyScalar(wide).add(this.controls.target);
-    this.camera.lookAt(this.controls.target);
+    this.controls.target.copy(this.look);
+    this.camera.lookAt(this.look);
   }
 
   private resetView(): void {
