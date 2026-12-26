@@ -102,7 +102,7 @@ class App {
     document.body.classList.toggle('debug', DEBUG);
     this.build();
     this.bind();
-    if (DEMO) { this.audio.unlock(); this.audio.setMusic(true); this.demoMatch(); } else this.title();
+    if (DEMO) { this.audio.unlock(); this.demoMatch(); } else this.title();
     requestAnimationFrame(this.frame);
     if (DEBUG) Object.assign(window, { __view: this.view, __app: this });
     if (DEMO || DEBUG) {
@@ -223,6 +223,10 @@ class App {
 
   private setPhase(p: Phase): void {
     this.phase = p;
+    if (p === 'title' || p === 'select') this.audio.setMusic('A');
+    if (p === 'launch') this.audio.setMusic('B');
+    if (p === 'fight') this.audio.setMusic(this.round === 3 ? 'D' : 'C');
+    if (p === 'result') this.audio.setMusic('E');
     document.body.dataset.phase = p;
     document.body.dataset.mode = this.mode;
     this.inset();
@@ -233,7 +237,6 @@ class App {
     this.mode = 'solo';
     this.streak = 0;
     this.setPhase('title');
-    this.audio.setMusic(false);
     this.view.showcase = null;
     this.view.closeUp = 0;
     this.slow = 1;
@@ -264,7 +267,6 @@ class App {
 
   private select(): void {
     this.setPhase('select');
-    this.audio.setMusic(false);
     this.duel = null;
     this.view.closeUp = 0;
     this.slow = 1;
@@ -322,7 +324,6 @@ class App {
     this.round = 1;
     this.stats = { hits: 0, best: 0, time: 0 };
     this.arena = this.arenaChoice === 'random' ? this.rng.pick(ARENA_IDS) : this.arenaChoice;
-    this.audio.setMusic(true);
     this.audio.gong(false);
     this.startRound();
   }
@@ -533,7 +534,7 @@ class App {
       case 'charm': this.audio.charm(); this.cue(t.blocked, 0.9, `p${e.who}`); break;
       case 'bomb': this.audio.bang(); break;
       case 'gates': this.audio.gong(false); this.cue(t.gatesOpen, 1.6, 'warn'); break;
-      case 'overtime': this.audio.gong(false); this.audio.heat = 1; this.cue(t.overtime, 1.5, 'warn'); break;
+      case 'overtime': this.audio.gong(false); this.audio.setMusic('D'); this.cue(t.overtime, 1.5, 'warn'); break;
       case 'end': this.verdict(e.reason); break;
     }
     else if (e.type === 'end') this.demoTimer = 0;
@@ -551,7 +552,6 @@ class App {
       this.stats.best = Math.max(this.stats.best, top.bestHit);
     }
     this.cue('');
-    this.audio.heat = 0;
     if (reason === 'burst') this.audio.shatter();
     this.slow = this.view.reducedMotion ? 0.6 : 0.2;
     this.view.closeUp = this.view.reducedMotion ? 0 : 1;
@@ -588,7 +588,6 @@ class App {
     this.overlayAt = performance.now();
     this.demoTimer = 0;
     this.view.closeUp = 0;
-    this.audio.setMusic(this.mode === 'demo');
     const t = this.t;
     const w = this.score[0] > this.score[1] ? 0 : 1;
     this.won = this.mode !== 'solo' || w === 0;
@@ -679,7 +678,6 @@ class App {
     }
     this.view.render(this.duel, Math.min(1, this.acc / DT), this.phase === 'launch' || this.phase === 'select' ? dt : sim, real);
     this.hud(now);
-    this.audio.update();
   };
 
   private hud(now: number): void {

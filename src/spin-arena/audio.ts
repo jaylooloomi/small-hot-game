@@ -1,7 +1,7 @@
 import { ItemId } from './items';
 import { TopId } from './specs';
 
-/** Everything is synthesised: struck metal is a handful of inharmonic partials plus a noise tick. */
+/** Synthesised effects: struck metal is a handful of inharmonic partials plus a noise tick. */
 const VOICE: Record<TopId, { base: number; decay: number; wood: number }> = {
   ember: { base: 940, decay: 0.42, wood: 0 },
   wok: { base: 330, decay: 0.75, wood: 0 },
@@ -11,6 +11,8 @@ const VOICE: Record<TopId, { base: number; decay: number; wood: number }> = {
 const PARTIALS = [1, 2.76, 5.4, 8.93];
 const KEY = 'spin_arena_muted';
 
+type Track = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
 export class SpinAudio {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -18,11 +20,12 @@ export class SpinAudio {
   private noise!: AudioBuffer;
   private hums: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; pan: StereoPannerNode }[] = [];
   private built = false;
-  private nextBeat = 0;
-  private beat = 0;
-  private playing = false;
+  private track: Track = 'A';
+  private buffers = new Map<Track, Promise<AudioBuffer>>();
+  private current?: { source: AudioBufferSourceNode; gain: GainNode };
+  private revision = 0;
   private lastHit = 0;
-  heat = 0;
+
   muted = false;
 
   constructor() {
@@ -52,6 +55,8 @@ export class SpinAudio {
     this.music = this.ctx.createGain();
     this.music.gain.value = 0.32;
     this.music.connect(this.master);
+    void this.playTrack(this.track);
+    void this.load('F').then(buffer => this.loop(buffer, 0.18)).catch(() => undefined);
     const len = this.ctx.sampleRate;
     this.noise = this.ctx.createBuffer(1, len, len);
     const d = this.noise.getChannelData(0);
@@ -80,7 +85,7 @@ export class SpinAudio {
   suspend(on: boolean): void {
     if (!this.ctx) return;
     void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => undefined);
-    if (!on) this.nextBeat = 0;
+
   }
 
   private get live(): boolean {
@@ -199,26 +204,52 @@ export class SpinAudio {
     h.pan.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), t, 0.1);
   }
 
-  setMusic(on: boolean): void { this.playing = on; this.nextBeat = 0; }
+  private load(track: Track): Promise<AudioBuffer> {
+    const cached = this.buffers.get(track);
+    if (cached) return cached;
+    const pending = fetch(`${import.meta.env.BASE_URL}spin-audio/${track}.mp3`)
+      .then(response => {
+        if (!response.ok) throw new Error('Audio unavailable');
+        return response.arrayBuffer();
+      })
+      .then(bytes => this.ctx!.decodeAudioData(bytes))
+      .catch(error => {
+        this.buffers.delete(track);
+        throw error;
+      });
+    this.buffers.set(track, pending);
+    return pending;
+  }
 
-  /** Percussion loop scheduled slightly ahead of the audio clock. */
-  update(): void {
-    if (!this.live || !this.playing) return;
-    const c = this.ctx!;
-    if (this.nextBeat < c.currentTime) this.nextBeat = c.currentTime + 0.05;
-    const step = 60 / (112 + this.heat * 24) / 4;
-    while (this.nextBeat < c.currentTime + 0.14) {
-      const at = this.nextBeat - c.currentTime;
-      const s = this.beat % 32;
-      const b = s % 16;
-      if (b === 0 || b === 6 || b === 10 || (s === 30 && this.heat > 0)) this.tone(98, 52, 0.32, 0.75, 'sine', at, this.music);
-      if (b === 4 || b === 12) { this.hiss(1900, 0.9, 0.1, 0.5, at, 1900, this.music); this.tone(190, 130, 0.1, 0.3, 'triangle', at, this.music); }
-      if (b % 2 === 0 || this.heat > 0.5) this.hiss(7600, 2, 0.025, b % 4 === 2 ? 0.32 : 0.16, at, 7600, this.music);
-      if (b === 3 || b === 7 || b === 14) this.tone(880, 860, 0.05, 0.22, 'triangle', at, this.music);
-      const riff = [0, -1, -1, 3, -1, 5, -1, -1, 7, -1, 5, -1, 3, -1, -1, -1, 0, -1, -1, 3, -1, 10, -1, 7, -1, -1, 5, -1, 7, -1, -1, -1][s];
-      if (riff >= 0) { const f = 146.8 * 2 ** (riff / 12); this.tone(f, f, 0.24, 0.24, 'square', at, this.music); this.tone(f * 2, f * 2, 0.16, 0.16, 'triangle', at, this.music); }
-      this.beat++;
-      this.nextBeat += step;
+  private loop(buffer: AudioBuffer, level: number) {
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    gain.gain.value = 0;
+    source.connect(gain).connect(this.music);
+    gain.gain.setTargetAtTime(level, ctx.currentTime, 0.09);
+    source.start();
+    return { source, gain };
+  }
+
+  setMusic(track: Exclude<Track, 'F'>): void {
+    if (this.track === track) return;
+    this.track = track;
+    if (this.built) void this.playTrack(track);
+  }
+
+  private async playTrack(track: Track): Promise<void> {
+    const request = ++this.revision;
+    // Keep the previous loop audible during loading. Ignore late scene changes.
+    const buffer = await this.load(track).catch(() => null);
+    if (!buffer || request !== this.revision) return;
+    const now = this.ctx!.currentTime;
+    if (this.current) {
+      this.current.gain.gain.setTargetAtTime(0, now, 0.08);
+      this.current.source.stop(now + 0.5);
     }
+    this.current = this.loop(buffer, 1);
   }
 }
