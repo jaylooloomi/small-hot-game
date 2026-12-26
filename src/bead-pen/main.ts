@@ -9,7 +9,13 @@ import {
   validBest,
   type Question,
 } from './challenge';
-import { contactPose } from './motion';
+import {
+  strokePose,
+  strokeTime,
+  turnFraction,
+  readTime,
+  resetTime,
+} from './motion';
 import { socketPanel, caseShadow, chromeStudio } from './materials';
 import { BeadSound } from './sound';
 import { encodeDrawing, decodeDrawing } from './drawing';
@@ -224,6 +230,15 @@ beads.frustumCulled = false;
 const pen = new T.Group();
 pen.position.set(16, -6, 1.2);
 scene.add(pen);
+const barrel = new T.Group();
+pen.add(barrel);
+const penLength = 11.95;
+function turnPen(f: number) {
+  // Rotate about the barrel centre so the two ends exchange positions.
+  barrel.rotation.y = Math.PI * f;
+  barrel.position.set(0, 0, -penLength / 2).applyQuaternion(barrel.quaternion);
+  barrel.position.z += penLength / 2;
+}
 function tube(
   bottom: number,
   top: number,
@@ -236,7 +251,7 @@ function tube(
     new T.CylinderGeometry(top, bottom, h, 48),
     color,
     z + h / 2,
-    pen,
+    barrel,
     metal,
   ).rotation.x = Math.PI / 2;
 }
@@ -245,8 +260,9 @@ tube(0.32, 0.56, 0.72, 1.2, 0xff9511);
 tube(0.56, 0.56, 1.92, 9, 0xffb410);
 for (let i = 0; i < 5; i++) tube(0.58, 0.58, 2 + i * 0.29, 0.12, 0xf17a0a);
 tube(0.575, 0.575, 9.85, 0.25, 0x282c39);
-tube(0.56, 0.5, 10.92, 0.5, 0xe94a24);
-tube(0.5, 0.39, 11.42, 0.12, 0xff6630);
+tube(0.56, 0.63, 10.92, 0.24, 0xcc3919);
+tube(0.64, 0.64, 11.16, 0.14, 0xff7542);
+mesh(new T.SphereGeometry(0.71, 24, 16), 0xe94a24, penLength - 0.71, barrel);
 const $ = (id: string) => document.getElementById(id)!;
 const input = document.querySelector('input')!,
   speed = document.querySelector('select')!;
@@ -279,6 +295,8 @@ let queue: number[] = [],
 let drawing: number[] | undefined;
 const start = new T.Vector3(),
   rest = new T.Vector3(16.45, -6, 0.65);
+let pace = 1,
+  segmentDistance = 0;
 let duration = 0,
   elapsed = 0,
   tilt = 0.8;
@@ -331,6 +349,8 @@ function autoLabel() {
   return label;
 }
 function begin(label = autoLabel()) {
+  turnPen(0);
+  pace = 0.91 + random() * 0.18;
   contactId = -1;
   needsRender = true;
   raised.clear();
@@ -541,20 +561,29 @@ function advance(dt: number) {
   if (wait > 0) {
     wait = Math.max(0, wait - dt);
     if (!wait) needsRender = true;
-    if (up) {
-      const ease = 1 - Math.exp(-6 * dt);
-      pen.position.lerp(rest, ease);
-      pen.rotation.x += (-1.48 - pen.rotation.x) * ease;
-      pen.rotation.y *= 1 - ease;
-      if (playing && !live && wait === 0) finishRound();
+    const ease = 1 - Math.exp(-10 * dt);
+    pen.position.lerp(rest, ease);
+    pen.rotation.x += (-1.48 - pen.rotation.x) * ease;
+    pen.rotation.y *= 1 - ease;
+    if (!playing && !quizPreview) {
+      const spin = turnFraction(wait);
+      turnPen(up ? spin : 1 - spin);
+      if (spin > 0) {
+        const lift = Math.sin(spin * Math.PI);
+        pen.position.x = rest.x - 3.6 * lift;
+        pen.position.z = rest.z + 2.2 * lift;
+      }
     }
+    if (playing && !live && wait === 0) finishRound();
     return;
   }
   if (quizPreview && !queue.length) return;
   if (!queue.length) {
     if (up) {
       up = false;
-      queue = [...raised].reverse();
+      // Sweep along the strokes in either direction, like a fingertip.
+      queue = [...raised];
+      if (random() < 0.7) queue.reverse();
     } else begin();
   }
   const seconds = live ? liveSeconds : 7;
@@ -577,24 +606,28 @@ function advance(dt: number) {
     if (!duration) {
       start.copy(pen.position);
       elapsed = 0;
+      segmentDistance = Math.hypot(target.x - start.x, target.y - start.y);
       duration = playing
         ? (seconds - questionTime + dt) / queue.length
-        : (0.056 + 0.028 * random()) * Math.sqrt(1 + start.distanceTo(target));
+        : strokeTime(segmentDistance, up, pace * (0.94 + 0.12 * random()));
       duration = Math.max(0.001, duration);
     }
     const step = Math.min(duration - elapsed, dt);
     dt -= step;
     elapsed += step;
     const f = Math.min(1, elapsed / duration);
-    const pose = contactPose(f, start.distanceTo(target), start.z, up);
+    const pose = strokePose(f, segmentDistance, start.z, up);
     pen.position.lerpVectors(start, target, pose.travel);
     pen.position.z = pose.z;
     contactId = queue[0];
     contactHeight = pose.bead;
     const ease = 1 - Math.exp(-16 * step);
-    pen.rotation.x += (-0.36 - pen.rotation.x) * ease;
+    pen.rotation.x += ((up ? -0.36 : -0.27) - pen.rotation.x) * ease;
     pen.rotation.y +=
-      (tilt + 0.045 * Math.sin(pen.position.x * 0.25) - pen.rotation.y) * ease;
+      ((up ? tilt : tilt * 0.63) +
+        0.045 * Math.sin(pen.position.x * 0.25) -
+        pen.rotation.y) *
+      ease;
     if (f >= 1 - 1e-8) {
       heights[contactId] = Number(up);
       contactId = -1;
@@ -602,7 +635,7 @@ function advance(dt: number) {
       duration = 0;
       if (!queue.length) {
         if (playing) reveal();
-        else wait = up ? 2.2 : 0.45;
+        else wait = up ? readTime : resetTime;
       }
     }
   }
