@@ -1,18 +1,18 @@
-﻿export type Point = { x: number; y: number };
+export type Point = { x: number; y: number };
 export type Sample = Point & { r: number };
 type Knot = [x: number, y: number, radius: number];
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function handwriting(lines: number[][]) {
-  const dx = Math.random() * 10 - 5,
-    dy = Math.random() * 10 - 5;
+export function handwriting(lines: number[][], random = Math.random) {
+  const dx = random() * 10 - 5,
+    dy = random() * 10 - 5;
   return lines.map((line) => {
     const knots: Knot[] = [];
-    const pressure = 0.91 + Math.random() * 0.18;
+    const pressure = 0.91 + random() * 0.18;
     for (let i = 0; i < line.length; i += 3)
       knots.push([
-        line[i] + dx + Math.random() * 6 - 3,
-        line[i + 1] + dy + Math.random() * 6 - 3,
+        line[i] + dx + random() * 6 - 3,
+        line[i + 1] + dy + random() * 6 - 3,
         line[i + 2] * pressure,
       ]);
     const stroke: Sample[] = [];

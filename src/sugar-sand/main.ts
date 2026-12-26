@@ -1,3 +1,4 @@
+import { quiz, readSeed, quizLink, quizFrame, count, seconds } from './quiz';
 import { GuessRun, personalBest, saveCard } from './result';
 import { SandSound } from './sound';
 import { letters } from './letters';
@@ -65,6 +66,35 @@ let lastGrain: Sample | undefined;
 const starts = new Map<Sample, Sample[]>();
 let pointer: number | undefined;
 let page = 0;
+const params = new URLSearchParams(location.search);
+const requested = readSeed(params.get('quiz'));
+let seed = requested ?? Math.floor(Math.random() * 4294967296);
+let questions = quiz(seed);
+let question = 0,
+  quizTime = 0,
+  correct = 0,
+  total = 0,
+  summary = false;
+const counter = el('#number'),
+  clock = el('#clock'),
+  sum = el('#total');
+const copy = el<HTMLButtonElement>('#copy');
+const newSet = () => {
+  seed = Math.floor(Math.random() * 4294967296);
+  questions = quiz(seed);
+  question = correct = total = 0;
+};
+copy.onclick = async () => {
+  const link = quizLink(location.href, seed);
+  try {
+    await navigator.clipboard.writeText(link);
+    copy.textContent = '已複製 ✓';
+    setTimeout(() => (copy.textContent = '複製同題連結'), 2000);
+  } catch {
+    window.prompt('複製六題挑戰連結', link);
+  }
+};
+
 const pageButton = el<HTMLButtonElement>('#page');
 pageButton.onclick = () => {
   page = 1 - page;
@@ -90,13 +120,19 @@ function answer(label: string) {
   timer.hidden = true;
   const win = label === name;
   const earned = run.submit(win, elapsed / path.length);
+  total += earned;
+  if (win) correct++;
   const best = personalBest('guess', run.total);
+  sum.textContent = total + ' 分';
+  clock.textContent = win ? '答對了' : label ? '答錯了' : '時間到';
+
   output.textContent = win
-    ? `猜中「${name}」 + ${earned} 分 · ${run.streak} 連中 共 ${run.total} 分`
+    ? `猜中「${name}」 +${earned} 分 · ${run.streak} 連中`
     : `${label ? '再試一次' : '時間到'} · 答案是「${name}」`;
-  hint.textContent = '個人最佳 ' + best + ' 分 · 寫完換題';
+  hint.textContent = '連勝最佳 ' + best + ' 分 · 寫完換題';
   buttons.forEach((b) => {
     b.disabled = true;
+    b.classList.toggle('miss', !!label && !win && b.textContent === label);
     b.setAttribute('aria-pressed', String(b.textContent === name));
     b.classList.toggle('active', b.textContent === name);
   });
@@ -116,26 +152,17 @@ function start() {
   svg.replaceChildren();
   const guessing = mode === 'guess',
     writing = mode === 'trace';
+  quizTime = 0;
+  summary = false;
+  document.body.classList.toggle('quiz', guessing);
+  el<HTMLElement>('#round').hidden = copy.hidden = !guessing;
+  counter.textContent = '第 ' + (question + 1) + ' / ' + count + ' 題';
+  sum.textContent = total + ' 分';
+  clock.textContent = seconds + ' 秒';
   timer.hidden = !guessing;
   timer.style.transform = 'scaleX(1)';
-  // Pair similar openings so the first stroke does not give the answer away.
-  const pairs = [
-    ['福', '祝'],
-    ['花', '茶'],
-    ['吉', '志'],
-    ['木', '本'],
-    ['米', '果'],
-    ['春', '心'],
-  ];
-  for (let i = pairs.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
-  }
-  const options = pairs.slice(0, 3).flat();
-  const pool = options.filter((n) => n !== name);
-  name = guessing
-    ? pool[Math.floor(Math.random() * pool.length)]
-    : names[choice < 0 ? round % names.length : choice];
+  const current = questions[question];
+  name = guessing ? current.name : names[choice < 0 ? round % names.length : choice];
   flavor =
     +taste.value < 0
       ? flavor < 0
@@ -146,7 +173,7 @@ function start() {
   const [title, color, accent, fleck] = flavors[flavor];
   view.flavor(color, accent, fleck);
   document.body.style.setProperty('--sugar', color);
-  strokes = handwriting(letters[name]);
+  strokes = guessing ? current.strokes : handwriting(letters[name]);
   path = animate(strokes);
   starts.clear();
   for (const stroke of strokes) starts.set(stroke[0], stroke);
@@ -155,19 +182,26 @@ function start() {
   pageButton.hidden = guessing;
   pageButton.textContent = page ? '‹' : '›';
   buttons.forEach((b, i) => {
-    b.hidden = guessing ? !options.includes(b.textContent!) : i !== 0 && Math.floor((i - 1) / 6) !== page;
+    const key = current.choices.indexOf(b.textContent!) + 1;
+    b.dataset.key = String(key);
+    b.style.order = guessing ? String(key) : '';
+    b.classList.remove('miss');
+    if (guessing && key) b.setAttribute('aria-label', key + ' ' + b.textContent);
+    else b.removeAttribute('aria-label');
+    b.hidden = guessing ? !key : i !== 0 && Math.floor((i - 1) / 6) !== page;
     b.disabled = false;
     b.setAttribute('aria-pressed', String(!guessing && choice === i - 1));
     b.classList.toggle('active', !guessing && choice === i - 1);
   });
-  speed.hidden = writing;
+  speed.hidden = writing || guessing;
+  taste.hidden = guessing;
   play.hidden = writing;
   play.textContent = '暫停';
-  again.textContent = guessing ? '換題' : '重寫';
+  again.textContent = guessing ? '新題組' : '重寫';
   output.textContent = guessing
-    ? `越早猜中分數越高 · ${run.streak} 連中 共 ${run.total} 分`
+    ? `按 1–6 搶答 · ${run.streak} 連中`
     : `第 ${round + 1} 回　·　${name}　·　${title}`;
-  hint.textContent = guessing ? '點上方的字搶答' : '拖曳撥砂 · 點兩下切換全景';
+  hint.textContent = guessing ? '點選答案或按 1–6' : '拖曳撥砂 · 點兩下切換全景';
   if (writing) nextStroke();
 }
 function nextStroke() {
@@ -228,6 +262,7 @@ modes.forEach((b, i) =>
     });
     document.body.classList.remove('clean');
     run.reset();
+    question = total = correct = 0;
     start();
   }),
 );
@@ -237,7 +272,10 @@ taste.onchange = () => {
 };
 again.onclick = () => {
   round++;
-  if (mode === 'guess') run.reset();
+  if (mode === 'guess') {
+    run.reset();
+    newSet();
+  }
   start();
 };
 play.onclick = () => {
@@ -251,17 +289,37 @@ play.onclick = () => {
   paused = !paused;
   if (mode === 'guess') buttons.forEach((b) => (b.disabled = answered || paused));
   play.textContent = paused ? '繼續' : '暫停';
+  if (mode === 'guess')
+    clock.textContent = paused
+      ? '已暫停'
+      : summary
+        ? '本輪結算'
+        : answered
+          ? '已揭曉'
+          : quizFrame(quizTime, path.length, false).remaining + ' 秒';
 };
 function toggle() {
   document.body.classList.toggle('clean');
+  if (document.body.classList.contains('clean') && document.activeElement instanceof HTMLElement)
+    document.activeElement.blur();
 }
-if (new URLSearchParams(location.search).get('clean') === '1') toggle();
+
 el('#hide').addEventListener('click', toggle);
 view.canvas.ondblclick = () => {
   if (mode === 'show' || document.body.classList.contains('clean')) toggle();
 };
 window.onkeydown = (e) => {
-  if (e.key.toLowerCase() === 'h') toggle();
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.key.toLowerCase() === 'h' || (e.key === 'Escape' && document.body.classList.contains('clean')))
+    toggle();
+  if (mode === 'guess') {
+    if (!answered && !paused && /^[1-6]$/.test(e.key)) answer(questions[question].choices[Number(e.key) - 1]);
+    if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
+      e.preventDefault();
+      play.click();
+    }
+    if (e.key.toLowerCase() === 'p') play.click();
+  }
 };
 const position = (e: PointerEvent) => ({
   x: (e.offsetX * SIZE) / view.canvas.clientWidth,
@@ -308,8 +366,12 @@ view.canvas.onpointermove = (e) => {
 };
 
 let last = performance.now();
+document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+});
 function frame(now: number) {
-  const delta = Math.max(0, Math.min(0.1, (now - last) / 1000));
+  const activeSeconds = Math.max(0, (now - last) / 1000);
+  const delta = Math.min(0.1, activeSeconds);
   last = now;
   if ((mode === 'trace' || paused) && settle <= 0) {
     requestAnimationFrame(frame);
@@ -329,7 +391,12 @@ function frame(now: number) {
     );
   } else {
     const prev = Math.floor(elapsed);
-    if (!paused) elapsed += delta * +speed.value * 235 * pace;
+    const guessing = mode === 'guess',
+      final = question === count - 1;
+    if (guessing && !paused && !document.hidden) quizTime += activeSeconds;
+    const timing = quizFrame(quizTime, path.length, final);
+    if (guessing) elapsed = timing.cursor;
+    else if (!paused) elapsed += delta * +speed.value * 235 * pace;
     const index = Math.floor(elapsed);
     for (let i = prev; i < Math.min(path.length, index); i++) {
       const p = path[i],
@@ -341,10 +408,25 @@ function frame(now: number) {
     const after = elapsed - path.length;
     if (mode === 'guess' && !answered) {
       if (after >= 0) answer('');
-      else timer.style.transform = 'scaleX(' + -after / path.length + ')';
+      else if (!paused) {
+        timer.style.transform = 'scaleX(' + -after / path.length + ')';
+        const text = timing.remaining + ' 秒';
+        if (clock.textContent !== text) clock.textContent = text;
+      }
     }
-    const sweep = after > 550;
-    const blade = sweep ? Math.min(SIZE, Math.floor((after - 550) * 1.55)) : 0;
+    if (guessing && final && after >= 0 && !paused && !summary) {
+      summary = true;
+      clock.textContent = '本輪結算';
+      const best = personalBest('set', total);
+      output.textContent =
+        '答案「' + name + '」 · 答對 ' + correct + ' / ' + count + ' 題 · 最佳 ' + best + ' 分';
+    }
+    const sweep = guessing ? timing.sweep > 0 : after > 550;
+    const blade = guessing
+      ? Math.floor(timing.sweep * SIZE)
+      : sweep
+        ? Math.min(SIZE, Math.floor((after - 550) * 1.55))
+        : 0;
     if (!paused && (sweep || (after < 0 && p.r > 0))) sound.scrape(sweep ? 1 : p.r / 18);
     if (sweep) sand.sweep(blade);
     else if (!paused) sand.relax();
@@ -359,10 +441,17 @@ function frame(now: number) {
     );
     if (blade === SIZE) {
       round++;
+      if (guessing) {
+        if (final) newSet();
+        else question++;
+      }
       start();
     }
   }
   requestAnimationFrame(frame);
 }
-start();
+if (requested !== undefined || params.get('mode') === 'guess') {
+  (modes[2] as HTMLButtonElement).click();
+} else start();
+if (params.get('clean') === '1') toggle();
 requestAnimationFrame(frame);

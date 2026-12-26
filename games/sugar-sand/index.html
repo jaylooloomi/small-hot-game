@@ -358,6 +358,130 @@
         padding: 8px 10px;
       }
     }
+    .quiz #round {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      font-size: 15px;
+    }
+    #clock {
+      color: #9d3118;
+      min-width: 5em;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .quiz nav button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-size: 22px;
+      padding: 6px 10px;
+    }
+    .quiz nav button::before {
+      content: attr(data-key);
+      font: bold 12px system-ui;
+      color: #99623d;
+    }
+    .quiz nav button.active::before {
+      color: inherit;
+    }
+    .quiz nav button.miss {
+      outline: 2px dashed #9d3118;
+    }
+    .quiz:not(.clean) section {
+      width: min(94vw, 100dvh - 330px, 820px);
+    }
+    .quiz nav button:disabled:not(.active) {
+      opacity: 0.72;
+    }
+    .quiz.clean nav {
+      display: flex;
+    }
+    .quiz.clean output {
+      display: block;
+      font-size: clamp(15px, 2vw, 24px);
+    }
+    .quiz.clean main {
+      gap: 14px;
+      padding: 10px;
+    }
+    .quiz.clean section {
+      width: min(94vw, 100dvh - 190px);
+      min-width: 0;
+    }
+    .quiz.clean nav button {
+      font-size: clamp(21px, 4vw, 36px);
+    }
+    @media (max-width: 500px) {
+      .quiz nav {
+        gap: 5px;
+      }
+      .quiz nav button,
+      .quiz.clean nav button {
+        flex-direction: column;
+        gap: 1px;
+        width: clamp(40px, 13vw, 58px);
+        padding: 3px;
+        font-size: 22px;
+      }
+      .quiz.clean output {
+        font-size: 14px;
+      }
+      .quiz #round {
+        font-size: 14px;
+        gap: 8px;
+      }
+      .quiz footer button,
+      .quiz select {
+        padding: 8px;
+      }
+    }
+    @media (min-aspect-ratio: 6/5) and (min-width: 600px) {
+      .quiz.clean main {
+        display: grid;
+        grid-template-columns: min(94dvh, 59vw) min(35vw, 470px);
+        grid-template-rows: 1fr auto 1fr;
+        gap: clamp(12px, 2vw, 32px);
+        background: #f9e8ce;
+      }
+      .quiz.clean section {
+        width: 100%;
+        grid-column: 1;
+        grid-row: 1/4;
+        box-shadow: 0 7px 24px #91674f34;
+        border: 5px solid #fffdf7;
+      }
+      .quiz.clean #round {
+        align-self: end;
+        gap: 4px;
+        font-size: clamp(13px, 1.6vw, 24px);
+      }
+      .quiz.clean nav {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: clamp(8px, 1vw, 16px);
+      }
+      .quiz.clean nav button {
+        padding: 0;
+        min-height: 0;
+        height: min(18dvh, 10vw);
+        font-size: clamp(28px, 4vw, 72px);
+        border-radius: 16px;
+        position: relative;
+      }
+      .quiz.clean nav button::before {
+        position: absolute;
+        left: 10%;
+        top: 6%;
+        font-size: clamp(12px, 1.2vw, 18px);
+      }
+      .quiz.clean output {
+        align-self: start;
+        min-height: 3em;
+      }
+    }
   </style>
   <main>
     <header>
@@ -372,6 +496,7 @@
       <button class="active" aria-pressed="true">自動展演</button><button>跟寫挑戰</button
       ><button>猜字搶答</button>
     </div>
+    <div id="round" hidden><b id="number"></b><strong id="clock"></strong><span id="total"></span></div>
     <nav><button id="page" aria-label="切換字帖" title="切換字帖">›</button></nav>
     <section>
       <svg viewBox="0 0 500 500" aria-hidden="true"></svg>
@@ -386,7 +511,8 @@
         <option value=".6">慢寫</option>
         <option value="1" selected>原速</option>
         <option value="2">快寫</option></select
-      ><button id="save" hidden>存圖</button><button id="again">重寫</button><button id="play">暫停</button>
+      ><button id="copy" hidden>複製同題連結</button><button id="save" hidden>存圖</button
+      ><button id="again">重寫</button><button id="play">暫停</button>
     </footer>
   </main>
   <script type="module" src="/src/sugar-sand/main.ts"></script>

@@ -31,7 +31,7 @@ describe('guided writing', () => {
     });
   }
   it('rejects a distant start and lets a missed stroke recover with a penalty', () => {
-    const trace = new Trace(handwriting([[50, 50, 5, 230, 50, 6]])[0]);
+    const trace = new Trace(handwriting([[50, 50, 5, 230, 50, 6]], () => 0.5)[0]);
     expect(trace.begin(trace.stroke.at(-1)!)).toBe(false);
     trace.begin(trace.tip);
     trace.move({ x: 50, y: 110 }, () => {});
