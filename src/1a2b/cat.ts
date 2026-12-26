@@ -142,47 +142,94 @@ export function host(el: HTMLElement) {
     start = 0,
     side = 1,
     blink = 1;
+  let last = 0;
   renderer.setAnimationLoop((ms) => {
     const t = ms / 1000,
-      u = t - start,
+      u = Math.max(0, t - start),
+      blend = 1 - Math.exp(-15 * (t - last)),
       pulse = Math.exp(-u * 3) * Math.sin(8 * u);
-    const win = mood === "win",
-      oops = mood === "oops",
+    last = t;
+    const win = mood === "win" && u < 2.6,
+      lift = mood === "lift",
+      adjust = mood === "adjust" && u < 1.2,
+      oops = mood === "oops" && u < 1.5,
       think = mood === "think";
     if (t > blink + 0.16) blink = t + 1 + Math.random() * 4;
     cat.position.y =
-      0.06 * Math.sin(t * 3) + (win ? 0.5 * Math.abs(Math.sin(u * 6)) : 0);
+      0.06 * Math.sin(t * 3) +
+      (win
+        ? u < 0.22
+          ? -0.16 * Math.sin(u * 14)
+          : 0.46 * Math.abs(Math.sin((u - 0.22) * 5)) * Math.min(1, 2.6 - u)
+        : 0);
     head.position.y = -0.08 + 0.17 * pulse;
+    const smooth = T.MathUtils.lerp;
     head.rotation.set(
-      0.06 * Math.sin(t * 2) + (mood === "tap" ? 0.19 : 0),
-      0.12 * Math.sin(t * 1.7) +
-        (oops ? 0.38 * Math.sin(u * 18) * Math.exp(-u) : 0.12),
-      0.05 * Math.sin(t * 3) + (think ? 0.21 * side : 0) + pulse * 0.34,
+      smooth(
+        head.rotation.x,
+        0.06 * Math.sin(t * 2) + (lift || mood === "tap" ? 0.19 : 0),
+        blend,
+      ),
+      smooth(
+        head.rotation.y,
+        0.12 * Math.sin(t * 1.7) +
+          (oops
+            ? 0.38 * Math.sin(u * 18) * Math.exp(-u)
+            : lift
+              ? side * 0.24
+              : 0.12),
+        blend,
+      ),
+      smooth(
+        head.rotation.z,
+        0.05 * Math.sin(t * 3) + (think ? 0.21 * side : 0) + pulse * 0.34,
+        blend,
+      ),
     );
     mouth.scale.y =
       0.035 + (u < 1.2 || win ? 0.16 * Math.abs(Math.sin(u * 13)) : 0);
     eyes.forEach((eye, j) => {
       const s = j * 2 - 1;
+      eye.position.y = smooth(
+        eye.position.y,
+        lift ? -0.08 : think ? 0.11 : 0.03,
+        blend,
+      );
       eye.scale.y =
-        t > blink || win || (mood === "wink" && s === side)
+        t > blink || win || (mood === "wink" && u < 0.48 && s === side)
           ? 0.08
           : oops
             ? 1.32
             : 1;
-      ears[j].rotation.z =
-        -s * (oops ? 0.94 : 0.32 + 0.09 * Math.sin(t * 4 + j) + pulse * 0.4);
-      paws[j].position.y =
+      ears[j].rotation.z = smooth(
+        ears[j].rotation.z,
+        -s * (oops ? 0.94 : 0.32 + 0.09 * Math.sin(t * 4 + j) + pulse * 0.4),
+        blend,
+      );
+      paws[j].position.x = smooth(
+        paws[j].position.x,
+        s * (adjust ? 1.94 : lift ? 0.82 : 1.17),
+        blend,
+      );
+      paws[j].position.y = smooth(
+        paws[j].position.y,
         -2 +
-        0.08 * Math.sin(t * 4 + j) +
-        (win
-          ? 1.65 + 0.34 * Math.sin(t * 9 + j)
-          : oops
-            ? 1.5
-            : think && side === s
-              ? 1.08
-              : mood === "tap" && side === s
-                ? -0.39 * Math.sin(Math.min(Math.PI, u * 13))
-                : 0);
+          0.08 * Math.sin(t * 4 + j) +
+          (adjust
+            ? 1.95
+            : lift
+              ? 0.65 * Math.sin(Math.min(Math.PI, u * 4))
+              : win
+                ? 1.65 + 0.34 * Math.sin(t * 9 + j)
+                : oops
+                  ? 1.5
+                  : think && side === s
+                    ? 1.08
+                    : mood === "tap" && side === s
+                      ? -0.39 * Math.sin(Math.min(Math.PI, u * 13))
+                      : 0),
+        blend,
+      );
     });
     renderer.render(scene, camera);
   });

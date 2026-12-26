@@ -16,3 +16,14 @@ export function narrow(pool: string[], guess: string, a: number, b: number) {
     return r.a === a && r.b === b;
   });
 }
+
+export function arrangements(digits: string) {
+  return codes.filter((code) => [...code].every((d) => digits.includes(d)));
+}
+
+// Prefer a single exchange when the remaining clues allow it.
+export function nearest(pool: string[], current: string) {
+  const matches = pool.map((code) => score(current, code).a);
+  const best = Math.max(...matches);
+  return pool.filter((_, i) => matches[i] === best);
+}

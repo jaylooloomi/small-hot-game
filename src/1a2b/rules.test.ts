@@ -17,3 +17,21 @@ it("keeps the answer and eliminates every failed guess until solved", () => {
     }
   }
 });
+
+import { arrangements, nearest } from "./rules";
+it("solves bottle rounds using only the visible set and previous clues", () => {
+  const set = arrangements("0379");
+  expect(set).toHaveLength(24);
+  expect(nearest(set.slice(1), set[0])).toHaveLength(6);
+  for (const answer of set) {
+    let pool = set,
+      guess = set[0];
+    while (guess !== answer) {
+      const { a, b } = score(answer, guess);
+      pool = narrow(pool, guess, a, b);
+      expect(pool).toContain(answer);
+      expect(pool).not.toContain(guess);
+      guess = nearest(pool, guess)[0];
+    }
+  }
+});
