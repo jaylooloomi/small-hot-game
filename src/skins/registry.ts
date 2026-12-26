@@ -12,6 +12,9 @@ export function resolveSkinFromQuery(): GameSkinDefinition {
   if (typeof window !== 'undefined') {
     const param = new URLSearchParams(window.location.search).get('skin');
     if (param === 'snack') return SKIN_REGISTRY.snack;
+    if (param === 'cat') return SKIN_REGISTRY.cat;
+    const bodyDefault = document.body?.dataset?.defaultSkin;
+    if (bodyDefault === 'snack') return SKIN_REGISTRY.snack;
   }
   return SKIN_REGISTRY.cat;
 }

@@ -417,6 +417,7 @@ export class RealisticCatController {
   public readonly root: THREE.Group;
   private bodyGroup = new THREE.Group();
   private collarGroup = new THREE.Group();
+  private furShellLayers: THREE.Mesh[][] = [];
   private contactShadow!: THREE.Mesh;
   private contactShadowMat!: THREE.MeshBasicMaterial;
   private innocentHalo!: THREE.Mesh;
@@ -537,6 +538,7 @@ export class RealisticCatController {
       const sunDir = new THREE.Vector3(-4.1, 2.2, 0.45).normalize();
       const furNoise = createCombedFurNoiseTexture();
       const shellCount = 3;
+      this.furShellLayers = Array.from({ length: shellCount }, () => []);
       for (const mesh of baseMeshes) {
         for (let i = 1; i <= shellCount; i++) {
           const h = i / shellCount;
@@ -561,6 +563,7 @@ export class RealisticCatController {
           shellMesh.frustumCulled = false;
           shellMesh.renderOrder = i;
           mesh.add(shellMesh);
+          this.furShellLayers[i - 1].push(shellMesh);
         }
       }
     }
@@ -584,15 +587,15 @@ export class RealisticCatController {
       metalness: 0.92,
       clearcoat: 0.5,
     });
-    const collarBand = new THREE.Mesh(new THREE.TorusGeometry(0.0335, 0.0036, 10, 28), leatherMat);
+    const collarBand = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.0034, 10, 24), leatherMat);
     collarBand.rotation.x = Math.PI / 2;
-    collarBand.scale.set(0.95, 1.0, 1.08);
+    collarBand.scale.set(0.95, 1.0, 1.06);
     this.collarGroup.add(collarBand);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.007, 0.0055), brassMat);
-    buckle.position.set(0.0, -0.004, 0.036);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.0085, 0.0065, 0.005), brassMat);
+    buckle.position.set(0.0, -0.004, 0.033);
     this.collarGroup.add(buckle);
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 12, 10), brassMat);
-    bell.position.set(0.0, -0.01, 0.037);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.0042, 10, 8), brassMat);
+    bell.position.set(0.0, -0.0095, 0.034);
     this.collarGroup.add(bell);
     this.bodyGroup.add(this.collarGroup);
 
@@ -636,6 +639,16 @@ export class RealisticCatController {
   setGrounded(grounded: boolean): void {
     this.contactShadow.visible = grounded;
     this.contactShadowMat.opacity = grounded ? 0.88 : 0;
+  }
+
+  /** Dynamically scales volumetric fur shell passes for High (3) / Medium (2) / Low (1) quality tiers */
+  setFurShellCount(count: number): void {
+    for (let i = 0; i < this.furShellLayers.length; i++) {
+      const visible = i < count;
+      for (const mesh of this.furShellLayers[i]) {
+        mesh.visible = visible;
+      }
+    }
   }
 
   setLightingTint(sunTint: [number, number, number], rimTint: [number, number, number]): void {
@@ -803,17 +816,20 @@ export class RealisticCatController {
       this.bodyGroup.scale.set(1, 1, 1);
     }
 
-    // Keep snug collar aligned cleanly with neck even during upright dangle!
+    // Keep snug collar flush against neck fur (and tucked cleanly into chest during upright long-cat dangle so it NEVER floats!)
+    const d = this.dangleBlend;
     this.collarGroup.position.set(
-      -0.04 + this.dangleBlend * 0.008,
-      0.145 - this.dangleBlend * 0.006,
-      0.052 - this.dangleBlend * 0.012
+      -0.044 - d * 0.006,
+      0.146 + d * 0.004,
+      0.056 + d * 0.008
     );
     this.collarGroup.rotation.set(
-      0.56 + this.dangleBlend * 0.24,
+      0.56 - d * 0.24,
       -0.62,
-      0.34 + this.dangleBlend * 0.12
+      0.34 - d * 0.1
     );
+    const collarScale = 1.0 - d * 0.14;
+    this.collarGroup.scale.setScalar(collarScale);
 
     const haloMat = this.innocentHalo.material as THREE.MeshBasicMaterial;
     const targetHalo = this.lickBlend > 0.3 ? 0.72 : 0;

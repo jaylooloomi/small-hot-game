@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#19342d"/>
+      <stop offset="55%" stop-color="#1d4438"/>
+      <stop offset="100%" stop-color="#11221e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#ffd166" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#ff7b47"/>
+      <stop offset="100%" stop-color="#d63f24"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#c98e54"/>
+      <stop offset="100%" stop-color="#8b5a2b"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#bg)"/>
+  <rect width="640" height="400" fill="url(#glow)"/>
+  <!-- Chalkboard frame -->
+  <rect x="44" y="28" width="552" height="214" rx="14" fill="#183d30" stroke="#7d5330" stroke-width="10"/>
+  <!-- Chalk equations -->
+  <g fill="none" stroke="rgba(255,250,235,0.48)" stroke-width="3" stroke-linecap="round">
+    <path d="M88 76 h110 M88 104 h76 M88 132 h142"/>
+    <path d="M368 82 q22 -24 44 0 t44 0" stroke="rgba(255,224,130,0.6)"/>
+    <circle cx="515" cy="112" r="24" stroke="rgba(255,250,235,0.35)"/>
+    <path d="M491 112 h48 M515 88 v48" stroke="rgba(255,250,235,0.28)"/>
+  </g>
+  <text x="90" y="182" fill="rgba(255,250,235,0.38)" font-family="system-ui, sans-serif" font-size="22" font-weight="800">E = mc²   ·   NO SNACKING!</text>
+  <!-- Classroom desk -->
+  <path d="M0 286 L640 286 L640 400 L0 400 Z" fill="url(#desk)"/>
+  <rect x="0" y="282" width="640" height="8" fill="#e0a96d" opacity="0.5"/>
+  <!-- Open notebook -->
+  <g transform="translate(82 296) rotate(-5)">
+    <rect width="150" height="92" rx="8" fill="#fffaf0" stroke="#d8c3a5" stroke-width="3"/>
+    <line x1="75" y1="6" x2="75" y2="86" stroke="#d8c3a5" stroke-width="2"/>
+    <g stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round" opacity="0.55">
+      <line x1="16" y1="24" x2="62" y2="24"/>
+      <line x1="16" y1="40" x2="58" y2="40"/>
+      <line x1="16" y1="56" x2="64" y2="56"/>
+      <line x1="88" y1="24" x2="134" y2="24"/>
+      <line x1="88" y1="40" x2="128" y2="40"/>
+    </g>
+  </g>
+  <!-- Hero crispy snack bag -->
+  <g transform="translate(340 162) rotate(7)">
+    <rect x="0" y="16" width="150" height="176" rx="16" fill="url(#bag)" stroke="#ffd166" stroke-width="4"/>
+    <polygon points="8,16 142,16 150,0 0,0" fill="#ffb703"/>
+    <polygon points="8,192 142,192 150,208 0,208" fill="#ffb703"/>
+    <circle cx="75" cy="96" r="44" fill="#fff8e6"/>
+    <!-- Crispy chip -->
+    <ellipse cx="75" cy="96" rx="28" ry="20" fill="#f5b83d" stroke="#d97706" stroke-width="3" transform="rotate(-14 75 96)"/>
+    <circle cx="67" cy="92" r="2.5" fill="#b45309"/>
+    <circle cx="84" cy="100" r="2.5" fill="#b45309"/>
+    <circle cx="76" cy="87" r="2" fill="#b45309"/>
+    <text x="75" y="162" text-anchor="middle" fill="#fff8e6" font-family="system-ui, sans-serif" font-size="18" font-weight="900" letter-spacing="2">CRUNCH!</text>
+  </g>
+  <!-- Floating sound wave warning -->
+  <g transform="translate(262 184)">
+    <rect x="-8" y="-22" width="118" height="34" rx="17" fill="rgba(16,22,26,0.82)" stroke="#fbbf24" stroke-width="2"/>
+    <text x="51" y="1" text-anchor="middle" fill="#ffd166" font-family="system-ui, sans-serif" font-size="14" font-weight="900">🔊 NOISE 78%</text>
+  </g>
+</svg>

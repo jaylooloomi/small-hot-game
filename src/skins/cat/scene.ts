@@ -1,9 +1,17 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EngineSnapshot } from '../../engine';
-import { GameSceneAdapter, PettingStyle, SkinItemVisual } from '../types';
+import {
+  GameSceneAdapter,
+  PettingStyle,
+  QualityTier,
+  SceneMetrics,
+  SkinItemVisual,
+} from '../types';
 import { RealisticAssetLoader, normalizeModelToHeight } from './assetLoader';
 import { CatAnimMode, RealisticCatController } from './catController';
+import { FloorShatterSystem } from './floorShatterSystem';
 import { PreloadedItemModels, createCatItemMesh } from './itemModels';
 import { RealisticOwnerController } from './ownerController';
 import {
@@ -16,6 +24,7 @@ import {
   createSoftBokehTexture,
   createTaipeiSkylineTexture,
   createWispyFurTuftTexture,
+  createWoodFloorTexture,
   recolorTextureForGirls,
 } from './proceduralMaps';
 import {
@@ -27,15 +36,6 @@ import {
 } from './roomThemes';
 import { CAT_ITEM_MAP } from './tuning';
 import { UE5PostPipeline, createUE5PostPipeline } from './ue5PostProcess';
-
-interface FallingItem {
-  mesh: THREE.Group;
-  vel: THREE.Vector3;
-  rotVel: THREE.Vector3;
-  age: number;
-  shattered: boolean;
-  spec: SkinItemVisual;
-}
 
 interface Particle3D {
   mesh: THREE.Object3D;
@@ -83,10 +83,16 @@ export class CatGameScene implements GameSceneAdapter {
 
   // Loaded 3D actors & preloaded photogrammetry item templates
   private cat: RealisticCatController | null = null;
-  private owner: RealisticOwnerController | null = null;
+  private maleOwner: RealisticOwnerController | null = null;
+  private femaleOwner: RealisticOwnerController | null = null;
+  private femaleOwnerLoading = false;
   private preloadedItems: PreloadedItemModels = {};
   private catBasePos = new THREE.Vector3(-0.12, TABLE_Y + 0.002, 0.195);
   private ownerBasePos = new THREE.Vector3(0.08, -0.2, -1.34);
+
+  private get activeOwner(): RealisticOwnerController | null {
+    return this.currentRoom === 'girls' && this.femaleOwner ? this.femaleOwner : this.maleOwner;
+  }
 
   // Dynamic lights & volumetric atmosphere
   private hemiLight!: THREE.HemisphereLight;
@@ -97,6 +103,7 @@ export class CatGameScene implements GameSceneAdapter {
   private monitorGlowLight!: THREE.PointLight;
   private moonLight!: THREE.PointLight;
   private fairyLight!: THREE.PointLight;
+  private floorCrashLight!: THREE.PointLight;
   private dangerLight!: THREE.PointLight;
   private dustMotes!: THREE.Points;
   private dustMat!: THREE.PointsMaterial;
@@ -151,9 +158,20 @@ export class CatGameScene implements GameSceneAdapter {
   private nextItemId = '';
   private nextItemMesh: THREE.Group | null = null;
   private rareAuraRing!: THREE.Mesh;
-  private fallingItems: FallingItem[] = [];
+  // Scene 03 iconic glowing amber dual-chevron warning arc (`<<` beside owner's turning ear!)
+  private warnChevronGroup = new THREE.Group();
+  private warnChevronMat!: THREE.MeshBasicMaterial;
+  private warnEarTmp = new THREE.Vector3();
+  // CP2: Lazy-loaded Rapier 3D floor shattering + live bottom-right Floor Crash-Cam PiP!
+  private shatterSystem!: FloorShatterSystem;
+  private pipCamera = new THREE.PerspectiveCamera(44, 4 / 3, 0.03, 12);
+  private pipFocusCurrent = new THREE.Vector3(0.46, 0.08, 0.22);
+  private pipFocusTmp = new THREE.Vector3();
+  private pipActiveUntil = -1;
+  private pipShake = 0;
+  private pipImpactFlashUntil = -1;
+  private pipLastImpactTier: 'normal' | 'electric' | 'gold' = 'normal';
   private particles: Particle3D[] = [];
-  private shardGeom = new THREE.OctahedronGeometry(0.012, 0);
   private dropletGeom = new THREE.SphereGeometry(0.0058, 10, 8);
   private furTuftGeom = new THREE.PlaneGeometry(0.028, 0.014);
   private furTuftMats: THREE.MeshBasicMaterial[] = [
@@ -201,12 +219,17 @@ export class CatGameScene implements GameSceneAdapter {
 
   // State & timers
   private time = 0;
+  private qualityTier: QualityTier = 'high';
   private usePostComposer = true;
   private fpsFrames = 0;
   private fpsLastTs = performance.now();
+  private currentFrameMs = 16.6;
+  private lastDrawCalls = 0;
+  private lastTriangles = 0;
   private lowFpsStrikes = 0;
   private shakeIntensity = 0;
   private caughtElapsed = 0;
+  private caughtEraserDropped = false;
   private pettingStyle: PettingStyle = 'mochi_cheeks';
   private lastPettingStyleIndex = -1;
   private petPhase = 0;
@@ -265,7 +288,9 @@ export class CatGameScene implements GameSceneAdapter {
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.info.autoReset = false;
+    this.qualityTier = this.resolveInitialQualityTier();
+    this.applyQualityPixelRatio();
     this.renderer.setSize(width, height);
 
     container.innerHTML = '';
@@ -297,6 +322,30 @@ export class CatGameScene implements GameSceneAdapter {
     this.buildStudioArchitecture();
     this.buildVolumetricAtmosphere();
     this.buildRareAura();
+    this.buildWarningChevrons();
+
+    this.shatterSystem = new FloorShatterSystem(this.scene, ({ spec }) => {
+      this.shakeIntensity = Math.max(
+        this.shakeIntensity,
+        spec.tier === 'jackpot' ? 0.028 : spec.tier === 'rare' ? 0.018 : 0.011
+      );
+      this.pipShake = spec.tier === 'jackpot' ? 0.028 : spec.tier === 'rare' ? 0.022 : 0.016;
+      this.pipImpactFlashUntil = this.time + 0.42;
+      this.pipLastImpactTier =
+        spec.soundKind === 'gold'
+          ? 'gold'
+          : spec.soundKind === 'electronics' || spec.soundKind === 'glass'
+            ? 'electric'
+            : 'normal';
+      this.pipActiveUntil = Math.max(this.pipActiveUntil, this.time + 1.05);
+      this.onCrashImpact?.(spec);
+    });
+    this.shatterSystem.initLazy(TABLE_Y, DESK_RIGHT_EDGE);
+    (window as unknown as { __TEST_DROP__?: (id: string) => void }).__TEST_DROP__ = (id: string) => {
+      this.launchCompletedItem(id);
+    };
+
+    this.applyQualitySettings(false);
 
     const savedTheme = loadSavedRoomTheme();
     this.setRoomTheme(savedTheme.room, savedTheme.time);
@@ -362,6 +411,11 @@ export class CatGameScene implements GameSceneAdapter {
     this.fairyLight = new THREE.PointLight('#ffca88', 0, 2.8, 1.8);
     this.fairyLight.position.set(0.32, 1.72, -1.88);
     this.scene.add(this.fairyLight);
+
+    // Warm fill illuminating the hardwood floor crash zone right beside the desk for crisp Crash-Cam PiP!
+    this.floorCrashLight = new THREE.PointLight('#ffd6a6', 1.35, 2.4, 1.8);
+    this.floorCrashLight.position.set(0.56, 0.62, 0.52);
+    this.scene.add(this.floorCrashLight);
 
     // Dynamic thriller tension rim light when owner turns/glare/caught
     this.dangerLight = new THREE.PointLight('#ff3b30', 0, 3.2, 1.8);
@@ -448,7 +502,14 @@ export class CatGameScene implements GameSceneAdapter {
     backWall.receiveShadow = true;
     this.scene.add(backWall);
 
-    this.floorMat = new THREE.MeshStandardMaterial({ color: '#281d15', roughness: 0.72 });
+    const woodFloorTex = createWoodFloorTexture();
+    woodFloorTex.anisotropy = Math.min(8, maxAniso);
+    this.floorMat = new THREE.MeshStandardMaterial({
+      map: woodFloorTex,
+      color: '#a88468',
+      roughness: 0.56,
+      metalness: 0.04,
+    });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 6.0), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -475,12 +536,19 @@ export class CatGameScene implements GameSceneAdapter {
     sill.position.set(0, 0.96, 0.03);
     winGroup.add(sill);
 
+    const mullionGeoms: THREE.BufferGeometry[] = [];
     for (const sx of [-1.08, -0.05, 1.05]) {
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.95, 0.12), this.winFrameMat);
-      mullion.position.set(sx, 1.92, 0.01);
-      mullion.castShadow = true;
-      winGroup.add(mullion);
+      const mg = new THREE.BoxGeometry(0.055, 1.95, 0.12);
+      mg.translate(sx, 1.92, 0.01);
+      mullionGeoms.push(mg);
     }
+    const mergedMullions = mergeGeometries(mullionGeoms, false);
+    if (mergedMullions) {
+      const mullionsMesh = new THREE.Mesh(mergedMullions, this.winFrameMat);
+      mullionsMesh.castShadow = true;
+      winGroup.add(mullionsMesh);
+    }
+    for (const mg of mullionGeoms) mg.dispose();
 
     this.slatMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#7a4d2a'),
@@ -522,7 +590,6 @@ export class CatGameScene implements GameSceneAdapter {
       new RoundedBoxGeometry(0.42, 0.48, 0.026, 2, 0.003),
       this.photoFrameMat
     );
-    pFrame.castShadow = true;
     photoGroup.add(pFrame);
     const pMatte = new THREE.Mesh(
       new THREE.PlaneGeometry(0.36, 0.42),
@@ -561,7 +628,6 @@ export class CatGameScene implements GameSceneAdapter {
       bezelMat
     );
     monitorBody.position.set(0, 0.36, 0);
-    monitorBody.castShadow = true;
     monGroup.add(monitorBody);
 
     const screenTex = this.getMonitorTexture('studio');
@@ -616,59 +682,67 @@ export class CatGameScene implements GameSceneAdapter {
     luckyGroup.add(lcCollar);
     this.scene.add(luckyGroup);
 
-    // 7c. Miniature Taipei 101 collectible on middle shelf (Studio Room exclusive)
-    const mini101 = new THREE.Group();
-    mini101.position.set(0.76, 1.448, -1.89);
-    const miniMat = new THREE.MeshPhysicalMaterial({
-      color: 0x7cb0c4,
-      roughness: 0.25,
-      metalness: 0.4,
-      clearcoat: 0.6,
-    });
+    // 7c. Miniature Taipei 101 collectible on middle shelf (merged into 1 draw call!)
+    const mini101Geoms: THREE.BufferGeometry[] = [];
     for (let t = 0; t < 6; t++) {
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.011, 0.022, 4), miniMat);
-      seg.position.y = 0.02 + t * 0.023;
-      mini101.add(seg);
+      const seg = new THREE.CylinderGeometry(0.015, 0.011, 0.022, 4);
+      seg.translate(0, 0.02 + t * 0.023, 0);
+      mini101Geoms.push(seg);
     }
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.006, 0.055, 6), miniMat);
-    spire.position.y = 0.175;
-    mini101.add(spire);
-    this.studioShelfProps.add(mini101);
+    const spireGeom = new THREE.CylinderGeometry(0.001, 0.006, 0.055, 6);
+    spireGeom.translate(0, 0.175, 0);
+    mini101Geoms.push(spireGeom);
+    const merged101 = mergeGeometries(mini101Geoms, false);
+    if (merged101) {
+      const miniMat = new THREE.MeshPhysicalMaterial({
+        color: 0x7cb0c4,
+        roughness: 0.25,
+        metalness: 0.4,
+        clearcoat: 0.6,
+      });
+      const mini101 = new THREE.Mesh(merged101, miniMat);
+      mini101.position.set(0.76, 1.448, -1.89);
+      this.studioShelfProps.add(mini101);
+    }
+    for (const g of mini101Geoms) g.dispose();
     this.scene.add(this.studioShelfProps);
 
-    // 7d. Trailing Pothos Ivy Vines draping organically down the left edge of the bookshelf!
-    const ivyGroup = new THREE.Group();
-    ivyGroup.position.set(0.49, 2.24, -1.86);
-    const leafMat1 = new THREE.MeshPhysicalMaterial({
-      color: 0x3f6e34,
-      roughness: 0.42,
-      clearcoat: 0.28,
-      side: THREE.DoubleSide,
-    });
-    const leafMat2 = new THREE.MeshPhysicalMaterial({
-      color: 0x52823d,
-      roughness: 0.45,
-      clearcoat: 0.25,
+    // 7d. Trailing Pothos Ivy Vines (batched into 1 single InstancedMesh -> saves 31 draw calls!)
+    const ivyLeafMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.44,
+      clearcoat: 0.26,
       side: THREE.DoubleSide,
     });
     const leafGeom = new THREE.SphereGeometry(0.028, 8, 6);
     leafGeom.scale(1.1, 0.18, 1.45);
+    const totalLeaves = 11 + 9 + 7 + 5;
+    const ivyInst = new THREE.InstancedMesh(leafGeom, ivyLeafMat, totalLeaves);
+    ivyInst.position.set(0.49, 2.24, -1.86);
+    const leafDummy = new THREE.Object3D();
+    const leafCol1 = new THREE.Color(0x3f6e34);
+    const leafCol2 = new THREE.Color(0x52823d);
+    let leafIdx = 0;
     for (let strand = 0; strand < 4; strand++) {
       const sx = strand * 0.048 - 0.04;
       const count = 11 - strand * 2;
       for (let i = 0; i < count; i++) {
         const y = -i * 0.068;
-        const leaf = new THREE.Mesh(leafGeom, (i + strand) % 2 ? leafMat1 : leafMat2);
-        leaf.position.set(
+        leafDummy.position.set(
           sx + Math.sin(i * 1.1 + strand) * 0.032,
           y,
           Math.cos(i * 0.9 + strand) * 0.025
         );
-        leaf.rotation.set(0.45 + (i % 3) * 0.2, i * 0.9 + strand, (i % 2 ? 1 : -1) * 0.4);
-        ivyGroup.add(leaf);
+        leafDummy.rotation.set(0.45 + (i % 3) * 0.2, i * 0.9 + strand, (i % 2 ? 1 : -1) * 0.4);
+        leafDummy.updateMatrix();
+        ivyInst.setMatrixAt(leafIdx, leafDummy.matrix);
+        ivyInst.setColorAt(leafIdx, (i + strand) % 2 ? leafCol1 : leafCol2);
+        leafIdx += 1;
       }
     }
-    this.scene.add(ivyGroup);
+    ivyInst.instanceMatrix.needsUpdate = true;
+    if (ivyInst.instanceColor) ivyInst.instanceColor.needsUpdate = true;
+    this.scene.add(ivyInst);
 
     // 8. Girls' Room Exclusive 3D Props (fairy lights, blush desk mat, wainscoting, ceramic bunny, rose vase & scented candle)
     this.buildGirlsRoomProps();
@@ -1059,7 +1133,7 @@ export class CatGameScene implements GameSceneAdapter {
     this.walnutMat.color.set(palette.deskTint);
     this.deskLegMat.color.set(palette.deskLegColor);
     this.wallMat.color.set(palette.wallColor);
-    this.floorMat.color.set(palette.floorColor);
+    this.floorMat.color.set(isGirls ? '#ccb2a0' : '#a88468');
     this.ceilingMat.color.set(palette.ceilingColor);
     this.winFrameMat.color.set(palette.windowFrameColor);
     this.slatMat.color.set(palette.blindColor);
@@ -1118,7 +1192,47 @@ export class CatGameScene implements GameSceneAdapter {
     });
 
     this.cat?.setLightingTint(preset.furSunTint, preset.furRimTint);
-    this.owner?.setThemeTint(palette.ownerShirtTint, isGirls ? '#f0c4cf' : '#c8d4b0');
+    this.maleOwner?.setThemeTint(palette.ownerShirtTint, isGirls ? '#f0c4cf' : '#c8d4b0');
+    this.femaleOwner?.setThemeTint('#ffffff', '#ffe6dc');
+    if (isGirls) {
+      void this.ensureFemaleOwnerLoaded();
+    }
+    this.syncActiveOwnerVisibility();
+  }
+
+  private syncActiveOwnerVisibility(): void {
+    const useFemale = this.currentRoom === 'girls' && Boolean(this.femaleOwner);
+    if (this.maleOwner) {
+      this.maleOwner.root.visible = !useFemale;
+    }
+    if (this.femaleOwner) {
+      this.femaleOwner.root.visible = useFemale;
+    }
+  }
+
+  /** Lazily loads the CC0 Casual Woman rigged GLB when entering Girls' Room (zero overhead for Studio Room!) */
+  private async ensureFemaleOwnerLoaded(): Promise<void> {
+    if (this.femaleOwner || this.femaleOwnerLoading || this.disposed) return;
+    this.femaleOwnerLoading = true;
+    try {
+      await this.loader.init();
+      const womanGltf = await this.loader.loadGLB('/assets/models/owner_woman.glb');
+      if (this.disposed) return;
+      const female = new RealisticOwnerController(womanGltf, {
+        heightMeters: 1.68,
+        preserveNaturalColors: true,
+        palmAxisMinusZ: true,
+      });
+      female.root.position.set(this.ownerBasePos.x, this.ownerBasePos.y - 0.045, this.ownerBasePos.z);
+      female.root.rotation.y = Math.PI;
+      this.femaleOwner = female;
+      this.scene.add(female.root);
+      this.syncActiveOwnerVisibility();
+    } catch (err) {
+      console.error('[CatGameScene] Failed to load female owner model:', err);
+    } finally {
+      this.femaleOwnerLoading = false;
+    }
   }
 
   /**
@@ -1214,6 +1328,141 @@ export class CatGameScene implements GameSceneAdapter {
     this.scene.add(this.rareAuraRing);
   }
 
+  /** Scene 03 glowing amber dual-chevron warning cue (`<<` beside owner's turning ear, facing camera!) */
+  private buildWarningChevrons(): void {
+    this.warnChevronMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffba38'),
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthTest: false,
+    });
+    for (const dx of [0, -0.058]) {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(dx + 0.036, 0.054, 0),
+        new THREE.Vector3(dx, 0, 0),
+        new THREE.Vector3(dx + 0.036, -0.054, 0),
+      ]);
+      const mesh = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 12, 0.009, 8, false),
+        this.warnChevronMat
+      );
+      mesh.renderOrder = 25;
+      this.warnChevronGroup.add(mesh);
+    }
+    this.warnChevronGroup.visible = false;
+    this.scene.add(this.warnChevronGroup);
+  }
+
+  private resolveInitialQualityTier(): QualityTier {
+    if (typeof window !== 'undefined') {
+      const q = new URLSearchParams(window.location.search).get('quality');
+      if (q === 'high' || q === 'medium' || q === 'low') return q;
+      const saved = window.localStorage.getItem('pawty_quality');
+      if (saved === 'high' || saved === 'medium' || saved === 'low') return saved;
+      const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+      if (isMobile && (window.devicePixelRatio || 1) <= 2) return 'medium';
+    }
+    return 'high';
+  }
+
+  private applyQualityPixelRatio(): void {
+    const cap = this.qualityTier === 'high' ? 1.75 : this.qualityTier === 'medium' ? 1.35 : 1.0;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+  }
+
+  private applyQualitySettings(triggerResize = true): void {
+    this.applyQualityPixelRatio();
+    const isLow = this.qualityTier === 'low';
+    this.usePostComposer = !isLow;
+    this.post.bloomPass.enabled = !isLow;
+    this.post.bloomPass.strength = this.qualityTier === 'high' ? 0.24 : 0.14;
+    const shells = this.qualityTier === 'high' ? 3 : this.qualityTier === 'medium' ? 2 : 1;
+    this.cat?.setFurShellCount(shells);
+    if (this.sunLight) {
+      const shadowSize = this.qualityTier === 'high' ? 2048 : 1024;
+      if (this.sunLight.shadow.mapSize.x !== shadowSize) {
+        this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+        if (this.sunLight.shadow.map) {
+          this.sunLight.shadow.map.dispose();
+          this.sunLight.shadow.map = null;
+        }
+      }
+    }
+    if (triggerResize) this.handleResize();
+  }
+
+  setQualityTier(tier: QualityTier): void {
+    this.qualityTier = tier;
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('pawty_quality', tier);
+    }
+    this.applyQualitySettings(true);
+  }
+
+  getQualityTier(): QualityTier {
+    return this.qualityTier;
+  }
+
+  /**
+   * Batches static non-skinned meshes sharing the exact same Material inside a loaded GLB into
+   * one merged BufferGeometry per material — cuts draw calls dramatically with zero visual loss!
+   */
+  private optimizeStaticGlbByMaterial(root: THREE.Group): void {
+    root.updateMatrixWorld(true);
+    const invRoot = root.matrixWorld.clone().invert();
+    const buckets = new Map<THREE.Material, { geoms: THREE.BufferGeometry[]; meshes: THREE.Mesh[] }>();
+
+    root.traverse((obj) => {
+      if (
+        obj instanceof THREE.Mesh &&
+        !(obj instanceof THREE.SkinnedMesh) &&
+        !Array.isArray(obj.material) &&
+        obj.geometry
+      ) {
+        const mat = obj.material;
+        let bucket = buckets.get(mat);
+        if (!bucket) {
+          bucket = { geoms: [], meshes: [] };
+          buckets.set(mat, bucket);
+        }
+        const raw = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
+        const relMat = invRoot.clone().multiply(obj.matrixWorld);
+        raw.applyMatrix4(relMat);
+        bucket.geoms.push(raw);
+        bucket.meshes.push(obj);
+      }
+    });
+
+    for (const [mat, { geoms, meshes }] of buckets.entries()) {
+      if (meshes.length <= 1) {
+        for (const g of geoms) g.dispose();
+        continue;
+      }
+      // Harmonize attribute keys so mergeGeometries never fails on optional tangent/color attributes
+      const commonKeys = Object.keys(geoms[0].attributes).filter((k) =>
+        geoms.every((g) => Boolean(g.attributes[k]))
+      );
+      for (const g of geoms) {
+        for (const k of Object.keys(g.attributes)) {
+          if (!commonKeys.includes(k)) g.deleteAttribute(k);
+        }
+      }
+      const merged = mergeGeometries(geoms, false);
+      for (const g of geoms) g.dispose();
+      if (!merged) continue;
+
+      const mergedMesh = new THREE.Mesh(merged, mat);
+      mergedMesh.castShadow = false;
+      mergedMesh.receiveShadow = meshes.some((m) => m.receiveShadow);
+      root.add(mergedMesh);
+      for (const m of meshes) {
+        m.parent?.remove(m);
+        m.geometry.dispose();
+      }
+    }
+  }
+
   private async loadRealisticAssets(): Promise<void> {
     try {
       await this.loader.init();
@@ -1274,16 +1523,18 @@ export class CatGameScene implements GameSceneAdapter {
       this.cat.root.rotation.y = 1.5;
       this.scene.add(this.cat.root);
 
-      // 2. Rigged Adult Male Owner seated in front of ultrawide dual-pane monitor
-      this.owner = new RealisticOwnerController(ownerGltf);
-      this.owner.root.position.copy(this.ownerBasePos);
-      this.owner.root.rotation.y = Math.PI;
-      this.scene.add(this.owner.root);
+      // 2. Rigged Adult Male Owner seated in front of ultrawide dual-pane monitor (Studio Room)
+      this.maleOwner = new RealisticOwnerController(ownerGltf, { heightMeters: 1.74 });
+      this.maleOwner.root.position.copy(this.ownerBasePos);
+      this.maleOwner.root.rotation.y = Math.PI;
+      this.scene.add(this.maleOwner.root);
+      this.syncActiveOwnerVisibility();
 
       // 3. Dark Ergonomic Office Chair behind Owner (naturally framing lower back)
       const chair = normalizeModelToHeight(chairGltf.scene, 1.04);
       chair.position.set(0.08, 0.0, -1.25);
       chair.rotation.y = Math.PI;
+      this.optimizeStaticGlbByMaterial(chair);
       this.cacheGlbOriginals(chair, 'chair');
       this.chairGroup = chair;
       this.scene.add(chair);
@@ -1297,6 +1548,7 @@ export class CatGameScene implements GameSceneAdapter {
       // 4. Deep Teal Bookshelf on Back-Right Wall (shifted cleanly right so ZERO overlap with monitor!)
       const shelf = normalizeModelToHeight(shelfGltf.scene, 2.3);
       shelf.position.set(0.88, 0.0, -2.02);
+      this.optimizeStaticGlbByMaterial(shelf);
       disableShadowCast(shelf);
       this.cacheGlbOriginals(shelf, 'shelf');
       this.shelfGroup = shelf;
@@ -1306,11 +1558,13 @@ export class CatGameScene implements GameSceneAdapter {
       const cameraProp = normalizeModelToHeight(cameraGltf.scene, 0.11);
       cameraProp.position.set(0.76, 0.972, -1.94);
       cameraProp.rotation.y = -0.24;
+      this.optimizeStaticGlbByMaterial(cameraProp);
       disableShadowCast(cameraProp);
       this.scene.add(cameraProp);
 
       const booksProp = normalizeModelToHeight(booksGltf.scene, 0.2);
       booksProp.position.set(0.68, 1.452, -1.96);
+      this.optimizeStaticGlbByMaterial(booksProp);
       disableShadowCast(booksProp);
       this.scene.add(booksProp);
 
@@ -1318,6 +1572,7 @@ export class CatGameScene implements GameSceneAdapter {
       const lamp = normalizeModelToHeight(lampGltf.scene, 0.56);
       lamp.position.set(-0.42, TABLE_Y, -1.55);
       lamp.rotation.y = 0.78;
+      this.optimizeStaticGlbByMaterial(lamp);
       disableShadowCast(lamp);
       this.cacheGlbOriginals(lamp);
       this.lampGroup = lamp;
@@ -1326,11 +1581,13 @@ export class CatGameScene implements GameSceneAdapter {
       // 7. Potted Houseplant near Left Window Sill
       const plant = normalizeModelToHeight(plantGltf.scene, 0.62);
       plant.position.set(-0.5, TABLE_Y - 0.04, -1.32);
+      this.optimizeStaticGlbByMaterial(plant);
       disableShadowCast(plant);
       this.scene.add(plant);
 
-      // Re-apply active room theme so loaded GLBs (cat, owner, shelf, chair, lamp) immediately match!
+      // Re-apply active room theme & quality tier so loaded GLBs immediately match!
       this.setRoomTheme(this.currentRoom, this.currentTime);
+      this.applyQualitySettings(false);
 
       // Force current/next items to upgrade to real GLB/GLTF meshes if currently showing fallback
       this.assetsReady = true;
@@ -1358,6 +1615,9 @@ export class CatGameScene implements GameSceneAdapter {
       if (this.nextItemMesh) this.scene.remove(this.nextItemMesh);
       this.nextItemId = nextId;
       this.nextItemMesh = createCatItemMesh(nextId, this.preloadedItems);
+      this.nextItemMesh.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.castShadow = false;
+      });
       this.nextItemMesh.scale.setScalar(0.52);
       this.nextItemMesh.position.set(0.035, TABLE_Y, -0.145);
       this.nextItemMesh.rotation.y = 0.42;
@@ -1381,14 +1641,11 @@ export class CatGameScene implements GameSceneAdapter {
     }
 
     meshToFall.scale.setScalar(1);
-    this.fallingItems.push({
-      mesh: meshToFall,
-      vel: new THREE.Vector3(0.46, 0.14, 0.04),
-      rotVel: new THREE.Vector3(1.5, 1.8, -5.8),
-      age: 0,
-      shattered: false,
-      spec,
-    });
+    this.shatterSystem.launchItem(meshToFall, spec);
+
+    // Activate live 3D Floor Crash-Cam PiP in bottom-right corner so player sees the fall & floor shatter!
+    this.pipActiveUntil = this.time + 1.55;
+    this.updateCrashPipLabel(spec);
 
     // Signature 3D coffee splash droplets bursting out as mug tips over (homage to 02-push-cup.png!)
     if (itemId === 'mug') {
@@ -1396,6 +1653,13 @@ export class CatGameScene implements GameSceneAdapter {
     }
     // Real-cat behavior: curiously peek downward over the right edge right after knocking an item off!
     this.peekOverEdgeTimer = 0.58;
+  }
+
+  private updateCrashPipLabel(spec: SkinItemVisual): void {
+    const labelEl = document.getElementById('crash-pip-item');
+    if (labelEl) {
+      labelEl.textContent = `${spec.emoji}`;
+    }
   }
 
   private spawnCoffeeSplash(origin: THREE.Vector3): void {
@@ -1447,52 +1711,10 @@ export class CatGameScene implements GameSceneAdapter {
     }
   }
 
-  private spawnShatterBurst(origin: THREE.Vector3, spec: SkinItemVisual): void {
-    const count = spec.tier === 'jackpot' ? 28 : spec.tier === 'rare' ? 20 : 14;
-    for (let i = 0; i < count; i++) {
-      const color = spec.shardColors[i % spec.shardColors.length];
-      const shard = new THREE.Mesh(
-        this.shardGeom,
-        new THREE.MeshPhysicalMaterial({
-          color,
-          roughness: spec.soundKind === 'gold' ? 0.14 : 0.28,
-          metalness: spec.soundKind === 'gold' ? 0.92 : 0.08,
-          clearcoat: 0.7,
-        })
-      );
-      shard.position.copy(origin);
-      shard.scale.set(
-        0.5 + Math.random() * 1.1,
-        0.35 + Math.random() * 0.9,
-        0.5 + Math.random() * 1.1
-      );
-      this.scene.add(shard);
-      this.particles.push({
-        mesh: shard,
-        vel: new THREE.Vector3(
-          (Math.random() - 0.3) * 0.85,
-          0.55 + Math.random() * 0.85,
-          (Math.random() - 0.5) * 0.55
-        ),
-        rotVel: new THREE.Vector3(
-          (Math.random() - 0.5) * 16,
-          (Math.random() - 0.5) * 16,
-          (Math.random() - 0.5) * 16
-        ),
-        life: 0,
-        maxLife: 0.65 + Math.random() * 0.4,
-        gravity: 3.1,
-      });
-    }
-    this.shakeIntensity = Math.min(
-      0.032,
-      spec.tier === 'jackpot' ? 0.028 : spec.tier === 'rare' ? 0.018 : 0.011
-    );
-  }
-
   triggerCaughtShake(): void {
     this.shakeIntensity = 0.036;
     this.caughtElapsed = 0;
+    this.caughtEraserDropped = false;
     this.petPhase = 0;
     this.petIntensity = 1.0;
     this.struggleCount = 0;
@@ -1654,6 +1876,10 @@ export class CatGameScene implements GameSceneAdapter {
 
   clearFallingFX(): void {
     this.caughtElapsed = 0;
+    this.caughtEraserDropped = false;
+    this.pipActiveUntil = -1;
+    this.pipImpactFlashUntil = -1;
+    this.pipShake = 0;
     this.petPhase = 0;
     this.petIntensity = 1.0;
     this.struggleCount = 0;
@@ -1664,8 +1890,9 @@ export class CatGameScene implements GameSceneAdapter {
     this.currentStrokeContact = 0;
     this.peekOverEdgeTimer = 0;
     this.itemRockImpulse = 0;
-    for (const f of this.fallingItems) this.scene.remove(f.mesh);
-    this.fallingItems = [];
+    this.shatterSystem?.clear();
+    const frameEl = document.getElementById('crash-pip-frame');
+    if (frameEl) frameEl.classList.remove('visible', 'is-impact', 'tier-gold', 'tier-electric');
     for (const p of this.particles) {
       this.scene.remove(p.mesh);
       if (!p.sharedMaterial && p.mesh instanceof THREE.Mesh) {
@@ -1682,6 +1909,18 @@ export class CatGameScene implements GameSceneAdapter {
     if (snapshot.status === 'ended' && snapshot.endReason === 'caught') {
       // Advance caught punishment timeline smoothly even on low-FPS GPUs (capped at 0.1s per frame)
       this.caughtElapsed += Math.min(dtSec, 0.1);
+      // Scene 05 comedic detail (from 05-caught.png): a stray pink eraser slips off the desk edge while caught!
+      if (!this.caughtEraserDropped && this.caughtElapsed >= 0.52) {
+        this.caughtEraserDropped = true;
+        const eraserSpec = CAT_ITEM_MAP.get('eraser');
+        if (eraserSpec) {
+          const stray = createCatItemMesh('eraser', this.preloadedItems);
+          stray.position.set(ITEM_EDGE_X - 0.015, TABLE_Y, ITEM_Z + 0.05);
+          stray.rotation.y = 0.35;
+          this.scene.add(stray);
+          this.shatterSystem.launchItem(stray, eraserSpec, { gentle: true });
+        }
+      }
     } else {
       this.caughtElapsed = 0;
     }
@@ -1705,18 +1944,38 @@ export class CatGameScene implements GameSceneAdapter {
     this.animatePhysicsFX(dt);
     this.animateCameraAndPost(dt, snapshot);
 
+    this.renderer.info.reset();
     if (this.usePostComposer) {
       this.post.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    this.renderFloorCrashPip(dt, snapshot);
+    this.lastDrawCalls = this.renderer.info.render.calls;
+    this.lastTriangles = this.renderer.info.render.triangles;
 
-    // Live FPS telemetry + automatic dynamic quality guard (never lets FPS stay choppy!)
+    // Live FPS & WebGL2 telemetry + automatic dynamic quality guard
     this.fpsFrames += 1;
+    this.currentFrameMs = this.currentFrameMs * 0.85 + dt * 1000 * 0.15;
     const now = performance.now();
     if (now - this.fpsLastTs >= 500) {
       const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastTs));
+      const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+      const metrics: SceneMetrics = {
+        fps,
+        frameTimeMs: Number(this.currentFrameMs.toFixed(1)),
+        drawCalls: this.lastDrawCalls,
+        triangles: this.lastTriangles,
+        geometries: this.renderer.info.memory.geometries,
+        textures: this.renderer.info.memory.textures,
+        pixelRatio: Number(this.renderer.getPixelRatio().toFixed(2)),
+        qualityTier: this.qualityTier,
+        jsHeapMB: mem ? Number((mem.usedJSHeapSize / (1024 * 1024)).toFixed(1)) : null,
+        ready: this.assetsReady,
+      };
       (window as unknown as { __GAME_FPS__?: number }).__GAME_FPS__ = fps;
+      (window as unknown as { __SCENE_METRICS__?: SceneMetrics }).__SCENE_METRICS__ = metrics;
+
       if (this.usePostComposer && fps > 0 && fps < 22) {
         this.lowFpsStrikes += 1;
         if (this.lowFpsStrikes >= 3) {
@@ -1876,35 +2135,39 @@ export class CatGameScene implements GameSceneAdapter {
       );
     }
 
-    if (this.owner) {
-      const turnAmt = this.owner.getTurnAmount();
-      // During over-shoulder LOOK, swivel chair + owner root smoothly so he glares DEAD-ON at the cat (04-lick-paw.png)!
+    const owner = this.activeOwner;
+    if (owner) {
+      const turnAmt = owner.getTurnAmount();
+      // During over-shoulder LOOK, swivel chair + owner root smoothly so they glare DEAD-ON at the cat (04-lick-paw.png)!
       const chairGlareSwivel = isCaught ? 0 : -turnAmt * 0.92;
+      const isFemale = owner === this.femaleOwner;
+      const seatLiftY = isFemale ? -0.045 : 0;
+      const standY = isFemale ? -0.17 : -0.22;
 
       let targetOx = this.ownerBasePos.x;
-      let targetOy = this.ownerBasePos.y;
+      let targetOy = this.ownerBasePos.y + seatLiftY;
       let targetOz = this.ownerBasePos.z;
       let targetOrot = Math.PI + chairGlareSwivel;
 
       if (isCaught) {
         if (this.pettingStyle === 'belly_huff') {
           targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.06, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y + seatLiftY, standY, approach);
           targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.54, approach);
           targetOrot = THREE.MathUtils.lerp(Math.PI, 0.06, approach);
         } else {
           targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y + seatLiftY, standY, approach);
           targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.5, approach);
           targetOrot = THREE.MathUtils.lerp(Math.PI, 0, approach);
         }
       }
 
       const k = Math.min(1, dt * 8.5);
-      this.owner.root.position.x += (targetOx - this.owner.root.position.x) * k;
-      this.owner.root.position.y += (targetOy - this.owner.root.position.y) * k;
-      this.owner.root.position.z += (targetOz - this.owner.root.position.z) * k;
-      this.owner.root.rotation.y += (targetOrot - this.owner.root.rotation.y) * k;
+      owner.root.position.x += (targetOx - owner.root.position.x) * k;
+      owner.root.position.y += (targetOy - owner.root.position.y) * k;
+      owner.root.position.z += (targetOz - owner.root.position.z) * k;
+      owner.root.rotation.y += (targetOrot - owner.root.rotation.y) * k;
 
       // Smoothly swivel chair with owner during glare, and roll chair cleanly aside when owner stands up (ZERO clipping!)
       if (this.chairGroup) {
@@ -1919,7 +2182,7 @@ export class CatGameScene implements GameSceneAdapter {
       }
 
       // Update owner bones AFTER root position/rotation are updated so 2-bone IK has zero 1-frame lag!
-      this.owner.update(dt, snap, {
+      owner.update(dt, snap, {
         active: petActive,
         approach,
         style: this.pettingStyle,
@@ -1988,29 +2251,7 @@ export class CatGameScene implements GameSceneAdapter {
   }
 
   private animatePhysicsFX(dt: number): void {
-    for (let i = this.fallingItems.length - 1; i >= 0; i--) {
-      const f = this.fallingItems[i];
-      f.age += dt;
-      f.vel.y -= 3.8 * dt;
-      f.mesh.position.addScaledVector(f.vel, dt);
-      f.mesh.rotation.x += f.rotVel.x * dt;
-      f.mesh.rotation.y += f.rotVel.y * dt;
-      f.mesh.rotation.z += f.rotVel.z * dt;
-
-      if (!f.shattered && f.mesh.position.y <= 0.12) {
-        f.shattered = true;
-        this.spawnShatterBurst(
-          new THREE.Vector3(f.mesh.position.x, 0.25, f.mesh.position.z),
-          f.spec
-        );
-        this.onCrashImpact?.(f.spec);
-        this.scene.remove(f.mesh);
-        this.fallingItems.splice(i, 1);
-      } else if (f.age > 1.35) {
-        this.scene.remove(f.mesh);
-        this.fallingItems.splice(i, 1);
-      }
-    }
+    this.shatterSystem.step(dt);
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -2028,6 +2269,91 @@ export class CatGameScene implements GameSceneAdapter {
         this.particles.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * Renders the live bottom-right 3D Floor Crash-Cam PiP directly via WebGL scissor+viewport
+   * whenever an item falls & shatters onto the hardwood floor — zero extra WebGL context & never
+   * interrupts watching the owner!
+   */
+  private renderFloorCrashPip(dt: number, snap: EngineSnapshot): void {
+    const frameEl = document.getElementById('crash-pip-frame');
+    const viewEl = document.getElementById('crash-pip-viewport');
+    if (!frameEl || !viewEl) return;
+
+    const showPip =
+      snap.status === 'playing' &&
+      (this.time < this.pipActiveUntil || this.shatterSystem.hasActiveDrops());
+
+    if (!showPip) {
+      if (frameEl.classList.contains('visible')) {
+        frameEl.classList.remove('visible', 'is-impact', 'tier-gold', 'tier-electric');
+      }
+      return;
+    }
+
+    if (!frameEl.classList.contains('visible')) {
+      frameEl.classList.add('visible');
+    }
+    const isImpactFlash = this.time < this.pipImpactFlashUntil;
+    frameEl.classList.toggle('is-impact', isImpactFlash);
+    frameEl.classList.toggle('tier-gold', isImpactFlash && this.pipLastImpactTier === 'gold');
+    frameEl.classList.toggle('tier-electric', isImpactFlash && this.pipLastImpactTier === 'electric');
+
+    const canvasRect = this.renderer.domElement.getBoundingClientRect();
+    const viewRect = viewEl.getBoundingClientRect();
+    if (viewRect.width < 12 || viewRect.height < 12 || canvasRect.width < 12) return;
+
+    const vx = Math.round(viewRect.left - canvasRect.left);
+    const vy = Math.round(canvasRect.bottom - viewRect.bottom);
+    const vw = Math.round(viewRect.width);
+    const vh = Math.round(viewRect.height);
+
+    // Smoothly track the falling item down into the accumulated wreckage on the hardwood floor
+    this.shatterSystem.getCrashCamFocus(this.pipFocusTmp);
+    this.pipFocusCurrent.lerp(this.pipFocusTmp, Math.min(1, dt * 11));
+
+    let sx = 0;
+    let sy = 0;
+    if (this.pipShake > 0.0005) {
+      sx = (Math.random() - 0.5) * this.pipShake;
+      sy = (Math.random() - 0.5) * this.pipShake;
+      this.pipShake *= Math.pow(0.012, dt);
+    } else {
+      this.pipShake = 0;
+    }
+
+    this.pipCamera.aspect = vw / vh;
+    this.pipCamera.updateProjectionMatrix();
+    this.pipCamera.position.set(
+      this.pipFocusCurrent.x + 0.09 + sx,
+      0.34 + sy,
+      this.pipFocusCurrent.z + 0.56
+    );
+    this.pipCamera.lookAt(
+      this.pipFocusCurrent.x - 0.02,
+      this.pipFocusCurrent.y + 0.02,
+      this.pipFocusCurrent.z
+    );
+
+    // Hide warning chevrons in floor camera so they never photobomb the PiP
+    const prevWarnVis = this.warnChevronGroup.visible;
+    this.warnChevronGroup.visible = false;
+
+    const prevAutoClear = this.renderer.autoClear;
+    const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
+    this.renderer.autoClear = false;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.setScissorTest(true);
+    this.renderer.setViewport(vx, vy, vw, vh);
+    this.renderer.setScissor(vx, vy, vw, vh);
+    this.renderer.clearDepth();
+    this.renderer.render(this.scene, this.pipCamera);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, canvasRect.width, canvasRect.height);
+    this.renderer.shadowMap.autoUpdate = prevShadowAuto;
+    this.renderer.autoClear = prevAutoClear;
+    this.warnChevronGroup.visible = prevWarnVis;
   }
 
   private animateCameraAndPost(dt: number, snap: EngineSnapshot): void {
@@ -2117,6 +2443,23 @@ export class CatGameScene implements GameSceneAdapter {
       this.camPosCurrent.z
     );
     this.camera.lookAt(this.camTargetCurrent.x, this.camTargetCurrent.y, this.camTargetCurrent.z);
+
+    // Scene 03 iconic glowing amber dual-chevron warning cue (`<<` beside owner's turning ear!)
+    const showWarnChevrons =
+      snap.status === 'playing' &&
+      (snap.watcherState === 'tell' || snap.watcherState === 'turning');
+    this.warnChevronGroup.visible = showWarnChevrons;
+    const warnOwner = this.activeOwner;
+    if (showWarnChevrons && warnOwner) {
+      warnOwner.getWarningEarWorldPos(this.warnEarTmp);
+      this.warnChevronGroup.position.copy(this.warnEarTmp);
+      this.warnChevronGroup.lookAt(this.camera.position);
+      const pulse = 0.68 + Math.sin(this.time * 22) * 0.32;
+      this.warnChevronMat.opacity = pulse;
+      this.warnChevronGroup.scale.setScalar(0.95 + pulse * 0.16);
+    } else {
+      this.warnChevronMat.opacity = 0;
+    }
   }
 
   private updateCameraForViewport(width: number, height: number): void {
@@ -2153,6 +2496,8 @@ export class CatGameScene implements GameSceneAdapter {
     this.disposed = true;
     this.resizeObserver.disconnect();
     this.clearFallingFX();
+    this.shatterSystem?.dispose();
+    this.dropletGeom.dispose();
     this.furTuftGeom.dispose();
     for (const m of this.furTuftMats) m.dispose();
     this.heart3DGeom.dispose();

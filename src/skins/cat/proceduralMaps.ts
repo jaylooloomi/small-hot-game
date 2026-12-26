@@ -784,3 +784,194 @@ export function createWispyFurTuftTexture(tint: string): THREE.CanvasTexture {
   tex.needsUpdate = true;
   return tex;
 }
+
+/**
+ * Photorealistic warm Taipei oak/walnut hardwood plank floor texture for the Floor Crash-Cam PiP!
+ */
+export function createWoodFloorTexture(): THREE.CanvasTexture {
+  const w = 512;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#5a3d28';
+  ctx.fillRect(0, 0, w, h);
+
+  const plankH = 64;
+  const plankShades = ['#66462e', '#583b26', '#6e4d34', '#503421', '#62422b'];
+  for (let row = 0; row < h / plankH; row++) {
+    const y = row * plankH;
+    const offset = (row % 2) * 180 + ((row * 73) % 90);
+    for (let seg = -1; seg <= 2; seg++) {
+      const x = seg * 256 + (offset % 256);
+      ctx.fillStyle = plankShades[(row * 3 + seg + 6) % plankShades.length];
+      ctx.fillRect(x, y, 254, plankH - 2);
+
+      // Subtle warm wood grain lines
+      for (let g = 0; g < 16; g++) {
+        const gy = y + 3 + (g / 16) * (plankH - 6);
+        ctx.strokeStyle = g % 2 === 0 ? 'rgba(32, 17, 8, 0.22)' : 'rgba(225, 178, 128, 0.1)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, gy);
+        ctx.bezierCurveTo(x + 85, gy + Math.sin(row + g) * 2.5, x + 170, gy - Math.cos(row + g) * 2.5, x + 254, gy);
+        ctx.stroke();
+      }
+      // Plank end seam
+      ctx.fillStyle = 'rgba(22, 11, 5, 0.55)';
+      ctx.fillRect(x + 253, y, 2, plankH);
+    }
+    // Horizontal plank bevel seam
+    ctx.fillStyle = 'rgba(20, 10, 4, 0.62)';
+    ctx.fillRect(0, y + plankH - 2, w, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(5, 5);
+  return tex;
+}
+
+/**
+ * Organic multi-lobe splash puddle / potting-soil / ink splatter decal for persistent floor wreckage.
+ */
+export function createLiquidSplatterTexture(
+  kind: 'coffee' | 'water' | 'soil' | 'ink'
+): THREE.CanvasTexture {
+  const s = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, s, s);
+
+  const cx = s / 2;
+  const cy = s / 2;
+
+  const palette = {
+    coffee: { main: 'rgba(42, 19, 6, 0.92)', edge: 'rgba(92, 46, 15, 0.72)', spec: 'rgba(255, 224, 175, 0.28)' },
+    water: { main: 'rgba(130, 196, 224, 0.48)', edge: 'rgba(195, 232, 248, 0.62)', spec: 'rgba(255, 255, 255, 0.45)' },
+    soil: { main: 'rgba(54, 36, 20, 0.94)', edge: 'rgba(84, 58, 34, 0.78)', spec: 'rgba(122, 88, 52, 0.35)' },
+    ink: { main: 'rgba(18, 36, 86, 0.92)', edge: 'rgba(37, 78, 168, 0.72)', spec: 'rgba(148, 190, 255, 0.22)' },
+  }[kind];
+
+  // Irregular splash body
+  ctx.beginPath();
+  const lobes = 18;
+  for (let i = 0; i <= lobes; i++) {
+    const a = (i / lobes) * Math.PI * 2;
+    const r = 56 + Math.sin(i * 2.7) * 18 + Math.cos(i * 4.3) * 12;
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(cx - 8, cy - 8, 8, cx, cy, 86);
+  grad.addColorStop(0, palette.main);
+  grad.addColorStop(0.75, palette.edge);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Radiating splash droplets / soil granules
+  const dropCount = kind === 'soil' ? 42 : 24;
+  for (let i = 0; i < dropCount; i++) {
+    const a = (i / dropCount) * Math.PI * 2 + (i % 3) * 0.14;
+    const dist = 54 + ((i * 37) % 58);
+    const rx = (kind === 'soil' ? 3 : 4) + ((i * 19) % 8);
+    const ry = kind === 'soil' ? rx * 0.9 : rx * 1.55;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist);
+    ctx.rotate(a);
+    ctx.fillStyle = i % 3 === 0 ? palette.edge : palette.main;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, ry, rx * 0.65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Glossy liquid highlight arc
+  if (kind !== 'soil') {
+    ctx.fillStyle = palette.spec;
+    ctx.beginPath();
+    ctx.ellipse(cx - 18, cy - 16, 22, 9, -0.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Spiderweb shattered glass + cyan glitch LCD screen texture for smashed phones & laptops on the floor!
+ */
+export function createCrackedScreenTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Dark broken LCD base + vertical glitch bands
+  ctx.fillStyle = '#0d1520';
+  ctx.fillRect(0, 0, w, h);
+  const glitchColors = ['#38bdf8', '#f43f5e', '#a855f7', '#22d3ee', '#fbbf24'];
+  for (let i = 0; i < 14; i++) {
+    ctx.fillStyle = glitchColors[i % glitchColors.length];
+    ctx.globalAlpha = 0.25 + (i % 3) * 0.18;
+    ctx.fillRect(18 + ((i * 31) % (w - 36)), 0, 3 + (i % 5) * 3, h);
+  }
+  ctx.globalAlpha = 1;
+
+  // Impact spiderweb point
+  const ix = w * 0.62;
+  const iy = h * 0.44;
+  ctx.strokeStyle = 'rgba(235, 250, 255, 0.92)';
+  ctx.lineWidth = 1.6;
+  for (let r = 0; r < 15; r++) {
+    const a = (r / 15) * Math.PI * 2 + (r % 2) * 0.1;
+    ctx.beginPath();
+    ctx.moveTo(ix, iy);
+    const midX = ix + Math.cos(a) * 48 + Math.sin(r * 3) * 7;
+    const midY = iy + Math.sin(a) * 48 + Math.cos(r * 2) * 7;
+    ctx.lineTo(midX, midY);
+    ctx.lineTo(ix + Math.cos(a + 0.06) * 145, iy + Math.sin(a + 0.06) * 145);
+    ctx.stroke();
+  }
+  // Concentric fracture rings
+  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = 'rgba(210, 244, 255, 0.72)';
+  for (const rad of [16, 34, 58, 86]) {
+    ctx.beginPath();
+    for (let s = 0; s <= 14; s++) {
+      const a = (s / 14) * Math.PI * 2;
+      const rr = rad + Math.sin(s * 3.1 + rad) * 4;
+      const px = ix + Math.cos(a) * rr;
+      const py = iy + Math.sin(a) * rr;
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+  // Bright crack impact core
+  const core = ctx.createRadialGradient(ix, iy, 1, ix, iy, 16);
+  core.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+  core.addColorStop(0.5, 'rgba(125, 211, 252, 0.65)');
+  core.addColorStop(1, 'rgba(125, 211, 252, 0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(ix, iy, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

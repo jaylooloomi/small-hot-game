@@ -1,21 +1,23 @@
-# 別回頭！Don't Look Back
+# Small Hot Arcade — 別回頭！Don't Look Back 多遊戲平台
 
-> 🎮 **線上直接試玩（GitHub Pages）**：https://jaylooloomi.github.io/small-hot-game/
+> 🎮 **遊戲大廳首頁（GitHub Pages）**：https://jaylooloomi.github.io/small-hot-game/
+> - 🐾 **#01 喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/small-hot-game/games/pawty-crasher/
+> - 🍪 **#02 上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/small-hot-game/games/snack-sneak/
 
-趁對方不注意偷偷做壞事的網頁一分鐘小遊戲系列，共用同一套「躲視線引擎」。
+採用 **Vite 多頁（MPA）獨立打包架構** 的免費網頁小遊戲大廳（首頁零 Three.js 秒開，各遊戲擁有獨立 URL、獨立 OG 分享圖與自由技術棧，可隨時擴充全新玩法作品）：
 
-- **喵的破壞王／貓的復仇（Paw-ty Crasher）**：你是貓，趁主人背對時把桌上東西推下去。（第一款 — **Three.js 寫實 3D 可玩版本完成**）
-- **上課偷吃（Snack Sneak）**：老師轉身寫黑板時偷吃零食，咬太大聲會被抓。（第二款 — 附換皮佔位驗證）
+- **喵的破壞王／貓的復仇（Paw-ty Crasher）**：你是貓，趁主人背對時把桌上東西通通推下去！（主打 3D 寫實旗艦作 — 整合 3D 地板破碎特寫 PiP、懶載入 Rapier 3D 物理、54 骨女主人與 2-Bone IK 三種嚕貓懲罰）
+- **上課偷吃零食（Snack Sneak）**：老師轉身寫黑板時偷吃零食，咬太大聲會被抓！（系列第二作 — 附即時咀嚼噪音條）
 
 詳細做法見 [docs/product-brief.md](docs/product-brief.md) 與 [docs/game-spec-cat.md](docs/game-spec-cat.md)。
 
 ## 視覺與技術特色（喵的破壞王）
 
-- **純 Three.js（WebGL2）寫實 3D 書房場景（2 種房間 × 3 種時段即時切換）**：對齊台北 101 夕陽百葉窗書房概念圖（[docs/concept/](docs/concept/01-opening.png)），支援 **男主書房／女生房間** × **白天／傍晚／晚上** 共 6 種即時光影與佈景切換，整合 Poly Haven 真實 HDRI（`pine_attic_1k.hdr`）、胡桃木／淺橡木 PBR 貼圖、30 片 `InstancedMesh` 木質百葉窗、體積丁達爾光束、漂浮微塵、窗邊紗簾、暖金閃爍串燈與雙分割螢幕書房佈景。
-- **GPU 關節蒙皮 ＋ 體積順毛橘白貓 ＋ 3D 瘋狂嚕貓懲罰**：採用減面最佳化之 CC0 短毛家貓 3D 掃描模型（`cat_shorthair_opt.glb`），搭配自訂 GLSL 體積順毛殼層、同步變形陰影與 GPU 關節變形；被抓時觸發純 Three.js 3D 瘋狂嚕貓懲罰（雙手狂揉麻糬臉／高速搓毛搓到炸／抱起來猛吸貓肚），含即時飛機耳、麻糬臉擠壓、3D 愛心／爆青筋／貓毛特效與掙扎反效果彩蛋。
-- **24 骨實作男主人與 11 件寫實 3D 道具**：整合 Meshopt GLB 與 Poly Haven 1K GLTF 掃描物件（青花瓷花瓶、陶盆多肉、筆電、粉紅橡皮擦）及芥末黃釉面馬克杯（推落時噴濺 3D 咖啡液滴）等 11 件公尺級 PBR 道具。
-- **自適應後製與流暢度保護**：高階顯卡啟用 HDR `HalfFloat` `UnrealBloomPass` ＋ ACES Filmic ＋ 電影雙色調分級／色散／微顆粒後製；低頻寬顯卡或行動端自動切換直出硬體抗鋸齒 ACES 渲染並動態偵測 FPS，兼顧畫質與操作流暢度。
-- **深色霧面毛玻璃極簡 HUD**：不遮擋前景桌面與貓掌互動，支援繁中／英／日三語與 9:16 戰績圖下載分享。
+- **純 Three.js（WebGL2）寫實 3D 書房場景（2 種房間 × 3 種時段即時切換）**：對齊台北 101 夕陽百葉窗書房概念圖（[docs/concept/](docs/concept/01-opening.png)），支援 **男主書房／女生房間** × **白天／傍晚／晚上** 共 6 種即時光影與佈景切換，整合 Poly Haven 真實 HDRI（`pine_attic_1k.hdr`）、胡桃木／淺橡木 PBR 貼圖、30 片 `InstancedMesh` 木質百葉窗、體積丁達爾光束、柔焦微塵、窗邊紗簾、暖金閃爍串燈與雙分割螢幕書房佈景。
+- **GPU 關節蒙皮順毛橘白貓 ＋ 雙主角（24 骨男主 × 54 骨五指女主人）**：採用 CC0 短毛家貓（`cat_shorthair_opt.glb`）搭配三段關節推物動作與 GLSL 體積順毛；切換至「🌸 女生房間」自動按需懶載入 Grab3D CC0 54 骨五指女主人（`owner_woman.glb`），支援 3D 耳側發光琥珀 `<<` 預兆箭頭與 2-Bone IK 三種瘋狂嚕貓懲罰（揉麻糬臉／高速搓毛／抱起吸貓肚＋掙扎反效果互動）。
+- **懶載入 Rapier 3D 剛體 ＋ 右下角即時 3D「地板破碎特寫（Floor Crash-Cam PiP）」**：物件推落瞬間於右下角以單 WebGL Context Scissor 實時呈現落地碎裂，依材質呈現咖啡漬＋斷裂杯柄、筆電蛛網裂屏＋電火花＋飛散按鍵、盆栽泥土與公仔金光衝擊波，且**地板殘骸會整局持續累積**。
+- **高效能批次合併 ＋ 三段畫質切換（`HD / MD / LD`）**：靜態 GLB 依材質自動合併、常春藤批次實例化，將單幀 Draw Calls 壓至 `111–130`，並內建 `?debug=1` 即時效能監控。
+- **深色霧面毛玻璃極簡 HUD ＋ 拍立得戰績分享卡**：不遮擋前景桌面與貓掌互動，支援繁中／英／日三語、客製 SVG 結局徽章與 9:16 現場拍立得戰績圖下載分享。
 
 ## 快速啟動與試玩
 
@@ -26,33 +28,32 @@ npm test         # 執行引擎狀態機、計分、換皮與 Worker 單元測�
 npm run build    # TypeScript 檢查並打包至 dist/
 ```
 
-- **試玩第一款（預設）**：打開本機網址 `/` 或 `/?skin=cat`（按住滑鼠左鍵／空白鍵／螢幕伸爪偷推，主人出現預兆時放開裝乖）
-- **驗證換皮引擎（第二款佔位）**：打開 `/?skin=snack` 或在開始畫面點擊底部「切換試玩：上課偷吃」按鈕（不改一行引擎程式碼即可切換場景、角色、物件與噪音條）
+- **遊戲大廳首頁**：打開 `/`（約 18 KB gzip，秒開不載入 Three.js）
+- **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
+- **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
 
 ## 程式與資產結構
 
 ```text
-public/assets/
-  hdri/          # Poly Haven CC0 室內暖色 HDRI 環境光（pine_attic_1k.hdr）
-  models/        # Meshopt GLB 角色／家具與 Poly Haven 1K GLTF 掃描道具模型
-  textures/      # Poly Haven 1K 胡桃木 PBR 貼圖（diff / nor_gl / rough）
+index.html                     # Small Hot Arcade 多遊戲大廳入口（零 Three.js 秒開）
+games/
+  pawty-crasher/index.html     # #01 喵的破壞王獨立入口
+  snack-sneak/index.html       # #02 上課偷吃零食獨立入口
+public/
+  portal/                      # 遊戲大廳封面圖（實機 3D 縮圖與向量封面）
+  assets/
+    hdri/                      # Poly Haven CC0 室內暖色 HDRI 環境光（pine_attic_1k.hdr）
+    models/                    # Meshopt GLB 角色（含 owner_woman.glb）／家具與 Poly Haven 1K GLTF 道具
+    textures/                  # Poly Haven 1K 胡桃木 PBR 貼圖（diff / nor_gl / rough）
 src/
-  engine/        # 共用「躲視線引擎」（五態狀態機、3 秒線性難度內插、計分、噪音觸發條介面、重播驗算）
-  i18n/          # 集中多語系檔（繁體中文 / English / 日本語）
+  portal/                      # 多遊戲大廳 UI 與 gamesCatalog.ts 作品目錄
+  engine/                      # 共用「躲視線引擎」（五態狀態機、3 秒線性難度內插、計分、重播驗算）
+  i18n/                        # 集中多語系檔（繁體中文 / English / 日本語）
   skins/
-    cat/         # 第一款「喵的破壞王」
-      scene.ts           # Three.js 台北 101 夕陽書房／女生房間場景、物理掉落與咖啡噴濺特效
-      roomThemes.ts      # 2 種房間風格（男主書房／女生房間）× 3 種時段（白天／傍晚／晚上）光影配置
-      catController.ts   # GPU 蒙皮伸爪／舔爪動作與體積順毛 GLSL 著色器
-      ownerController.ts # 24 骨男主人工作、預兆（伸懶腰／打噴嚏／金色預警弧線）與回頭動畫
-      itemModels.ts      # 11 件寫實 3D PBR／GLTF 桌上道具工廠
-      ue5PostProcess.ts  # HDR Bloom + ACES Filmic + 電影調色後製管線
-      proceduralMaps.ts  # 台北 101 夕陽天際線、雙分割螢幕、月球燈與灰泥貼圖
-      assetLoader.ts     # Meshopt GLB / GLTF / HDRI 載入與尺寸正規化
-      tuning.ts          # 單一難度與物件數值設定檔
-    snack/       # 第二款「上課偷吃零食」換皮佔位驗證（教室場景、老師、零食與咀嚼噪音條）
-  ui/            # 程式化音效、9:16 分享戰績圖、排名驗證介面
-worker/          # Cloudflare Workers + D1 分數重播驗算與 Origin 檢查 API
+    cat/                       # 第一款「喵的破壞王」（含 floorShatterSystem.ts 地板破碎 PiP 與 2-Bone IK）
+    snack/                     # 第二款「上課偷吃零食」（教室場景、老師、零食與咀嚼噪音條）
+  ui/                          # 程式化音效、9:16 分享戰績圖、排名驗證介面
+worker/                        # Cloudflare Workers + D1 分數重播驗算與 Origin 檢查 API
 ```
 
 ## 部署到 Cloudflare
