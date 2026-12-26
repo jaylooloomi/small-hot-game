@@ -303,6 +303,59 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'tsmc-live',
+    status: 'playable',
+    size: 'half',
+    route: 'games/tsmc-live/',
+    coverImage: 'portal/tsmc.svg',
+    copy: {
+  "zh-TW": {
+    "title": "台積電貓咪看盤室",
+    "description": "跟著貓主播畫線，猜下一根日 K。",
+    "playLabel": "開始看盤",
+    "howToLabel": "玩法",
+    "howToSteps": [
+      "拖曳畫線",
+      "跟著貓主播畫線，猜下一根日 K。"
+    ],
+    "tip": "拖曳畫線"
+  },
+  "en": {
+    "title": "TSMC Cat Cast",
+    "description": "Predict the next close with a feline host.",
+    "playLabel": "Play",
+    "howToLabel": "How to play",
+    "howToSteps": [
+      "Drag to draw",
+      "Predict the next close with a feline host."
+    ],
+    "tip": "Drag to draw"
+  },
+  "ja": {
+    "title": "猫の株式教室",
+    "description": "次の終値を予想しよう。",
+    "playLabel": "遊ぶ",
+    "howToLabel": "遊び方",
+    "howToSteps": [
+      "ドラッグで線を引く",
+      "次の終値を予想しよう。"
+    ],
+    "tip": "ドラッグで線を引く"
+  },
+  "ko": {
+    "title": "고양이 주식 교실",
+    "description": "다음 종가를 예측하세요.",
+    "playLabel": "시작",
+    "howToLabel": "게임 방법",
+    "howToSteps": [
+      "드래그로 선 그리기",
+      "다음 종가를 예측하세요."
+    ],
+    "tip": "드래그로 선 그리기"
+  }
+},
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',

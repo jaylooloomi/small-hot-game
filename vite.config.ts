@@ -13,6 +13,7 @@ export default defineConfig({
         snackSneak: resolve(__dirname, 'games/snack-sneak/index.html'),
         mrtDash: resolve(__dirname, 'games/mrt-dash/index.html'),
         marbleLoop: resolve(__dirname, 'games/marble-loop/index.html'),
+        tsmcLive: resolve(__dirname, 'games/tsmc-live/index.html'),
       },
       output: {
         manualChunks(id) {

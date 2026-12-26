@@ -81,3 +81,11 @@ worker/                        # Cloudflare Workers + D1 分數重播驗算與 O
 - [docs/ideas.md](docs/ideas.md)：30 個題材總表與篩選五關（3 秒鉤子、全球共同經驗、一指操作、可截圖比較數字、失敗也好笑）。
 - [docs/shortlist.md](docs/shortlist.md)：挑選清單（第 1 款貓的復仇、第 2 款上課偷吃零食），含候補與暫緩。
 - [docs/reference-zangeki-tofu.md](docs/reference-zangeki-tofu.md)：參考作《斬撃豆腐》的玩法、爆紅原因、技術棧與宣傳方式。
+
+### 台積電貓咪看盤室
+
+執行 `npm ci` 和 `npm run dev`，開啟 `/games/tsmc-live/`。可將頁面作為直播畫面來源。頁面開著時自動循環，按「開啟語音」使用瀏覽器的 zh-TW 語音，系統需要安裝支援的聲音。
+
+- 證交所日 K 每 30 分鐘查詢 [TWSE STOCK_DAY](https://www.twse.com.tw/exchangeReport/STOCK_DAY?response=json&stockNo=2330)，失敗沿用已載入資料。內建快照來自證交所 2026 年 11 月與 12 月，日期沿用民國年。請以圖表日期為準，非盤中報價。
+- 歷史猜盤從隨機交易日開始，隨機模擬會產生六類走勢。每輪五段，按上漲或下跌猜下一期收盤相對本期的方向，平盤不計分。新一期清除畫線。
+- Three.js 繪製 K 棒與量柱，Canvas 疊加手繪與講解，無 WebGL 時使用 Canvas 後備。講解採價量規則，方向模型用截至當期的收盤變動、均線位置、成交量變動訓練邏輯迴歸。僅供遊戲使用。

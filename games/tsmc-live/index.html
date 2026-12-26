@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>台積電 · 貓咪看盤室</title>
+  <link rel="stylesheet" href="./style.css" />
+  <header>
+    <strong>▥　喵盤研究所</strong><small> MARKET CAT　 /　2330</small
+    ><span></span><button id="sound">♬ 開啟語音</button
+    ><a href="../../">回大廳 ↗</a>
+  </header>
+  <main>
+    <section>
+      <nav>
+        <b>台積電 <small>2330</small></b
+        ><span></span
+        ><select id="mode">
+          <option>證交所日 K</option>
+          <option>歷史猜盤</option>
+          <option>隨機模擬</option>
+        </select>
+      </nav>
+      <div id="quote"></div>
+      <div id="info"></div>
+      <div id="plot"><canvas id="ink"></canvas></div>
+      <footer>
+        <button class="on" data-tool="line">╱ 趨勢線</button
+        ><button data-tool="pen">✎ 畫筆</button
+        ><button data-tool="level">─ 水平線</button><span></span
+        ><button id="undo">復原</button><button id="clear">清除</button>
+      </footer>
+    </section>
+    <aside>
+      <article>
+        <nav>
+          <strong>●　阿橘講盤</strong><span></span
+          ><button id="pause">Ⅱ 暫停</button>
+        </nav>
+        <div id="host">
+          <img src="/portal/tsmc.svg" alt="耳機貓主播" /><i>ON AIR</i>
+        </div>
+        <h3 id="topic"></h3>
+        <div id="text"></div>
+        <progress max="1"></progress>
+        <footer>
+          <button id="speed">1×</button><span></span
+          ><button id="next">下一段 →</button>
+        </footer>
+      </article>
+      <article>
+        <nav><b>猜下期收盤</b><span id="score"></span></nav>
+        <p id="result"></p>
+        <footer>
+          <button id="up">▲ 上漲</button><button id="down">▼ 下跌</button>
+        </footer>
+      </article>
+    </aside>
+  </main>
+  <div id="note">教學遊戲 · 日線非即時報價 · 模型僅供娛樂，不構成投資建議</div>
+  <script type="module" src="./main.js"></script>
+</html>
