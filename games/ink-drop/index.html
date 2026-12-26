@@ -1,0 +1,206 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>星際方塊 PK · Orbit Clash</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 0 50%, #0b3048, transparent 55%),
+        radial-gradient(ellipse at 100% 50%, #391530, transparent 55%), #090c20;
+      color: white;
+      font: bold 16px system-ui;
+      text-align: center;
+      min-height: 100dvh;
+      display: grid;
+      place-content: center;
+    }
+    main {
+      width: min(98vw, 1120px, 115dvh);
+      container-type: inline-size;
+    }
+    header,
+    footer,
+    .stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      padding: 0 4%;
+      height: 10cqw;
+    }
+    h1 {
+      font: italic 1000 3.4cqw Arial;
+      letter-spacing: -0.16cqw;
+      margin: 0;
+    }
+    em {
+      color: #55edff;
+    }
+    small {
+      display: block;
+      letter-spacing: 0.45cqw;
+      font-size: 1.25cqw;
+      color: #a3b2d7;
+    }
+    #ink {
+      width: 40%;
+      height: auto;
+    }
+    #round {
+      font: bold 2cqw monospace;
+      letter-spacing: 0.2cqw;
+    }
+    #arena {
+      position: relative;
+      background: radial-gradient(#ffffff30 1px, transparent 1px) center/3cqw
+        3cqw;
+    }
+    #arena canvas {
+      width: 100%;
+      display: block;
+      position: relative;
+    }
+    .well {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: 36%;
+      left: 4%;
+      background:
+        linear-gradient(#ffffff09 1px, transparent 1px) 0 0/100% 6.25%,
+        linear-gradient(90deg, #ffffff09 1px, transparent 1px) 0 0/11.111% 100%,
+        #060a1c;
+      outline: 0.28cqw solid currentColor;
+      border-radius: 0.7cqw;
+      box-shadow: 0 0 3cqw color-mix(in srgb, currentColor 24%, transparent);
+    }
+    .blue {
+      color: #53edff;
+    }
+    .pink {
+      color: #ff689e;
+    }
+    .well.pink {
+      left: 60%;
+    }
+    .stats {
+      margin: 0 4% 1.4%;
+      font-size: 2cqw;
+    }
+    .stats div {
+      width: 39.13%;
+      display: flex;
+      align-items: center;
+      gap: 1cqw;
+    }
+    .stats b {
+      margin-left: auto;
+      font: 900 3cqw monospace;
+      color: white;
+    }
+    svg {
+      width: 4cqw;
+      fill: currentColor;
+    }
+    aside {
+      position: absolute;
+      top: 25%;
+      left: 40%;
+      width: 20%;
+      font: 900 3cqw monospace;
+      z-index: 1;
+    }
+    strong {
+      display: block;
+      font: italic 1000 6cqw Arial;
+      transform: rotate(-9deg);
+      text-shadow: 0.35cqw 0.35cqw #dc357c;
+      margin: 2cqw 0;
+    }
+    #result {
+      position: absolute;
+      top: 42%;
+      width: 100%;
+      background: #07091eee;
+      font-size: 5cqw;
+      z-index: 3;
+    }
+    footer,
+    nav {
+      justify-content: center;
+      gap: 1cqw;
+      margin-top: 2cqw;
+    }
+    button {
+      background: #1b2441;
+      color: white;
+      border: 1px solid #394569;
+      border-radius: 2em;
+      padding: 0.55em 1em;
+      font: inherit;
+      font-size: clamp(12px, 1.6cqw, 18px);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:hover,
+    button.active {
+      background: #66edff;
+      color: #101630;
+    }
+    .clean footer,
+    .clean nav {
+      display: none;
+    }
+    @media (max-aspect-ratio: 4/5) {
+      main {
+        width: 99vw;
+      }
+      header {
+        height: 22cqw;
+      }
+      .stats {
+        font-size: 2.7cqw;
+      }
+      footer {
+        margin-top: 6cqw;
+      }
+      button {
+        padding: 0.7em;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div>
+        <h1>ORBIT <em>CLASH</em></h1>
+        <small>星際方塊 PK</small>
+      </div>
+      <canvas id="ink" width="800" height="180"></canvas>
+      <div id="round"></div>
+    </header>
+    <div class="stats"></div>
+    <div id="arena">
+      <div class="well blue"></div>
+      <div class="well pink"></div>
+      <aside>
+        <small>TIME</small><span id="time"></span><strong>VS</strong
+        ><small>WINS</small>
+        <div id="wins"></div>
+      </aside>
+      <div id="result"></div>
+    </div>
+    <footer>
+      <button>自動對戰</button><button>單人挑戰</button><button>雙人 PK</button
+      ><button>暫停</button><button>全螢幕</button>
+    </footer>
+    <nav></nav>
+  </main>
+  <script type="module" src="./main.js"></script>
+</html>
