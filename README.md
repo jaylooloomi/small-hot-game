@@ -8,6 +8,7 @@
 > - 🫧 **啵啵快手機（Pop Rush）**：https://jaylooloomi.github.io/vtuber-playbox/games/bubble-rush/
 > - 🪙 **貓貓存錢屋（Kitty Coin Bank）**：https://jaylooloomi.github.io/vtuber-playbox/games/cat-bank/
 > - 🪵 **疊環大師（Ring Stack Master）**：https://jaylooloomi.github.io/vtuber-playbox/games/ring-sort/
+> - 🚛 **垃圾車等等我（Wait Up, Trash Truck!）**：https://jaylooloomi.github.io/vtuber-playbox/games/stair-drop/
 > - 🧰 **2am VTuber 直播配件庫**：https://github.com/jaylooloomi/vtuber-kit
 > - 🪵 **木軌彈珠沙盒（Marble Loop）**：https://jaylooloomi.github.io/vtuber-playbox/games/marble-loop/
 
@@ -41,6 +42,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
 - **試玩貓貓存錢屋**：打開 `/games/cat-bank/`（預設無限自動循環，另有 60 秒貪心挑戰，後續規劃見 [docs/cat-bank-roadmap.md](docs/cat-bank-roadmap.md)；`?clean=1` 隱藏介面給 OBS 用、`?seed=數字` 重現同一串演出；每次進場隨機換房子，可用 `?house=cottage|castle|mushroom|cat`、`?color=lime|pink|sky|grape|tangerine|cherry|mint|midnight` 固定）
 - **試玩疊環大師**：打開 `/games/ring-sort/`（直播待機背景：`?auto=1&ui=0&speed=2`，自動無限過關、隱藏介面）
+- **試玩垃圾車等等我**：打開 `/games/stair-drop/`，可單人玩或同畫面雙人對戰（無人值守展示加 `?demo=1`；[規格與實測](docs/game-spec-stair-drop.md)）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
 
 ## 程式與資產結構
@@ -54,6 +56,7 @@ games/
   pawty-crasher/index.html     # #01 喵的破壞王獨立入口
   snack-sneak/index.html       # #02 上課偷吃零食獨立入口
   ring-sort/index.html         # 疊環大師獨立入口（3D 木環分色解謎，無限隨機關卡＋AI 自動播放）
+  stair-drop/index.html        # 垃圾車等等我獨立入口（程式在 src/stair-drop/）
   serpent-apex/                # 雙人／1P vs AI 3D 貪食蛇原始碼（獨立專案，JavaScript + Three.js）
 public/
   portal/                      # 遊戲大廳封面圖（實機 3D 縮圖與向量封面）
