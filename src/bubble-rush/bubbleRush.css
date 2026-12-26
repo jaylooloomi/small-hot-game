@@ -44,7 +44,10 @@ html, body { height: 100%; overflow: hidden; background: #cfc8bd; color: var(--i
 .doors i::after { content: ''; position: absolute; top: 50%; right: 14px; width: 26px; height: 26px; border-radius: 50%; background: #f0c04a; box-shadow: 0 3px 0 #0005; }
 .doors i + i::after { right: auto; left: 14px; }
 .doors b { position: absolute; left: 50%; top: 34%; translate: -50% 0; padding: 10px 26px; border-radius: 14px; background: var(--paper); font-size: clamp(28px, 7vw, 46px); font-weight: 900; white-space: nowrap; opacity: calc(1 - var(--open) * 2); }
-.combo { position: absolute; left: 50%; bottom: 5%; translate: -50% 0; opacity: 0; transition: opacity 0.2s; display: flex; align-items: baseline; gap: 6px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #0006, 0 0 12px #0005; }
+.clutch { position: absolute; left: 50%; top: 46%; font-size: clamp(54px, 15vw, 130px); font-weight: 900; color: #ffe04a; -webkit-text-stroke: 14px #a3160a; paint-order: stroke fill; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); }
+.clutch.on { animation: slam 1.15s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes slam { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.6) rotate(-9deg); } 18%, 72% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-5deg); } 100% { opacity: 0; transform: translate(-50%, -70%) scale(0.96) rotate(-5deg); } }
+.combo { position: absolute; left: 50%; bottom: 5%; translate: -50% 0; opacity: 0; transition: opacity 0.2s; display: flex; align-items: baseline; gap: 6px; font-weight: 900; white-space: nowrap; color: #fff; text-shadow: 0 2px 0 #0006, 0 0 12px #0005; }
 .combo.on { opacity: 1; }
 .combo b { font-size: 54px; line-height: 1; font-variant-numeric: tabular-nums; }
 .combo i { font-style: normal; font-size: 30px; color: #ffe04a; }
@@ -67,7 +70,7 @@ html, body { height: 100%; overflow: hidden; background: #cfc8bd; color: var(--i
 .menu span { font-size: 13px; font-weight: 700; opacity: 0.8; }
 .menu .big, .card .big { background: var(--led); color: #2a0d02; box-shadow: 0 5px 0 #a83206; }
 .big b { font-size: 25px !important; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .keys { text-align: center; font-size: 13px; font-weight: 700; line-height: 1.9; color: #fff; text-shadow: 0 1px 3px #000a, 0 0 8px #0008; }
 kbd { display: inline-block; min-width: 21px; padding: 0 5px; margin: 0 1px; border-radius: 6px; background: var(--paper); color: var(--ink); font: 900 12px/20px system-ui; text-shadow: none; }
 
@@ -80,6 +83,10 @@ kbd { display: inline-block; min-width: 21px; padding: 0 5px; margin: 0 1px; bor
 dl { display: grid; grid-template-columns: repeat(3, 1fr); padding: 10px 0; }
 dt { font-size: 13px; font-weight: 700; opacity: 0.7; }
 dd { margin: 0; font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row :only-child, .row [hidden] + * { grid-column: 1 / -1; }
+.hint { font-size: 13px; font-weight: 700; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.hint:empty { display: none; }
 .card .ghost { background: none; box-shadow: none; font-weight: 900; }
 .debug { position: absolute; left: 8px; bottom: 8px; font: 12px monospace; background: #000a; color: #fff; padding: 3px 6px; }
 
@@ -87,17 +94,25 @@ dd { margin: 0; font-size: 23px; font-weight: 900; font-variant-numeric: tabular
   .title { flex-direction: row; align-items: end; gap: 24px; padding: 28px 36px; }
   .logo { text-align: left; }
   .logo h1 { font-size: clamp(44px, 6vw, 84px); }
-  .menu { width: 330px; }
-  .menu .pair { grid-template-columns: 1fr; }
-  .banner { top: 13%; }
+  .menu { width: 400px; }
+  .menu .pair b { font-size: 17px; }
+  .menu .pair span { font-size: 12px; text-align: center; }
+  /* 橫式高度有限：提示改成單行膠囊，絕不蓋到泡泡 */
+  .banner { top: max(82px, 11%); display: flex; align-items: center; gap: 12px; padding: 5px 20px; }
+  .banner strong { font-size: 24px; }
 }
 @media (max-width: 420px) {
+  .pair { gap: 6px; }
+  .menu .pair button { padding: 9px 4px; }
+  .menu .pair b { font-size: 16px; }
+  .menu .pair span { font-size: 11px; text-align: center; }
   .hud { gap: 5px; padding-inline: 8px; }
   .chip, .stat { padding: 0 9px; gap: 4px; }
   .stat b { font-size: 18px; }
+  body:not([data-mode='attract']) .back span { display: none; }
   .stat small { display: none; }
   .stat:nth-child(2) b::before { content: '第 '; font-size: 12px; }
   .stat:nth-child(2) b::after { content: ' 關'; font-size: 12px; }
 }
 @media (max-height: 480px) { .keys, .logo p, .menu span { display: none; } }
-@media (prefers-reduced-motion: reduce) { .combo.bump b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .combo.bump b { animation: none; } .clutch.on { animation-timing-function: linear; } }

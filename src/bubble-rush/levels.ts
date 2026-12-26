@@ -119,7 +119,8 @@ export class LevelGenerator {
   private prevKind: LevelKind | null = null;
   private prevSig = '';
 
-  constructor(public readonly seed: number) {}
+  /** paceCap：節奏封頂的關卡，自動播放用，長時間掛台才不會快到看不清楚 */
+  constructor(public readonly seed: number, private readonly paceCap = Infinity) {}
 
   next(level: number, attempt = 0): LevelSpec {
     for (let salt = 0; ; salt++) {
@@ -201,11 +202,13 @@ export class LevelGenerator {
       yaw: rng.range(-0.1, 0.1),
       tilt: rng.range(0.04, 0.16),
     };
-    // 每一下的配額由 1.05 秒漸近收斂到 0.36 秒，越後面越逼近手速極限但永遠做得到
-    const perPress = 360 + 690 * Math.exp(-(level - 1) / 15);
-    const overhead = kind === 'chase' ? 900 : 1300 + (waves.length - 1) * 260 + (kind === 'memory' ? 900 : 0);
-    spec.timeMs = Math.round((overhead + countPresses(spec) * perPress) * rng.range(0.96, 1.08));
-    if (kind === 'memory') spec.showMs = Math.round(Math.max(800, 1700 - level * 22));
+    // 時間＝每波「看懂」的反應時間＋每一下的手速配額，兩者都隨關卡持續收緊。
+    // 追燈每顆都要重新反應，所以用同一條公式就不會像固定總秒數那樣特別容易死。
+    const lv = Math.min(level, this.paceCap) - 1;
+    const react = 190 + 760 * Math.exp(-lv / 13);
+    const perPress = 95 + 640 * Math.exp(-lv / 15);
+    spec.timeMs = Math.round((250 + waves.length * react * (kind === 'chase' ? 0.8 : 1) + countPresses(spec) * perPress) * rng.range(0.96, 1.06));
+    if (kind === 'memory') spec.showMs = Math.round(Math.max(650, 1500 - level * 30));
     return spec;
   }
 }

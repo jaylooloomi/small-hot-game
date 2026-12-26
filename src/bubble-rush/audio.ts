@@ -14,6 +14,8 @@ export class BubbleAudio {
   private step = 0;
   private prog: readonly (readonly number[])[] = CHORDS.slice(0, 4);
   private bpm = 104;
+  private heat = 0;
+  private danger = false;
   muted = false;
 
   unlock(): void {
@@ -99,6 +101,19 @@ export class BubbleAudio {
     this.bpm = Math.min(150, 102 + level * 1.4);
   }
 
+  clutch(): void {
+    this.tone(70, 0.7, 'sine', 0.8, 0, 38);
+    [0, 7, 12, 19, 24].forEach((n, i) => this.tone(hz(n + 12), 0.32, 'triangle', 0.2, 0.22 + i * 0.07));
+  }
+
+  record(): void { [12, 16, 19, 24, 19, 24].forEach((n, i) => this.tone(hz(n + 7), 0.18, 'square', 0.08, i * 0.08)); }
+
+  /** 音樂跟著場上狀況疊層：連擊越高越熱鬧，快沒時間時加速並拿掉旋律。 */
+  setIntensity(heat: number, danger: boolean): void {
+    this.heat = heat;
+    this.danger = danger;
+  }
+
   startMusic(): void {
     if (this.timer !== null || !this.ctx) return;
     this.nextT = this.ctx.currentTime + 0.05;
@@ -121,8 +136,12 @@ export class BubbleAudio {
       if (s % 4 === 0) this.tone(115, 0.13, 'sine', 0.3, 0, 45, t);
       if (s % 4 === 2) this.hiss(0.03, 7000, 0.09, t);
       if (s % 8 === 0 || s % 8 === 3) this.tone(hz(chord[0] - 24), 0.2, 'triangle', 0.17, 0, undefined, t);
-      if (s % 2 === 1) this.tone(hz(chord[(s >> 1) % 3]), 0.1, 'triangle', 0.045, 0, undefined, t);
-      this.nextT += 30 / this.bpm;
+      if (this.heat > 0.3 && s % 2 === 0) this.hiss(0.02, 9500, 0.07, t);
+      if (this.heat > 0.3 && s % 8 === 4) this.hiss(0.11, 1900, 0.28, t);
+      if (this.heat > 0.6 && !this.danger) this.tone(hz(chord[(s * 5) % 3] + 24), 0.09, 'square', 0.028, 0, undefined, t);
+      if (this.danger && s % 2 === 0) this.tone(hz(chord[0] + 12), 0.07, 'square', 0.05, 0, undefined, t);
+      if (!this.danger && s % 2 === 1) this.tone(hz(chord[(s >> 1) % 3]), 0.1, 'triangle', 0.045, 0, undefined, t);
+      this.nextT += 30 / (this.bpm * (this.danger ? 1.3 : 1 + this.heat * 0.08));
     }
   }
 }

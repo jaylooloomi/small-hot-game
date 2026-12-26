@@ -1,27 +1,33 @@
 import { SeededRng } from '../engine/prng';
-import { BUBBLE_COUNT, LevelGenerator, LevelSpec, Wave, countPresses } from './levels';
+import { BUBBLE_COUNT, LevelGenerator, LevelKind, LevelSpec, Wave, countPresses } from './levels';
 
 export type GameMode = 'challenge' | 'zen' | 'auto';
 export type Phase = 'idle' | 'intro' | 'show' | 'play' | 'gap' | 'clear' | 'fail' | 'over';
 
 export type SimEvent =
-  | { type: 'level'; spec: LevelSpec; swapShell: boolean }
+  | { type: 'level'; spec: LevelSpec; swapShell: boolean; introMs: number }
   | { type: 'go' }
   | { type: 'pop'; index: number; points: number; combo: number; done: boolean }
   | { type: 'miss'; index: number }
   | { type: 'trap'; index: number }
   | { type: 'wave' }
   | { type: 'tier'; mult: number }
-  | { type: 'clear'; bonus: number; perfect: boolean; lifeUp: boolean }
+  | { type: 'clear'; bonus: number; perfect: boolean; lifeUp: boolean; clutch: boolean }
   | { type: 'timeout'; lives: number }
   | { type: 'over' };
 
 export const MAX_LIVES = 3;
-export const INTRO_MS = 750;
-export const SWAP_MS = 1500;
-const GAP_MS = 150;
-const CLEAR_MS = 850;
-const FAIL_MS = 1100;
+export const INTRO_MS = 380;
+export const SWAP_MS = 1200;
+/** 這局第一次遇到的玩法，多給一點時間讀說明 */
+export const LEARN_MS = 800;
+/** 剩不到這個比例才過關，算「千鈞一髮」 */
+export const CLUTCH_RATIO = 0.12;
+const AUTO_PACE_CAP = 22;
+const GAP_MS = 110;
+const CLEAR_MS = 460;
+const CLUTCH_MS = 900;
+const FAIL_MS = 950;
 const TIERS: readonly (readonly [number, number])[] = [[70, 5], [35, 3], [15, 2], [0, 1]];
 
 export function multiplierFor(combo: number): number {
@@ -53,16 +59,23 @@ export class BubbleSimulation {
   private attempt = 0;
   private clean = true;
   private lastShell = -1;
+  private seen = new Set<LevelKind>();
+  /** 最後一次逾時的玩法，結算時告訴玩家輸給誰 */
+  lostTo: LevelKind | null = null;
+  clutches = 0;
 
   start(mode: GameMode, seed: number): void {
     this.mode = mode;
-    this.gen = new LevelGenerator(seed);
+    this.gen = new LevelGenerator(seed, mode === 'auto' ? AUTO_PACE_CAP : Infinity);
     this.autoRng = new SeededRng(seed ^ 0x5bd1e995);
     this.level = 1;
     this.score = this.combo = this.bestCombo = this.pops = this.attempt = 0;
     this.lives = MAX_LIVES;
     this.lastShell = -1;
     this.events = [];
+    this.seen.clear();
+    this.lostTo = null;
+    this.clutches = 0;
     this.beginLevel();
   }
 
@@ -172,8 +185,11 @@ export class BubbleSimulation {
     this.trap.fill(false);
     const swapShell = this.spec.shellIndex !== this.lastShell;
     this.lastShell = this.spec.shellIndex;
-    this.enter('intro', swapShell ? SWAP_MS : INTRO_MS);
-    this.events.push({ type: 'level', spec: this.spec, swapShell });
+    const learn = this.mode !== 'auto' && !this.seen.has(this.spec.kind) ? LEARN_MS : 0;
+    this.seen.add(this.spec.kind);
+    const introMs = (swapShell ? SWAP_MS : INTRO_MS) + learn;
+    this.enter('intro', introMs);
+    this.events.push({ type: 'level', spec: this.spec, swapShell, introMs });
   }
 
   private finishWave(): void {
@@ -185,17 +201,22 @@ export class BubbleSimulation {
       return;
     }
     const ratio = Math.max(0, this.timeLeft / this.spec.timeMs);
-    const bonus = Math.round((100 + (this.mode === 'zen' ? 0 : ratio * 100) + (this.clean ? 50 : 0)) * (this.spec.kind === 'boss' ? 3 : 1));
+    const clutch = this.mode === 'challenge' && ratio < CLUTCH_RATIO;
+    if (clutch) this.clutches++;
+    // 獎金吃連擊倍率：守住連擊才會拉開分數，不再是每關固定兩百多分
+    const base = 40 + (this.mode === 'zen' ? 0 : ratio * 60) + (this.clean ? 30 : 0) + (clutch ? 150 : 0);
+    const bonus = Math.round(base * multiplierFor(this.combo) * (this.spec.kind === 'boss' ? 3 : 1));
     this.score += bonus;
     const lifeUp = this.mode === 'challenge' && this.spec.kind === 'boss' && this.lives < MAX_LIVES;
     if (lifeUp) this.lives++;
-    this.events.push({ type: 'clear', bonus, perfect: this.clean, lifeUp });
-    this.enter('clear', CLEAR_MS);
+    this.events.push({ type: 'clear', bonus, perfect: this.clean, lifeUp, clutch });
+    this.enter('clear', clutch ? CLUTCH_MS : CLEAR_MS);
   }
 
   private timeout(): void {
     this.timeLeft = 0;
     this.combo = 0;
+    this.lostTo = this.spec.kind;
     if (this.mode === 'challenge') this.lives--;
     this.events.push({ type: 'timeout', lives: this.lives });
     this.enter('fail', FAIL_MS);

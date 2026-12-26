@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { BUTTON_POS, BUBBLE_R, Device, buildDevice } from './device';
 import { BUBBLE_COUNT, BUBBLE_POS, LevelSpec } from './levels';
 import { PropSet, buildProps, clothTextures } from './props';
+import { Mood as FaceMood } from './face';
 import { HouseDesign, Look } from './houses';
 import { Room, buildRoom } from './rooms';
 import { LedPair, Mood, ShellDesign, ledFor, trapLedFor } from './shells';
@@ -27,10 +28,10 @@ const MOODS: Record<Mood, MoodSpec> = {
 
 /** 移軸模糊＋暗角：讓前後景糊掉，像手機近拍玩具。 */
 const LENS_SHADER = {
-  uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2() }, uRed: { value: 0 }, uTop: { value: 0.72 }, uBottom: { value: 0.1 } },
+  uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2() }, uRed: { value: 0 }, uHeat: { value: 0 }, uTop: { value: 0.72 }, uBottom: { value: 0.1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uRed; uniform float uTop; uniform float uBottom;
+varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uRed; uniform float uHeat; uniform float uTop; uniform float uBottom;
 void main() {
   float b = smoothstep(uTop, uTop + 0.28, vUv.y) + 0.6 * smoothstep(uBottom, uBottom - 0.18, vUv.y);
   vec3 c = texture2D(tDiffuse, vUv).rgb;
@@ -46,6 +47,8 @@ void main() {
   float v = smoothstep(0.35, 0.95, length(q) * 1.25);
   c *= 1.0 - 0.3 * v;
   c = mix(c, vec3(0.95, 0.08, 0.06), uRed * v * 0.85);
+  // 狂熱：四周透出暖金光
+  c += vec3(1.0, 0.55, 0.12) * uHeat * v * 0.75;
   gl_FragColor = vec4(c, 1.0);
 }`,
 };
@@ -91,6 +94,10 @@ export class BubbleScene {
   private kick = new THREE.Vector2();
   private shake = 0;
   private red = 0;
+  private heat = 0;
+  private heatTarget = 0;
+  private danger = 0;
+  private punch = 0;
   private rainbow = 0;
   private time = 0;
   private camHome = new THREE.Vector3();
@@ -207,6 +214,44 @@ export class BubbleScene {
     this.rainbow = spec.kind === 'boss' && !target.multi ? 1 : 0;
   }
 
+  /** 倒數燈環；left < 0 表示不計時。danger 0..1 控制緊張感。 */
+  setTimer(left: number, danger: number): void {
+    this.danger = danger;
+    const t = this.device?.timer;
+    if (!t) return;
+    t.uOn.value = left < 0 ? 0 : 1;
+    t.uLeft.value = left;
+    const pulse = danger > 0 ? 1.1 + 0.6 * Math.sin(this.time * 20) : 1;
+    t.uTint.value.setHSL(THREE.MathUtils.clamp((left - 0.12) / 0.5, 0, 1) * 0.36, 1, 0.5).multiplyScalar(pulse);
+  }
+
+  /** 連擊熱度 0..1：燈更亮、鏡頭更近、邊緣泛金光。 */
+  setHeat(h: number): void {
+    this.heatTarget = h;
+  }
+
+  react(mood: FaceMood, seconds: number): void {
+    this.device?.face.react(mood, seconds);
+  }
+
+  /** 鏡頭瞬間推近，給千鈞一髮用。 */
+  zoomPunch(): void {
+    if (!this.calm) this.punch = 1;
+  }
+
+  /** 重畫一次並取出畫面，給戰績圖用（WebGL 緩衝區只在同一個工作內有效）。 */
+  snapshot(w: number, h: number): HTMLCanvasElement {
+    this.lens.uniforms.uRed.value = 0;
+    this.composer.render();
+    const src = this.canvas;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const k = Math.max(w / src.width, h / src.height);
+    c.getContext('2d')!.drawImage(src, (w - src.width * k) / 2, (h - src.height * k) / 2, src.width * k, src.height * k);
+    return c;
+  }
+
   setBubble(i: number, lit: boolean, trap: boolean, need: number): void {
     this.litTarget[i] = lit ? 1 : 0;
     // 熄燈淡出期間保留原色，避免閃一下別的顏色
@@ -218,6 +263,7 @@ export class BubbleScene {
   popBubble(i: number, power: number): void {
     this.pushDown(i);
     this.flash[i] = 0.55;
+    this.device?.face.lookAt(...BUBBLE_POS[i]);
     const [x, y] = BUBBLE_POS[i];
     const c = this.bubbleColor(i, this.tmpC).clone();
     this.burst(x, y, c, 7 + Math.min(9, power * 2), 1);
@@ -297,7 +343,11 @@ export class BubbleScene {
 
     this.shake *= Math.exp(-dt * 9);
     this.red *= Math.exp(-dt * 2.6);
-    this.lens.uniforms.uRed.value = this.red;
+    this.heat += (this.heatTarget - this.heat) * (1 - Math.exp(-dt * 4));
+    this.punch *= Math.exp(-dt * 3.2);
+    this.lens.uniforms.uHeat.value = this.heat * (0.8 + 0.2 * Math.sin(this.time * 9));
+    this.lens.uniforms.uRed.value = Math.max(this.red, this.danger * (0.45 + 0.2 * Math.sin(this.time * 10)));
+    this.device?.face.update(dt, this.danger > 0);
     const s = this.shake;
     const sway = this.calm ? 0 : 0.12;
     if (this.camNow.lengthSq() === 0) this.camNow.copy(this.camHome);
@@ -307,6 +357,12 @@ export class BubbleScene {
       this.camNow.y + Math.sin(this.time * 0.29) * sway * 0.6 + (Math.random() - 0.5) * s,
       this.camNow.z);
     this.camera.lookAt(this.lookAt);
+    // 用縮放而不是移動鏡頭，畫面中心和點擊判定都不會跑掉
+    const zoom = 1 + this.heat * 0.035 + this.punch * 0.13;
+    if (Math.abs(zoom - this.camera.zoom) > 0.0005) {
+      this.camera.zoom = zoom;
+      this.camera.updateProjectionMatrix();
+    }
   }
 
   render(dtMs: number): void {
@@ -474,7 +530,7 @@ export class BubbleScene {
       }
     }
     if (total > 0.01) avg.multiplyScalar(1 / total);
-    this.ledLight.intensity = total * (this.design?.mood === 'night' ? 1.6 : 0.5);
+    this.ledLight.intensity = total * (this.design?.mood === 'night' ? 1.6 : 0.5) * (1 + this.heat);
 
     dev.buttons.forEach((b, i) => {
       this.btnPress[i] *= Math.exp(-dt * 11);

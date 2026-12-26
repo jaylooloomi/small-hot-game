@@ -58,7 +58,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     size: 'half',
     route: 'games/bubble-rush/',
     coverImage: 'portal/thumb-bubble.jpg',
-    bestStorageKey: 'pawty_best_bubble',
+    bestStorageKey: 'pawty_best_bubble_v2',
     scoreUnit: 'levels',
     copy: {
       'zh-TW': {

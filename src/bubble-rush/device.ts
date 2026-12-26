@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUBBLE_COUNT, BUBBLE_POS } from './levels';
+import { Face } from './face';
 import { ShellDesign } from './shells';
 
 export const BUBBLE_R = 0.47;
@@ -18,6 +19,13 @@ export interface GlowUniforms {
   uGlowCol: { value: THREE.Color[] };
 }
 
+/** 面板滾邊當倒數燈環：玩家眼睛不用離開泡泡就看得到剩多少時間。 */
+export interface TimerUniforms {
+  uLeft: { value: number };
+  uOn: { value: number };
+  uTint: { value: THREE.Color };
+}
+
 export interface DomeUniforms {
   uLit: { value: number };
   uFlash: { value: number };
@@ -32,6 +40,8 @@ export interface Device {
   domes: { mesh: THREE.Mesh; u: DomeUniforms }[];
   buttons: THREE.Mesh[];
   glow: GlowUniforms;
+  face: Face;
+  timer: TimerUniforms;
   dispose(): void;
 }
 
@@ -232,6 +242,28 @@ uniform vec3 uCore; uniform vec3 uRim; uniform vec3 uBleed;`)
   return mat;
 }
 
+function timerMaterial(color: number, u: TimerUniforms): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4 });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLip;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLip = position.xy;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLip;\nuniform float uLeft; uniform float uOn; uniform vec3 uTint;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+  // 從正上方順時針燒掉
+  float a = fract(atan(vLip.x, vLip.y / 0.72) / 6.2831853 + 1.0);
+  float lit = step(1.0 - uLeft, a) * uOn;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02), uOn * 0.85);
+  totalEmissiveRadiance += uTint * lit;
+}`);
+  };
+  mat.customProgramCacheKey = () => 'bubble-timer';
+  return mat;
+}
+
 function iconTexture(kind: number): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -326,10 +358,12 @@ export function buildDevice(design: ShellDesign): Device {
   }), siliconeMat);
   // 面板滾邊與泡泡外圈
   const lip = new THREE.TubeGeometry(
-    new THREE.CatmullRomCurve3(superEllipse(2.54, 1.84, 3.3, 80).map((p) => new THREE.Vector3(p.x, p.y, PANEL_Z + 0.02)), true), 160, 0.075, 10, true);
+    new THREE.CatmullRomCurve3(superEllipse(2.54, 1.84, 3.3, 80).map((p) => new THREE.Vector3(p.x, p.y, PANEL_Z + 0.02)), true), 220, 0.085, 10, true);
   const rings = BUBBLE_POS.map(([x, y]) => new THREE.TorusGeometry(BUBBLE_R + 0.055, 0.05, 10, 44).translate(x, y, PANEL_Z + 0.015));
-  mesh(mergeGeometries([lip, ...rings])!, siliconeMat);
-  [lip, ...rings].forEach((g) => g.dispose());
+  mesh(mergeGeometries(rings)!, siliconeMat);
+  rings.forEach((g) => g.dispose());
+  const timer: TimerUniforms = { uLeft: { value: 1 }, uOn: { value: 0 }, uTint: { value: new THREE.Color(0x58ff6a) } };
+  mesh(lip, timerMaterial(design.silicone, timer));
 
   const domeGeo = domeGeometry(BUBBLE_R, DOME_H);
   const domes = BUBBLE_POS.map(([x, y], i) => {
@@ -361,14 +395,20 @@ export function buildDevice(design: ShellDesign): Device {
     return b;
   });
 
-  addAccessories(design, mesh, accentMat, bodyMat, plastic);
+  addAccessories(design, mesh, accentMat, bodyMat);
+  // 青蛙的眼睛在頭頂的眼球上，其他機型長在按鈕兩側
+  const face = design.shape === 'frog'
+    ? new Face(1.95, 3.29 + design.heightJitter * 0.12, 0.42, 0.62, design.body)
+    : new Face(1.95, 2.42, FRONT_Z - 0.02, 0.36, design.body);
+  group.add(face.group);
 
   return {
-    group, domes, buttons, glow,
+    group, domes, buttons, glow, face, timer,
     dispose() {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
+      face.dispose();
     },
   };
 }
@@ -378,7 +418,6 @@ function addAccessories(
   mesh: (g: THREE.BufferGeometry, m: THREE.Material, parent?: THREE.Object3D) => THREE.Mesh,
   accent: THREE.Material,
   body: THREE.Material,
-  plastic: (color: number, roughness?: number) => THREE.MeshPhysicalMaterial,
 ): void {
   const ball = (x: number, y: number, z: number, sx: number, sy: number, sz: number, m: THREE.Material): THREE.Mesh => {
     const o = mesh(new THREE.SphereGeometry(1, 40, 28), m);
@@ -409,13 +448,8 @@ function addAccessories(
       ball(s * 2.15, top + 0.34, 0.33, 0.6, 0.48, 0.36, accent);
     }
   } else if (d.shape === 'frog') {
-    const white = plastic(0xffffff, 0.16);
-    const black = plastic(0x15161a, 0.12);
     for (const s of [1, -1]) {
       ball(s * 1.95, top + 0.12, 0.06, 0.92, 0.86, 0.66, body);
-      ball(s * 1.95, top + 0.2, 0.36, 0.6, 0.6, 0.46, white);
-      ball(s * 1.88, top + 0.16, 0.62, 0.33, 0.35, 0.24, black);
-      ball(s * 1.88 + 0.12, top + 0.3, 0.83, 0.08, 0.08, 0.05, white);
     }
   } else if (d.shape === 'cat') {
     for (const s of [1, -1]) {

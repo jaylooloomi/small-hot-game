@@ -1,13 +1,15 @@
 import './bubbleRush.css';
 import { generateSeed } from '../engine/prng';
 import { BubbleAudio } from './audio';
+import { CARD_W, dailyKey, dailySeed, drawCard, duelUrl, parseDuel } from './challenge';
 import { BUBBLE_COUNT, BUBBLE_KEYS, LevelKind } from './levels';
 import { BubbleScene } from './scene3d';
 import { designLook, freshSeed, lookKey } from './houses';
 import { BubbleSimulation, GameMode, MAX_LIVES, SimEvent, multiplierFor } from './simulation';
 
-const BEST_LEVEL_KEY = 'pawty_best_bubble';
-const BEST_SCORE_KEY = 'pawty_best_bubble_score';
+const BEST_LEVEL_KEY = 'pawty_best_bubble_v2'; // v2：難度重調後舊紀錄不可比
+const BEST_SCORE_KEY = 'pawty_best_bubble_score_v2';
+const DAILY_KEY = 'bubble_rush_daily_';
 const LAST_LOOK_KEY = 'bubble_rush_last_look';
 const MUTE_KEY = 'bubble_rush_muted';
 
@@ -22,9 +24,18 @@ const KIND_TEXT: Record<LevelKind, readonly [string, string]> = {
 };
 
 const RANKS: readonly (readonly [number, string])[] = [
-  [40, '這不是手，是機關槍'], [30, '泡泡看到你會自己凹下去'], [20, '夜市老闆請你不要再來'],
-  [12, '手速已超過同桌朋友'], [6, '拇指暖機完成'], [0, '泡泡：就這？'],
+  [40, '這不是手，是機關槍'], [30, '泡泡看到你會自己凹下去'], [22, '夜市老闆請你不要再來'],
+  [15, '手速已超過同桌朋友'], [8, '拇指暖機完成'], [0, '泡泡：就這？'],
 ];
+
+/** 每種玩法輸掉時的嘲諷，直播時最容易被觀眾拿來笑 */
+const ROAST: Record<LevelKind, string> = {
+  classic: '全亮著給你按，還是沒按完', waves: '被下一波燈淹沒', memory: '記憶力只剩三秒',
+  trap: '在地雷堆裡迷路', chase: '燈跑得比你快', double: '說好的按兩下呢', boss: '魔王連眼睛都沒眨',
+};
+
+/** 本局來源：一般隨機、每日同組、別人下的戰帖 */
+type Track = 'normal' | 'daily' | 'duel';
 
 const q = new URLSearchParams(location.search);
 const seedParam = Number(q.get('seed'));
@@ -40,7 +51,7 @@ function store(key: string, value?: number): number {
 
 document.getElementById('bubble-ui')!.innerHTML = `
   <header class="hud">
-    <a class="chip back" href="${import.meta.env.BASE_URL}" aria-label="回遊戲大廳">← 大廳</a>
+    <a class="chip back" href="${import.meta.env.BASE_URL}" aria-label="回遊戲大廳">←<span> 大廳</span></a>
     <div class="stat"><small>關卡</small><b id="h-level">1</b></div>
     <div class="stat"><small>分數</small><b id="h-score">0</b></div>
     <div class="stat lives" id="h-lives"></div>
@@ -48,14 +59,16 @@ document.getElementById('bubble-ui')!.innerHTML = `
     <div class="timer"><i id="h-time"></i></div>
   </header>
   <div class="banner" id="banner" role="status"><em></em><strong></strong><span></span></div>
+ <div class="clutch" id="clutch" aria-hidden="true">千鈞一髮！</div>
   <div class="combo" id="combo"><b></b><span>連擊</span><i></i></div>
   <div class="doors" id="doors" aria-hidden="true" hidden><i></i><i></i><b id="door-name"></b></div>
   <div class="floats" id="floats" aria-hidden="true"></div>
   <section class="title" id="title">
     <div class="logo"><h1>啵啵快手機</h1><p>亮哪顆，按哪顆。每次進場換一間房子。</p></div>
     <div class="menu">
-      <button class="big" data-mode="challenge"><b>開始挑戰</b><span>三顆心，看你撐到第幾關</span></button>
+      <button class="big" data-mode="challenge"><b id="t-go">開始挑戰</b><span id="t-note">三顆心，看你撐到第幾關</span></button>
       <div class="pair">
+        <button data-mode="challenge" data-track="daily"><b>每日挑戰</b><span id="t-daily">今天大家同一組</span></button>
         <button data-mode="zen"><b>紓壓模式</b><span>不計時、不會輸</span></button>
         <button data-mode="auto"><b>自動播放</b><span>讓機器自己一直玩</span></button>
       </div>
@@ -67,7 +80,8 @@ document.getElementById('bubble-ui')!.innerHTML = `
       <p class="tag" id="s-tag"></p><h2 id="s-head"></h2><p class="rank" id="s-rank"></p>
       <dl id="s-stats"></dl>
       <button class="big" id="s-go"><b></b></button>
-      <button class="ghost" id="s-home">回主畫面</button>
+      <div class="row"><button class="ghost" id="s-share">下戰帖</button><button class="ghost" id="s-home">回主畫面</button></div>
+      <p class="hint" id="s-hint" role="status"></p>
     </div>
   </section>
   <div class="debug" id="debug" hidden></div>`;
@@ -75,7 +89,7 @@ document.getElementById('bubble-ui')!.innerHTML = `
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const el = {
   level: $('h-level'), score: $('h-score'), lives: $('h-lives'), time: $('h-time'), banner: $('banner'), combo: $('combo'),
-  floats: $('floats'), title: $('title'), sheet: $('sheet'), doors: $('doors'), doorName: $('door-name'), sheetGo: $('s-go'), debug: $('debug'),
+  floats: $('floats'), title: $('title'), sheet: $('sheet'), doors: $('doors'), doorName: $('door-name'), clutch: $('clutch'), sheetGo: $('s-go'), debug: $('debug'),
 };
 
 const qualityParam = q.get('q');
@@ -89,6 +103,14 @@ let paused = false;
 let runs = 0;
 let lastLook = readLastLook();
 let houseName = '';
+let track: Track = 'normal';
+let timeScale = 1;
+let hitstop = 0;
+let startBest = 0;
+let beaten = false;
+let shot: HTMLCanvasElement | null = null;
+let lastRank = '';
+const duel = parseDuel(location.search);
 let lastTick = 99;
 let shownScore = 0;
 let bannerMs = 0;
@@ -107,13 +129,31 @@ function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
-function begin(mode: GameMode, asAttract = false): void {
+function trackLabel(): string {
+  return track === 'daily' ? `每日挑戰 ${dailyKey().slice(5).replace('-', '/')}` : track === 'duel' ? '戰帖' : '挑戰模式';
+}
+
+/** 這局要超越的目標：戰帖看對方關數，其他看自己的最佳。 */
+function targetLevel(): number {
+  if (track === 'duel') return duel!.level;
+  return store(track === 'daily' ? DAILY_KEY + dailyKey() : BEST_LEVEL_KEY);
+}
+
+function begin(mode: GameMode, asAttract = false, nextTrack: Track = 'normal'): void {
   attract = asAttract;
+  track = nextTrack;
+  timeScale = 1;
+  hitstop = 0;
+  beaten = false;
+  shot = null;
+  startBest = targetLevel();
   paused = false;
   shownScore = 0;
   lastTick = 99;
   // 每次進場都跟上一次不同；上次的外觀存在本機，重新整理也不會撞
-  seed = seedParam > 0 && runs === 0 ? seedParam : freshSeed(generateSeed, lastLook);
+  if (track === 'daily') seed = dailySeed(dailyKey());
+  else if (track === 'duel') seed = duel!.seed;
+  else seed = seedParam > 0 && runs === 0 ? seedParam : freshSeed(generateSeed, lastLook);
   lastLook = lookKey(seed);
   try {
     localStorage.setItem(LAST_LOOK_KEY, lastLook);
@@ -136,6 +176,16 @@ function goHome(): void {
   audio.stopMusic();
   runs++;
   begin('auto', true);
+  syncTitle();
+}
+
+function syncTitle(): void {
+  if (duel) {
+    setText($('t-go'), '接受戰帖');
+    setText($('t-note'), `對方撐到第 ${duel.level} 關，同一組關卡`);
+  }
+  const best = store(DAILY_KEY + dailyKey());
+  setText($('t-daily'), best ? `今天撐到第 ${best} 關` : '今天大家同一組');
 }
 
 function setPaused(p: boolean): void {
@@ -143,14 +193,16 @@ function setPaused(p: boolean): void {
   paused = p;
   if (p) {
     audio.stopMusic();
-    showSheet('暫停中', `第 ${sim.level} 關`, '', [], '繼續');
+    showSheet('暫停中', `第 ${sim.level} 關`, '', [], '繼續', false);
   } else {
     el.sheet.hidden = true;
     audio.startMusic();
   }
 }
 
-function showSheet(tag: string, head: string, rank: string, stats: readonly (readonly [string, string])[], go: string): void {
+function showSheet(tag: string, head: string, rank: string, stats: readonly (readonly [string, string])[], go: string, share: boolean): void {
+  $('s-share').hidden = !share;
+  setText($('s-hint'), '');
   setText($('s-tag'), tag);
   setText($('s-head'), head);
   setText($('s-rank'), rank);
@@ -185,17 +237,57 @@ function gameOver(): void {
   audio.stopMusic();
   audio.over();
   runs++;
-  const prev = store(BEST_LEVEL_KEY);
-  const record = sim.level > prev;
-  if (record) store(BEST_LEVEL_KEY, sim.level);
+  shot = scene.snapshot(CARD_W, 810);
+  const lv = sim.level;
+  const prev = startBest;
+  const record = lv > prev;
+  if (record && track === 'daily') store(DAILY_KEY + dailyKey(), lv);
+  if (lv > store(BEST_LEVEL_KEY)) store(BEST_LEVEL_KEY, lv);
   store(BEST_SCORE_KEY, Math.max(store(BEST_SCORE_KEY), sim.score));
+  lastRank = RANKS.find(([min]) => lv >= min)![1];
+  let tag = record ? '新紀錄' : prev - lv <= 2 ? `只差 ${prev - lv + 1} 關就破紀錄` : `最佳：第 ${prev} 關`;
+  if (track === 'duel') tag = lv > prev ? '戰帖拿下' : lv === prev ? '平手，再一關就贏' : `輸對方 ${prev - lv} 關`;
   showSheet(
-    record ? '新紀錄' : `個人最佳：第 ${prev} 關`,
-    `撐到第 ${sim.level} 關`,
-    RANKS.find(([lv]) => sim.level >= lv)![1],
-    [['分數', sim.score.toLocaleString()], ['按了幾下', String(sim.pops)], ['最高連擊', String(sim.bestCombo)]],
+    tag,
+    `撐到第 ${lv} 關`,
+    sim.lostTo ? `${ROAST[sim.lostTo]}。${lastRank}` : lastRank,
+    [['分數', sim.score.toLocaleString()], ['最高連擊', String(sim.bestCombo)], ['千鈞一髮', `${sim.clutches} 次`]],
     '再來一局',
+    true,
   );
+}
+
+/** 手機叫出系統分享；電腦下載圖片並複製戰帖連結。 */
+async function shareRun(): Promise<void> {
+  if (!shot) return;
+  const hint = $('s-hint');
+  const url = duelUrl(location.href, { seed, level: sim.level });
+  const text = `我在啵啵快手機撐到第 ${sim.level} 關，同一組關卡換你來`;
+  await document.fonts.ready;
+  const card = drawCard({ shot, level: sim.level, score: sim.score, combo: sim.bestCombo, rank: lastRank, house: houseName, label: trackLabel() });
+  const blob = await new Promise<Blob | null>((ok) => card.toBlob(ok, 'image/png'));
+  const files = blob ? [new File([blob], 'bubble-rush.png', { type: 'image/png' })] : [];
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    try {
+      await navigator.share(files.length && navigator.canShare?.({ files }) ? { files, text: `${text} ${url}` } : { text, url });
+      return;
+    } catch (err) {
+      if ((err as DOMException).name === 'AbortError') return; // 玩家自己關掉分享選單
+    }
+  }
+  if (blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'bubble-rush.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    setText(hint, '戰績圖已下載，戰帖連結已複製');
+  } catch {
+    setText(hint, url); // 瀏覽器不給寫剪貼簿時，直接秀出來讓人手動複製
+  }
 }
 
 function handle(e: SimEvent): void {
@@ -213,9 +305,15 @@ function handle(e: SimEvent): void {
       scene.setLevel(spec);
       audio.setGroove(seed, spec.shellIndex, spec.level);
       lastTick = 99;
-      if (!quiet) {
+      if (!quiet && !beaten && sim.mode === 'challenge' && startBest > 0 && spec.level === startBest + 1) {
+        beaten = true;
+        audio.record();
+        scene.celebrate(true);
+        scene.react('happy', 1.2);
+        showBanner(`第 ${spec.level} 關`, track === 'duel' ? '超越對方' : '新紀錄', KIND_TEXT[spec.kind][1], e.introMs, 'gold');
+      } else if (!quiet) {
         const [name, note] = KIND_TEXT[spec.kind];
-        showBanner(`第 ${spec.level} 關・${houseName}`, name, note, (e.swapShell ? 1500 : 750) + spec.showMs * 0.6, spec.kind === 'boss' || spec.kind === 'trap' ? 'hot' : '');
+        showBanner(`第 ${spec.level} 關・${houseName}`, name, note, e.introMs + spec.showMs * 0.4, spec.kind === 'boss' || spec.kind === 'trap' ? 'hot' : '');
       }
       break;
     }
@@ -236,6 +334,8 @@ function handle(e: SimEvent): void {
     case 'miss':
     case 'trap':
       scene.missBubble(e.index, e.type === 'trap');
+      scene.react(e.type === 'trap' ? 'shocked' : 'worried', e.type === 'trap' ? 0.8 : 0.35);
+      if (e.type === 'trap') hitstop = 110;
       if (e.type === 'trap') audio.trap();
       else audio.dud();
       float(e.index, sim.mode === 'zen' ? '不是這顆' : e.type === 'trap' ? '−1.2 秒' : '−0.4 秒', 'bad');
@@ -252,8 +352,18 @@ function handle(e: SimEvent): void {
       break;
     case 'clear': {
       const big = sim.spec.kind === 'boss';
-      scene.celebrate(big);
-      if (!quiet) {
+      scene.celebrate(big || e.clutch);
+      scene.react('happy', e.clutch ? 1.3 : 0.75);
+      if (e.clutch) {
+        timeScale = 0.3;
+        scene.zoomPunch();
+        audio.clutch();
+        navigator.vibrate?.([20, 40, 80]);
+        el.clutch.classList.remove('on');
+        void el.clutch.offsetWidth;
+        el.clutch.classList.add('on');
+        showBanner('千鈞一髮', `+${e.bonus}`, e.lifeUp ? '補回一顆心' : '', 900, 'gold');
+      } else if (!quiet) {
         audio.clear(big);
         showBanner(e.perfect ? '零失誤' : '過關', `+${e.bonus}`, e.lifeUp ? '補回一顆心' : '', 700, 'gold');
       }
@@ -261,6 +371,7 @@ function handle(e: SimEvent): void {
     }
     case 'timeout':
       scene.failFlash();
+      scene.react('dizzy', 1.4);
       if (!quiet) {
         audio.timeout();
         showBanner('時間到', sim.mode === 'challenge' ? `剩 ${e.lives} 顆心` : '再試一次', e.lives > 0 ? '同一關，換一組燈' : '', 1000, 'hot');
@@ -289,7 +400,7 @@ function deviceButton(i: number): void {
   scene.pressButton(i);
   if (i === 2) toggleMute();
   else if (i === 0) setPaused(true);
-  else begin(attract ? 'challenge' : sim.mode);
+  else begin(attract ? 'challenge' : sim.mode, false, attract && duel ? 'duel' : track);
   audio.ui();
 }
 
@@ -305,13 +416,15 @@ scene.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 el.title.addEventListener('click', (e) => {
   const mode = (e.target as HTMLElement).closest<HTMLElement>('[data-mode]')?.dataset.mode as GameMode | undefined;
   if (!mode) return;
-  begin(mode);
+  const daily = (e.target as HTMLElement).closest('[data-track=daily]') !== null;
+  begin(mode, false, daily ? 'daily' : mode === 'challenge' && duel ? 'duel' : 'normal');
   audio.ui();
 });
 el.sheetGo.addEventListener('click', () => {
   if (paused) setPaused(false);
-  else begin('challenge');
+  else begin('challenge', false, track);
 });
+$('s-share').addEventListener('click', () => void shareRun());
 $('s-home').addEventListener('click', goHome);
 $('b-pause').addEventListener('click', () => setPaused(true));
 
@@ -321,11 +434,22 @@ addEventListener('keydown', (e) => {
   if (i >= 0) press(i);
   else if (e.code === 'KeyM') toggleMute();
   else if (e.code === 'KeyP' || e.code === 'Escape') setPaused(!paused);
-  else if ((e.code === 'Space' || e.code === 'Enter') && attract && !(e.target instanceof HTMLButtonElement)) begin('challenge');
+  else if ((e.code === 'Space' || e.code === 'Enter') && attract && !(e.target instanceof HTMLButtonElement)) begin('challenge', false, duel ? 'duel' : 'normal');
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && sim.mode !== 'auto') setPaused(true);
 });
+
+/** 把場上張力（剩餘時間、連擊）傳給燈環、鏡頭、表情與音樂。 */
+function syncStage(): void {
+  const timed = !attract && sim.mode !== 'zen' && ['intro', 'show', 'play', 'gap'].includes(sim.phase);
+  const left = Math.max(0, sim.timeLeft / sim.spec.timeMs);
+  const danger = timed && sim.mode === 'challenge' && left < 0.3 && sim.phase === 'play' ? 1 - left / 0.3 : 0;
+  scene.setTimer(timed ? left : -1, danger);
+  const heat = attract ? 0 : { 1: 0, 2: 0.35, 3: 0.7, 5: 1 }[multiplierFor(sim.combo)] ?? 0;
+  scene.setHeat(heat);
+  audio.setIntensity(heat, danger > 0);
+}
 
 function syncHud(dt: number): void {
   const door = scene.door;
@@ -359,12 +483,16 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const raw = now - last;
   last = now;
-  const dt = Math.min(raw, 50);
+  // 定格與慢動作只影響遊戲時鐘，不影響輸入
+  hitstop -= raw;
+  timeScale += (1 - timeScale) * (1 - Math.exp(-raw / 260));
+  const dt = hitstop > 0 ? 0 : Math.min(raw, 50) * timeScale;
   if (!paused) {
     sim.update(dt);
     sim.drain().forEach(handle);
   }
   for (let i = 0; i < BUBBLE_COUNT; i++) scene.setBubble(i, sim.isLit(i), sim.trap[i], sim.need[i]);
+  syncStage();
   scene.update(dt / 1000);
   scene.render(raw);
   syncHud(dt / 1000);
@@ -376,4 +504,5 @@ if (q.has('debug')) {
   Object.assign(window, { bubbleSim: sim, bubbleScene: scene, designLook });
 }
 begin('auto', true);
+syncTitle();
 requestAnimationFrame(frame);

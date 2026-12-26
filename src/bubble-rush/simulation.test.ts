@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUBBLE_COUNT, LevelGenerator, countPresses, signature } from './levels';
+import { dailyKey, dailySeed, duelUrl, parseDuel } from './challenge';
+import { BOTS, playRun } from './playtest';
 import { designLook, freshSeed, lookKey } from './houses';
 import { designShell, hueDistance, hueOf, ledFor, trapLedFor } from './shells';
 import { BubbleSimulation, SimEvent } from './simulation';
@@ -39,7 +41,7 @@ describe('bubble-rush level generator', () => {
         expect(w.need.some((n) => n > 0)).toBe(true);
         w.trap.forEach((t, i) => expect(t && w.need[i] > 0).toBe(false));
       }
-      expect(s.timeMs / countPresses(s)).toBeGreaterThan(360);
+      expect(s.timeMs / countPresses(s)).toBeGreaterThan(95);
       kinds.add(s.kind);
       prev = s;
     }
@@ -146,5 +148,41 @@ describe('bubble-rush simulation', () => {
     expect(sim.isLit(target)).toBe(false);
     sim.press(sim.need.findIndex((n) => n === 0));
     expect(sim.isLit(target)).toBe(true);
+  });
+});
+
+describe('bubble-rush balance (simulated players)', () => {
+  // 目標：新手一分鐘左右就有完整一局，高手也會在幾分鐘內被逼到極限
+  const median = (bot: (typeof BOTS)[number]) => {
+    const secs = Array.from({ length: 60 }, (_, i) => playRun(i + 1, bot).seconds).sort((a, b) => a - b);
+    return secs[30];
+  };
+  it('keeps every skill level inside a stream-friendly run length', () => {
+    const [novice, average, expert] = BOTS.map(median);
+    expect(novice).toBeGreaterThan(45);
+    expect(novice).toBeLessThan(average);
+    expect(average).toBeLessThan(expert);
+    expect(expert).toBeLessThan(240);
+  });
+  it('rewards last-moment clears', () => {
+    const sim = new BubbleSimulation();
+    sim.start('challenge', 5);
+    runUntil(sim, () => sim.phase === 'play');
+    sim.timeLeft = sim.spec.timeMs * 0.05;
+    sim.need.forEach((n, i) => n && sim.press(i));
+    expect(sim.drain().find((e) => e.type === 'clear')).toMatchObject({ clutch: true });
+  });
+});
+
+describe('bubble-rush shared challenges', () => {
+  it('uses the Taiwan date and one seed per day', () => {
+    expect(dailyKey(new Date('2026-12-26T16:30:00Z'))).toBe('2026-12-27');
+    expect(dailySeed('2026-12-27')).toBe(dailySeed('2026-12-27'));
+    expect(dailySeed('2026-12-27')).not.toBe(dailySeed('2026-12-28'));
+  });
+  it('round-trips a duel link and ignores broken ones', () => {
+    const url = duelUrl('https://example.com/games/bubble-rush/?debug=1#x', { seed: 4294967295, level: 17 });
+    expect(parseDuel(new URL(url).search)).toEqual({ seed: 4294967295, level: 17 });
+    for (const bad of ['', '?duel=5', '?duel=abc&beat=3', '?duel=0&beat=3', '?duel=5&beat=1.5', '?duel=5&beat=99999']) expect(parseDuel(bad)).toBeNull();
   });
 });
