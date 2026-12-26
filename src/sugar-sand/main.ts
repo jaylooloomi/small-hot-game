@@ -1,3 +1,5 @@
+import { showBook } from './bookDialog';
+import { Book, Practice, grade, thumbnail } from './book';
 import { quiz, readSeed, quizLink, quizFrame, count, seconds } from './quiz';
 import { GuessRun, personalBest, saveCard } from './result';
 import { SandSound } from './sound';
@@ -46,6 +48,10 @@ const output = el('output'),
 taste.add(new Option('口味輪播', '-1'));
 flavors.forEach(([name], i) => taste.add(new Option(name, String(i))));
 const names = Object.keys(letters);
+const book = new Book(names);
+const dialog = el<HTMLDialogElement>('#book');
+const retry = el<HTMLButtonElement>('#retry');
+let practice = new Practice();
 const modes = [...document.querySelectorAll('#modes button')];
 type Mode = 'show' | 'trace' | 'guess';
 let mode: Mode = 'show',
@@ -59,7 +65,6 @@ let name = '',
   path: Sample[] = [],
   trace: Trace | undefined;
 let strokeIndex = 0,
-  points = 0,
   answered = false,
   flavor = -1;
 let lastGrain: Sample | undefined;
@@ -111,6 +116,10 @@ const buttons = ['輪播', ...names].map((label, i) => {
       if (!answered && !paused) answer(label);
       return;
     }
+    if (mode === 'trace' && i === 0) {
+      openBook();
+      return;
+    }
     choice = i - 1;
     start();
   };
@@ -147,7 +156,8 @@ function start() {
   elapsed = 0;
   answered = false;
   strokeIndex = 0;
-  points = 0;
+  practice = new Practice();
+  retry.hidden = true;
   pace = 0.9 + Math.random() * 0.2;
   sand.clear();
   save.hidden = true;
@@ -164,6 +174,10 @@ function start() {
   clock.textContent = seconds + ' 秒';
   timer.hidden = !guessing;
   timer.style.transform = 'scaleX(1)';
+  document.body.classList.toggle('writing', writing);
+  if (writing && choice < 0) choice = round % names.length;
+  buttons[0].id = writing ? 'bookLink' : '';
+  buttons[0].textContent = writing ? '印譜' : '輪播';
   const current = questions[question];
   name = guessing ? current.name : names[choice < 0 ? round % names.length : choice];
   flavor =
@@ -205,6 +219,7 @@ function start() {
     ? `按 1–6 搶答 · ${run.streak} 連中`
     : `第 ${round + 1} 回　·　${name}　·　${title}`;
   hint.textContent = guessing ? '點選答案或按 1–6' : '拖曳撥砂 · 點兩下切換全景';
+  updateMedals();
   if (writing) nextStroke();
 }
 function nextStroke() {
@@ -212,11 +227,13 @@ function nextStroke() {
   lastGrain = trace.tip;
   sand.refill(trace.stroke);
   hint.textContent = '按住紅點，沿虛線推向空心圈';
-  output.textContent = `${name} · 第 ${strokeIndex + 1} / ${strokes.length} 筆${strokeIndex ? ' · 均分 ' + Math.round(points / strokeIndex) : ''}`;
+  output.textContent = practice.retry
+    ? `重練第 ${strokeIndex + 1} 筆 · 原本 ${practice.attempts[strokeIndex].score} 分`
+    : `${name} · 第 ${strokeIndex + 1} / ${strokes.length} 筆${strokeIndex ? ' · 均分 ' + practice.score : ''}`;
   const end = trace.stroke.at(-1)!;
   svg.innerHTML =
     strokes
-      .slice(strokeIndex)
+      .slice(strokeIndex, practice.retry ? strokeIndex + 1 : undefined)
       .map((line, i) => {
         const coords = line
           .filter((_, j) => j % 4 === 0 || j === line.length - 1)
@@ -233,26 +250,121 @@ function updateTip() {
   tip.setAttribute('cx', String(trace!.tip.x));
   tip.setAttribute('cy', String(trace!.tip.y));
 }
+
+function updateMedals() {
+  buttons.forEach((b, i) => {
+    delete b.dataset.medal;
+    if (mode !== 'trace') return;
+    if (!i) {
+      b.setAttribute('aria-label', `糖砂印譜，已集 ${book.entries.size} 字`);
+      return;
+    }
+    const record = book.entries.get(names[i - 1]);
+    if (!record) return;
+    b.dataset.medal = record.score >= 95 ? 'master' : 'done';
+    b.setAttribute('aria-label', `${names[i - 1]}，最佳 ${record.score} 分`);
+  });
+}
+function openBook() {
+  showBook(dialog, book, name, (n) => {
+    if (n === name && trace) return;
+    choice = names.indexOf(n);
+    start();
+  });
+}
+
+// Replay the actual pointer paths, including earlier deviations. Keep the
+// omitted stroke empty so its joins can be written again on the same board.
+function rebuild(omit = -1) {
+  sand.clear();
+  practice.attempts.forEach((attempt, i) => {
+    if (i === omit) return;
+    sand.refill(strokes[i]);
+    let previous = strokes[i][0];
+    for (const p of attempt.samples) {
+      sand.drag(p, previous);
+      previous = p;
+    }
+  });
+  settle = 24;
+}
+// Chromium may suppress the synthetic click immediately after a canvas drag.
+// Handle a stationary tap once, preserving native mouse and keyboard clicks.
+let touchStart: Touch | undefined;
+retry.addEventListener(
+  'touchstart',
+  (e) => {
+    touchStart = e.touches.length === 1 ? e.touches[0] : undefined;
+  },
+  { passive: true },
+);
+retry.addEventListener('touchcancel', () => {
+  touchStart = undefined;
+});
+retry.addEventListener(
+  'touchend',
+  (e) => {
+    const first = touchStart,
+      last = e.changedTouches[0];
+    touchStart = undefined;
+    if (!e.cancelable) return;
+    e.preventDefault();
+    if (
+      first &&
+      last &&
+      first.identifier === last.identifier &&
+      Math.hypot(first.clientX - last.clientX, first.clientY - last.clientY) < 10 &&
+      document.elementFromPoint(last.clientX, last.clientY) === retry
+    )
+      retry.click();
+  },
+  { passive: false },
+);
+retry.onclick = () => {
+  strokeIndex = practice.weakest;
+  practice.retry = true;
+  retry.hidden = save.hidden = seal.hidden = play.hidden = true;
+  rebuild(strokeIndex);
+  nextStroke();
+};
 function finishStroke() {
-  points += trace!.score;
+  const editing = practice.retry;
+  const { improved, previous } = practice.finish(strokeIndex, trace!.score);
   pointer = undefined;
-  if (++strokeIndex < strokes.length) {
+  if (!editing && ++strokeIndex < strokes.length) {
     nextStroke();
     return;
   }
+  if (editing && !improved) rebuild();
   trace = undefined;
   svg.replaceChildren();
-  const score = Math.round(points / strokes.length);
-  const best = personalBest(name, score);
+  const score = practice.score;
+  const old = book.entries.get(name)?.score;
+  const best = book.record(name, score, () => {
+    view.draw(sand.height);
+    return thumbnail(view.canvas);
+  });
+  updateMedals();
   save.hidden = false;
   save.onclick = () => {
     view.draw(sand.height);
     saveCard(view.canvas, name, flavors[flavor][0], score, seal.textContent!);
   };
-  seal.textContent = score >= 95 ? '上品' : score >= 80 ? '佳作' : '完成';
+  seal.textContent = grade(score);
   seal.hidden = false;
-  output.textContent = `「${name}」${score} 分 · 個人最佳 ${best} 分`;
-  hint.textContent = '越貼近虛線，分數越高';
+  output.textContent = `「${name}」${score} 分 · 最佳 ${best.score} 分`;
+  const weak = practice.weakest;
+  retry.hidden = practice.attempts[weak].score === 100;
+  retry.textContent = `重練第 ${weak + 1} 筆 · ${practice.attempts[weak].score} 分`;
+  hint.textContent = editing
+    ? improved
+      ? `第 ${strokeIndex + 1} 筆進步 ${practice.attempts[strokeIndex].score - previous!} 分`
+      : '保留原本較好的筆跡'
+    : old === undefined
+      ? `已收入印譜 · ${book.entries.size} / ${names.length}`
+      : score > old
+        ? `新紀錄 · 進步 ${score - old} 分`
+        : '點印譜查看收藏';
   play.hidden = false;
   play.textContent = '下一字';
 }
@@ -270,6 +382,14 @@ modes.forEach((b, i) =>
   }),
 );
 taste.onchange = () => {
+  if (mode === 'trace' && trace) {
+    flavor = +taste.value < 0 ? (flavor + 1) % flavors.length : +taste.value;
+    const [, base, accent, fleck] = flavors[flavor];
+    view.flavor(base, accent, fleck);
+    document.body.style.setProperty('--sugar', base);
+    settle = 24;
+    return;
+  }
   if (mode === 'guess') run.reset();
   start();
 };
@@ -283,7 +403,7 @@ again.onclick = () => {
 };
 play.onclick = () => {
   if (mode === 'trace') {
-    choice = (names.indexOf(name) + 1) % names.length;
+    choice = names.indexOf(book.suggest(name));
     round++;
     start();
     return;
@@ -312,6 +432,7 @@ view.canvas.ondblclick = () => {
   if (mode === 'show' || document.body.classList.contains('clean')) toggle();
 };
 window.onkeydown = (e) => {
+  if (dialog.open) return;
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.key.toLowerCase() === 'h' || (e.key === 'Escape' && document.body.classList.contains('clean')))
     toggle();
@@ -354,6 +475,7 @@ view.canvas.onpointermove = (e) => {
     if (!trace) return;
 
     trace.move(p, (sample) => {
+      practice.current.push(sample);
       sand.drag(sample, lastGrain!);
       lastGrain = sample;
     });

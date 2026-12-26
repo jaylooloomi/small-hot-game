@@ -483,6 +483,15 @@
       }
     }
   </style>
+  <link href="./book.css" rel="stylesheet" />
+  <dialog id="book" aria-labelledby="bookTitle">
+    <button id="closeBook" aria-label="關閉印譜">✕</button>
+    <h2 id="bookTitle">糖砂印譜</h2>
+    <p id="progress"></p>
+    <div id="shelf"></div>
+    <p id="goal"></p>
+    <button id="exportBook">存印譜</button> <button id="suggestion"></button>
+  </dialog>
   <main>
     <header>
       <a href="../../" aria-label="回遊戲盒">‹ 遊戲盒</a>
@@ -504,7 +513,7 @@
       <div id="timer" hidden></div>
       <aside>拖曳撥砂 · 點兩下切換全景</aside>
     </section>
-    <output aria-live="polite"></output>
+    <div id="review"><output aria-live="polite"></output><button id="retry" hidden></button></div>
     <footer>
       <select id="taste" aria-label="口味"></select
       ><select id="speed" aria-label="速度">
