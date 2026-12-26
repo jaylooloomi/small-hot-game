@@ -326,6 +326,19 @@ export class FruitSandbox {
       this.releaseHeld();
       if (butt) this.topple(butt, LEFT, 1.2, 3.2);
       yield* this.wait(0.35);
+      // 小而厚的切片（例如香蕉）偶爾會互相撐住站著，由右往左補推，讓切面都翻出來
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const standing = this.pieces
+          .map((piece) => ({ piece, box: this.worldBox(piece) }))
+          .filter(({ piece, box }) => piece !== butt && box.max.x - box.min.x < 0.62 * (box.max.y - box.min.y))
+          .sort((a, b) => b.box.max.x - a.box.max.x);
+        if (!standing.length) break;
+        for (const { piece } of standing) {
+          this.topple(piece, RIGHT, 1.8, 5.5 + attempt * 1.5);
+          yield* this.wait(0.12);
+        }
+        yield* this.wait(0.3);
+      }
     } else if (step.type === 'half' && this.held) {
       const c = this.worldBox(this.held).getCenter(new THREE.Vector3());
       c.x += step.offset;
