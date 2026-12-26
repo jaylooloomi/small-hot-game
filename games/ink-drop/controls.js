@@ -37,7 +37,7 @@ export function controlsFor(act, getMode) {
         }
       }
     },
-    touch(nav) {
+    touch(nav, { dropOnClick = false } = {}) {
       for (const [action, label] of Object.entries(labels)) {
         const button = document.createElement('button');
         button.textContent = label;
@@ -53,6 +53,13 @@ export function controlsFor(act, getMode) {
           }[action],
         );
         button.style.touchAction = 'none';
+        // Puzzle results replace the pad. Wait for release so the synthetic
+        // touch click cannot land on the newly revealed retry/next buttons.
+        if (dropOnClick && action === 'drop') {
+          button.onclick = () => act(0, action);
+          nav.append(button);
+          continue;
+        }
         button.onpointerdown = (e) => {
           button.setPointerCapture(e.pointerId);
           press(e.pointerId, 0, action);

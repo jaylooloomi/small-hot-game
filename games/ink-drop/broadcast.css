@@ -270,13 +270,18 @@
   }
 }
 
+#next-move,
 #join,
 .solved .pad,
 .solved #hint {
   display: none;
 }
-.solved #join {
-  display: block;
+.solved #join,
+.solved #next-move {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+.solved #next-move {
   background: #53edff;
   color: #07122b;
   margin: 0 auto 8px;

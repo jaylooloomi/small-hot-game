@@ -1,3 +1,4 @@
+import { createRun } from './run.js';
 import { puzzleLink, parsePuzzle } from './share.js';
 import { Board, W, H } from './board.js';
 import { controlsFor } from './controls.js';
@@ -23,7 +24,9 @@ export function createChallenge(palette, effect, join) {
   const cells = Array.from({ length: H * W }, () =>
     grid.appendChild(document.createElement('i')),
   );
-  let puzzle = starter(),
+  let original = starter(),
+    puzzle = original,
+    run,
     source = '新手練習',
     board,
     done = false;
@@ -63,14 +66,31 @@ export function createChallenge(palette, effect, join) {
     if (action === 'spin' && board.turn()) effect('spin');
     if (action === 'down') board.move(0, 1);
     if (action === 'drop') {
+      fallback.hidden = true;
       board.hardDrop();
       const lines = board.lock();
       done = true;
       const success = lines >= puzzle.lines;
+      run.submit(success);
       dialog.classList.toggle('solved', success);
+      $('#next-move').textContent = run.finished
+        ? '再挑戰三關'
+        : run.stage
+          ? '下一關 · 消 ' + (run.stage + 1) + ' 行'
+          : '挑戰三關';
       effect(success ? 'win' : 'drop');
       $('output').textContent =
         (success ? '成功！' : '再試一次，') + '消除了 ' + lines + ' 行';
+      if (success && run.stage) {
+        $('small').textContent = run.finished
+          ? '三關完成 · 首試無提示 ' + run.clean + ' / 3'
+          : '過關 ' + run.stage + ' / 3 · 首試無提示 ' + run.clean + ' 關';
+        if (run.finished)
+          $('output').textContent =
+            run.clean === 3 ? '成功！三關都一手解開' : '成功！三關全通過';
+      }
+      if (!success)
+        $('output').textContent += '，還差 ' + (puzzle.lines - lines) + ' 行';
     }
     render();
   }
@@ -88,11 +108,31 @@ export function createChallenge(palette, effect, join) {
       fallback.select();
     }
   };
-  const input = controlsFor(act, () => (dialog.open ? 1 : 0));
-  input.touch($('.pad'));
-  $('#retry').onclick = reset;
-  $('#hint').onclick = () => {
+  const input = controlsFor(act, () => (dialog.open && !done ? 1 : 0));
+  input.touch($('.pad'), { dropOnClick: true });
+  function showMove() {
+    input.reset();
+    copy.textContent = '複製同題連結';
+    fallback.hidden = true;
+    $('small').textContent = run.stage
+      ? '實戰三關 · 第 ' + run.stage + ' / 3 關'
+      : source;
+    $('h2').textContent = '一塊消 ' + puzzle.lines + ' 行';
     reset();
+    dialog.scrollTop = 0;
+  }
+  $('#next-move').onclick = () => {
+    const next = run.next(
+      new URL(puzzleLink(original, location.href)).hash.slice(8),
+    );
+    if (!next) return;
+    puzzle = next;
+    showMove();
+  };
+  $('#retry').onclick = showMove;
+  $('#hint').onclick = () => {
+    run.hint();
+    showMove();
     render(true);
     $('output').textContent = '金框是原落點，移動任一格繼續';
   };
@@ -108,11 +148,9 @@ export function createChallenge(palette, effect, join) {
     },
     tick: input.tick,
     start() {
-      copy.textContent = '複製同題連結';
-      fallback.hidden = true;
-      $('small').textContent = source;
-      $('h2').textContent = '一塊消 ' + puzzle.lines + ' 行';
-      reset();
+      puzzle = original;
+      run = createRun();
+      showMove();
       dialog.showModal();
       dialog.scrollTop = 0;
     },
@@ -120,19 +158,19 @@ export function createChallenge(palette, effect, join) {
       const shared = parsePuzzle(location.hash);
       if (!shared) {
         if (location.hash.startsWith('#move=')) {
-          puzzle = starter();
+          original = starter();
           source = '題目連結已失效 · 先試暖身題';
           this.start();
         }
         return;
       }
-      puzzle = shared;
+      original = shared;
       source = '觀眾挑戰 · 同一塊，同一局';
       document.querySelector('#try').textContent = '換你解';
       this.start();
     },
     save(next, round, name) {
-      puzzle = next;
+      original = next;
       source = '第 ' + round + ' 局 · ' + name + ' 的關鍵一手';
       document.querySelector('#try').textContent = '換你解';
     },
