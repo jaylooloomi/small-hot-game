@@ -1,17 +1,16 @@
+/* Handcrafted Warm Storybook Indie Portal — inspired by kumao.app (zero dark-SaaS AI fluff!) */
 :root {
-  --bg: #0c1014;
-  --bg-elev: #141a21;
-  --bg-card: rgba(20, 26, 33, 0.86);
-  --ink: #faf6ef;
-  --ink-muted: #a6adb8;
-  --border: rgba(255, 224, 178, 0.14);
-  --border-strong: rgba(255, 209, 102, 0.36);
-  --accent: #f58642;
-  --accent-deep: #d94c26;
-  --gold: #ffd166;
-  --teal: #2dd4bf;
-  --font-display: 'Fredoka', 'Noto Sans TC', 'Noto Sans JP', system-ui, sans-serif;
-  --font-body: 'Noto Sans TC', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+  --sky: #1e433e;
+  --sky-deep: #173531;
+  --paper-cream: #f5e6c8;
+  --card-white: #ffffff;
+  --ink: #3e2a1e;
+  --ink-soft: #6e5645;
+  --ink-cream: #f8f2e4;
+  --cat-ginger: #e28743;
+  --cat-blush: #f29f8d;
+  --btn-hover: #5a3e2c;
+  --font-round: 'Zen Maru Gothic', 'Fredoka', 'Noto Sans TC', 'Noto Sans JP', system-ui, sans-serif;
 }
 
 *,
@@ -25,19 +24,10 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: var(--bg);
+  background: var(--sky);
   color: var(--ink);
-  font-family: var(--font-body);
+  font-family: var(--font-round);
   -webkit-font-smoothing: antialiased;
-}
-
-body {
-  background-image:
-    radial-gradient(ellipse 70% 45% at 15% 0%, rgba(245, 134, 66, 0.16), transparent 65%),
-    radial-gradient(ellipse 60% 45% at 88% 8%, rgba(45, 212, 191, 0.12), transparent 65%),
-    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 38px 38px, 38px 38px;
 }
 
 a {
@@ -45,337 +35,160 @@ a {
   text-decoration: none;
 }
 
-.portal-shell {
-  width: min(1120px, 100%);
+/* ============================================================
+   1. Top Storybook Header — Deep Study Teal + Peeking Tabby Cat
+   ============================================================ */
+.site-hero {
+  position: relative;
+  background: var(--sky);
+  color: var(--ink-cream);
+  overflow: hidden;
+  padding-top: 22px;
+}
+
+.hero-inner {
+  position: relative;
+  z-index: 3;
+  width: min(1020px, 100%);
   margin: 0 auto;
-  padding: 20px 20px 56px;
+  padding: 20px 28px 0;
 }
 
-/* Sticky Top Navigation */
-.portal-nav {
+.hero-top-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-radius: 18px;
-  background: rgba(16, 21, 27, 0.78);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  gap: 16px;
 }
 
-.brand-lockup {
-  display: flex;
-  align-items: center;
-  gap: 11px;
+.site-title {
+  margin: 0;
+  font-size: clamp(38px, 6.4vw, 62px);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 0.02em;
+  color: var(--ink-cream);
 }
 
-.brand-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #f58642 0%, #d94c26 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 21px;
-  box-shadow: 0 6px 18px rgba(245, 134, 66, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-}
-
-.brand-name {
-  font-family: var(--font-display);
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  line-height: 1.1;
-}
-
-.brand-sub {
-  font-size: 11px;
+.site-bio {
+  margin: 14px 0 0;
+  font-size: clamp(14.5px, 2vw, 17px);
   font-weight: 700;
-  color: var(--ink-muted);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  line-height: 1.75;
+  color: rgba(248, 242, 228, 0.9);
+  max-width: 46ch;
 }
 
-.nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.nav-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 13px;
+.lang-pill {
+  appearance: none;
+  border: 1.5px solid rgba(248, 242, 228, 0.34);
+  background: rgba(248, 242, 228, 0.1);
+  color: var(--ink-cream);
+  font-family: var(--font-round);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 7px 14px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--ink);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 800;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.1s ease;
 }
 
-.nav-pill:hover {
-  background: rgba(255, 255, 255, 0.11);
-  border-color: var(--border-strong);
+.lang-pill:hover {
+  background: rgba(248, 242, 228, 0.2);
 }
 
-.nav-pill:active {
+.lang-pill:active {
   transform: scale(0.96);
 }
 
-.nav-pill-live {
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.32);
-  background: rgba(52, 211, 153, 0.1);
-  cursor: default;
+/* Peeking Cat + Wooden Sign + Study Silhouette Divider */
+.hero-art-wrap {
+  position: relative;
+  width: 100%;
+  margin-top: -12px;
+  line-height: 0;
 }
 
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 8px #34d399;
+.hero-art-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 170px;
+  max-height: 295px;
 }
 
-/* Hero Banner */
-.portal-hero {
-  margin-top: 26px;
-  padding: 32px 28px;
-  border-radius: 26px;
-  background: linear-gradient(135deg, rgba(24, 31, 40, 0.92) 0%, rgba(15, 20, 26, 0.94) 100%);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
-  gap: 26px;
-  align-items: center;
+/* ============================================================
+   2. Main Warm Cream Game Showcase (Seamlessly flows from cat!)
+   ============================================================ */
+.games-stage {
+  position: relative;
+  background: var(--paper-cream);
+  color: var(--ink);
+  padding: 16px 0 56px;
 }
 
-.hero-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: rgba(255, 209, 102, 0.14);
-  border: 1px solid rgba(255, 209, 102, 0.34);
-  color: var(--gold);
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.stage-inner {
+  width: min(1020px, 100%);
+  margin: 0 auto;
+  padding: 0 28px;
 }
 
-.hero-title {
-  margin: 12px 0 10px;
-  font-family: var(--font-display);
-  font-size: clamp(32px, 5vw, 48px);
-  font-weight: 900;
-  line-height: 1.08;
-  letter-spacing: -0.015em;
-}
-
-.hero-title span {
-  background: linear-gradient(120deg, #ffd166 0%, #f58642 65%, #ff6b6b 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.hero-desc {
+.section-heading {
   margin: 0;
+  font-size: clamp(24px, 3.6vw, 31px);
+  font-weight: 900;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
+.section-lead {
+  margin: 6px 0 26px;
   font-size: 15px;
-  line-height: 1.65;
-  color: var(--ink-muted);
-  max-width: 52ch;
+  font-weight: 500;
+  color: var(--ink-soft);
 }
 
-.hero-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.hero-chip {
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 12px;
-  font-weight: 700;
-  color: rgba(255, 246, 232, 0.88);
-}
-
-.hero-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 22px;
-}
-
-.btn-play-hero {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 24px;
-  border-radius: 15px;
-  background: linear-gradient(135deg, #f58642 0%, #d94c26 100%);
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  box-shadow: 0 12px 28px rgba(245, 134, 66, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 0.12s ease, filter 0.15s ease;
-}
-
-.btn-play-hero:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.07);
-}
-
-.hero-best-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 14px;
-  border-radius: 13px;
-  background: rgba(255, 209, 102, 0.1);
-  border: 1px solid rgba(255, 209, 102, 0.28);
-  color: var(--gold);
-  font-size: 13px;
-  font-weight: 800;
-}
-
-/* Featured Dual-Preview Stack inside Hero */
-.hero-visual {
-  position: relative;
+/* Balanced Zero-Waste Grid: Featured Horizontal Hero Card + Clean 2-Column Pair */
+.games-list {
   display: grid;
-  gap: 10px;
-}
-
-.hero-main-shot {
-  position: relative;
-  border-radius: 18px;
-  overflow: hidden;
-  border: 1.5px solid rgba(255, 209, 102, 0.45);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
-  aspect-ratio: 16 / 10;
-  background: #101419;
-}
-
-.hero-main-shot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.35s ease;
-}
-
-.hero-main-shot:hover img {
-  transform: scale(1.04);
-}
-
-.hero-shot-tag {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(12, 16, 20, 0.82);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 224, 178, 0.28);
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #fff6e6;
-}
-
-.hero-mini-pip {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  width: 108px;
-  aspect-ratio: 16 / 10;
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1.5px solid rgba(244, 114, 182, 0.72);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
-}
-
-.hero-mini-pip img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* Section Heading */
-.section-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 34px 0 16px;
-}
-
-.section-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 900;
-}
-
-.section-sub {
-  margin: 0;
-  font-size: 13px;
-  color: var(--ink-muted);
-}
-
-/* Multi-Game Card Grid */
-.games-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
 }
 
 .game-card {
   display: flex;
   flex-direction: column;
+  background: var(--card-white);
   border-radius: 22px;
   overflow: hidden;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
-  transition: transform 0.18s cubic-bezier(0.22, 1.25, 0.36, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: 0 5px 0 rgba(62, 42, 30, 0.09);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.game-card.is-playable:hover {
-  transform: translateY(-5px);
-  border-color: var(--card-accent, var(--border-strong));
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.52);
+.game-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 0 rgba(62, 42, 30, 0.11);
 }
 
-.game-card.is-coming {
-  opacity: 0.84;
+.game-card.is-featured {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  align-items: stretch;
 }
 
-.card-cover-wrap {
-  position: relative;
-  aspect-ratio: 16 / 10;
-  background: #0f1318;
+.card-cover-link {
+  display: block;
   overflow: hidden;
+  background: #231b16;
+  aspect-ratio: 16 / 10;
+}
+
+.game-card.is-featured .card-cover-link {
+  aspect-ratio: auto;
+  min-height: 280px;
 }
 
 .card-cover {
@@ -383,159 +196,298 @@ a {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.35s ease;
+  transition: transform 0.28s ease;
 }
 
-.game-card.is-playable:hover .card-cover {
-  transform: scale(1.05);
-}
-
-.card-badge {
-  position: absolute;
-  left: 12px;
-  top: 12px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(12, 16, 20, 0.82);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 224, 178, 0.25);
-  font-size: 11px;
-  font-weight: 800;
-  color: #fff6e6;
-}
-
-.card-num {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: rgba(12, 16, 20, 0.75);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--ink-muted);
+.game-card:hover .card-cover {
+  transform: scale(1.03);
 }
 
 .card-body {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 16px 17px 18px;
-  gap: 10px;
+  justify-content: space-between;
+  padding: 20px 22px 22px;
+  gap: 14px;
+}
+
+.game-card.is-featured .card-body {
+  padding: 26px 28px 26px;
+}
+
+.card-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .card-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 900;
-  line-height: 1.15;
+  color: var(--ink);
+  line-height: 1.25;
 }
 
-.card-tagline {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: rgba(255, 240, 218, 0.9);
-}
-
-.card-desc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--ink-muted);
-  flex: 1;
-}
-
-.card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.card-tag {
-  padding: 3px 8px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 11px;
-  font-weight: 700;
-  color: #cfd5df;
-}
-
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.1);
+.game-card.is-featured .card-title {
+  font-size: 27px;
 }
 
 .card-best {
-  font-size: 11.5px;
-  font-weight: 800;
-  color: var(--gold);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #a15822;
+  background: #fdf3df;
+  padding: 2px 10px;
+  border-radius: 999px;
 }
 
-.card-cta {
+.card-desc {
+  margin: 10px 0 0;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.72;
+  color: var(--ink-soft);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-pill {
+  appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 16px;
-  border-radius: 12px;
-  background: var(--card-accent, var(--accent));
-  color: #fff;
-  font-family: var(--font-display);
+  justify-content: center;
+  padding: 9px 20px;
+  border-radius: 999px;
+  font-family: var(--font-round);
   font-size: 14px;
-  font-weight: 800;
-  margin-left: auto;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.card-cta.is-disabled {
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--ink-muted);
-  box-shadow: none;
-  cursor: default;
+.btn-pill:active {
+  transform: scale(0.96);
 }
 
-/* Footer */
-.portal-footer {
-  margin-top: 42px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
+.btn-play {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #fffaf0;
+}
+
+.btn-play:hover {
+  background: var(--btn-hover);
+  border-color: var(--btn-hover);
+}
+
+.btn-howto {
+  border: 1.5px solid rgba(62, 42, 30, 0.42);
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.btn-howto:hover {
+  background: #fbf4e6;
+  border-color: var(--ink);
+}
+
+/* Cute Peeking Cat Paws Bottom Divider (echoing kumao.app's bear feet!) */
+.paws-bottom-wrap {
+  width: 100%;
+  background: var(--sky);
+  line-height: 0;
+}
+
+.paws-bottom-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 54px;
+}
+
+/* ============================================================
+   3. Quiet Human Footer (Returns to Deep Study Teal)
+   ============================================================ */
+.site-footer {
+  background: var(--sky);
+  color: var(--ink-cream);
+  padding: 28px 28px 54px;
+}
+
+.footer-inner {
+  width: min(1020px, 100%);
+  margin: 0 auto;
+}
+
+.footer-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.footer-desc {
+  margin: 10px 0 18px;
+  font-size: 14px;
+  line-height: 1.75;
+  color: rgba(248, 242, 228, 0.84);
+  max-width: 54ch;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(248, 242, 228, 0.14);
+  border: 1.5px solid rgba(248, 242, 228, 0.3);
+  color: var(--ink-cream);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 0.15s ease;
+}
+
+.footer-btn:hover {
+  background: rgba(248, 242, 228, 0.24);
+}
+
+.footer-note {
+  font-size: 12px;
+  color: rgba(248, 242, 228, 0.62);
+}
+
+/* ============================================================
+   4. Clean Storybook How-To-Play Modal Dialog
+   ============================================================ */
+.howto-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(22, 38, 35, 0.68);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.howto-backdrop.hidden {
+  display: none;
+}
+
+.howto-card {
+  width: min(480px, 100%);
+  background: #fffcf5;
+  color: var(--ink);
+  border-radius: 24px;
+  padding: 24px 24px 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+  border: 2px solid var(--paper-cream);
+}
+
+.howto-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.howto-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.howto-close {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(62, 42, 30, 0.25);
+  background: #f5e6c8;
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.howto-steps {
+  margin: 0;
+  padding: 0 0 0 20px;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  font-size: 12px;
-  color: var(--ink-muted);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
 }
 
-@media (max-width: 900px) {
-  .portal-hero {
-    grid-template-columns: 1fr;
-    padding: 22px 20px;
-  }
-  .games-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.howto-tip {
+  margin: 16px 0 20px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--paper-cream);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  line-height: 1.55;
 }
 
-@media (max-width: 600px) {
-  .portal-shell {
-    padding: 14px 14px 40px;
+.howto-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* ============================================================
+   Responsive Mobile Layout
+   ============================================================ */
+@media (max-width: 780px) {
+  .hero-inner,
+  .stage-inner {
+    padding-left: 18px;
+    padding-right: 18px;
   }
-  .nav-pill-live {
-    display: none;
+  .site-footer {
+    padding-left: 18px;
+    padding-right: 18px;
   }
-  .games-grid {
+  .games-list {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .game-card.is-featured {
     grid-template-columns: 1fr;
   }
-  .hero-mini-pip {
-    width: 88px;
+  .game-card.is-featured .card-cover-link {
+    aspect-ratio: 16 / 10;
+    min-height: 0;
+  }
+  .game-card.is-featured .card-body {
+    padding: 18px 20px 20px;
+  }
+  .game-card.is-featured .card-title {
+    font-size: 22px;
+  }
+  .hero-art-wrap {
+    margin-top: 6px;
   }
 }

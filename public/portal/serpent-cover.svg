@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#13262f"/>
+      <stop offset="100%" stop-color="#0d1b22"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b3a44"/>
+      <stop offset="100%" stop-color="#142d36"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#sbg)"/>
+  <!-- Perspective 3D arena floor -->
+  <polygon points="88,120 552,120 620,382 20,382" fill="url(#floor)" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="3"/>
+  <!-- Clean isometric arena grid lines -->
+  <g stroke="#5eead4" stroke-opacity="0.14" stroke-width="1.5">
+    <line x1="165" y1="120" x2="120" y2="382"/>
+    <line x1="242" y1="120" x2="220" y2="382"/>
+    <line x1="320" y1="120" x2="320" y2="382"/>
+    <line x1="398" y1="120" x2="420" y2="382"/>
+    <line x1="475" y1="120" x2="520" y2="382"/>
+    <line x1="72" y1="178" x2="568" y2="178"/>
+    <line x1="56" y1="242" x2="584" y2="242"/>
+    <line x1="38" y1="312" x2="602" y2="312"/>
+  </g>
+  <!-- Glowing golden fruit orbs -->
+  <circle cx="320" cy="212" r="15" fill="#ffd166"/>
+  <circle cx="315" cy="207" r="4.5" fill="#fff8e1"/>
+  <circle cx="486" cy="264" r="11" fill="#fbbf24"/>
+  <!-- Player 1 Emerald 3D Serpent -->
+  <path d="M116 322 C136 276, 178 286, 204 252 C228 220, 206 184, 248 188 C274 190, 286 202, 294 208" fill="none" stroke="#10b981" stroke-width="26" stroke-linecap="round"/>
+  <path d="M116 322 C136 276, 178 286, 204 252 C228 220, 206 184, 248 188 C274 190, 286 202, 294 208" fill="none" stroke="#6ee7b7" stroke-width="9" stroke-linecap="round" opacity="0.65"/>
+  <!-- P1 Head -->
+  <circle cx="296" cy="208" r="17" fill="#34d399"/>
+  <circle cx="302" cy="202" r="4" fill="#0f172a"/>
+  <circle cx="303" cy="213" r="4" fill="#0f172a"/>
+  <!-- Player 2 Coral 3D Serpent -->
+  <path d="M524 334 C498 292, 452 308, 424 274 C396 240, 426 196, 378 196 C358 196, 348 202, 342 208" fill="none" stroke="#f97316" stroke-width="26" stroke-linecap="round"/>
+  <path d="M524 334 C498 292, 452 308, 424 274 C396 240, 426 196, 378 196 C358 196, 348 202, 342 208" fill="none" stroke="#fdba74" stroke-width="9" stroke-linecap="round" opacity="0.65"/>
+  <!-- P2 Head -->
+  <circle cx="342" cy="208" r="17" fill="#fb923c"/>
+  <circle cx="336" cy="202" r="4" fill="#0f172a"/>
+  <circle cx="335" cy="213" r="4" fill="#0f172a"/>
+  <!-- Clean crisp bold title banner in top sky -->
+  <text x="320" y="64" text-anchor="middle" fill="#f8fafc" font-family="'Fredoka', system-ui, sans-serif" font-size="38" font-weight="900" letter-spacing="3">SERPENT // APEX</text>
+  <text x="320" y="96" text-anchor="middle" fill="#7dd3fc" font-family="system-ui, sans-serif" font-size="16" font-weight="800" letter-spacing="2">2P VERSUS · 3D ARENA</text>
+</svg>

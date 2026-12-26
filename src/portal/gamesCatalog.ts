@@ -1,156 +1,172 @@
 import { Locale } from '../i18n/locales';
 
-export type GameStatus = 'live' | 'beta' | 'coming_soon';
-
 export interface PortalGameEntry {
   id: string;
-  number: string;
-  status: GameStatus;
   featured?: boolean;
-  /** Relative path from site root (e.g. 'games/pawty-crasher/'), resolved with BASE_URL */
-  route: string | null;
+  /** Relative path from site root, resolved with import.meta.env.BASE_URL */
+  route: string;
   coverImage: string;
-  secondaryImage?: string;
-  accentHex: string;
-  techTags: readonly string[];
-  /** localStorage personal best key if available */
+  /** Optional localStorage personal best key */
   bestStorageKey?: string;
   scoreUnit?: 'twd' | 'bites';
   copy: Record<
     Locale,
     {
       title: string;
-      tagline: string;
       description: string;
-      badge: string;
-      cta: string;
-      highlights: readonly string[];
+      playLabel: string;
+      howToLabel: string;
+      howToSteps: readonly string[];
+      tip: string;
     }
   >;
 }
 
 /**
- * Single source of truth for the Multi-Game Studio Portal (kumao.app style).
- * Adding a completely different new game = create `games/<id>/index.html` + add one entry here!
+ * Handcrafted indie game catalog for 直播小遊戲 (Stream Playbox).
+ * Keep copy warm, concrete, and genuinely funny — zero AI hype or tech buzzwords!
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
     id: 'pawty-crasher',
-    number: '#01',
-    status: 'live',
     featured: true,
     route: 'games/pawty-crasher/',
     coverImage: 'portal/pawty-cover.jpg',
-    secondaryImage: 'portal/pawty-girls-cover.jpg',
-    accentHex: '#f58642',
-    techTags: ['Three.js 3D', 'Rapier 3D', '60s Arcade'],
     bestStorageKey: 'pawty_best_cat',
     scoreUnit: 'twd',
     copy: {
       'zh-TW': {
         title: '喵的破壞王',
-        tagline: '按住偷推、放開裝乖！60 秒你能拆掉多少錢？',
         description:
-          '化身寫實短毛橘貓，趁主人專心工作時把馬克杯、筆電、限定公仔通通推下桌！搭配即時 3D 地板破碎特寫、3 種 2-Bone IK 嚕貓懲罰、以及男主書房／女生房間（專屬女主人）6 種時段光影。',
-        badge: '🔥 熱門主打',
-        cta: '立即開玩',
-        highlights: ['即時 3D 地板破碎特寫', '3 種被抓嚕貓互動', '男主書房 × 女生房間'],
+          '趁主人專心盯著螢幕，把桌上的馬克杯、筆電跟限定公仔一個個推下去。主人耳邊出現預兆時立刻放手裝乖舔爪；被抓現行就會被抱起來猛吸貓肚。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '按住螢幕或空白鍵，伸出貓掌偷偷把桌上東西往桌緣推。',
+          '推下桌後右下角會即時直擊地板碎裂現場，碎片跟咖啡漬會越積越慘烈。',
+          '看到主人耳側出現黃色 « 預兆就立刻放開裝乖舔爪，撐完 60 秒就是完美犯罪。',
+        ],
+        tip: '開場畫面還能自由切換「男主書房／女生房間（專屬女主人）」與白天、傍晚、晚上三種時段光影！',
       },
       en: {
         title: 'Paw-ty Crasher',
-        tagline: 'Hold to knock things off. Release to act innocent!',
         description:
-          'Play as a mischievous 3D orange tabby knocking mugs, laptops, and rare collectibles off the desk while your human is distracted. Features live 3D Floor Crash-Cam shattering, 2-Bone IK aggressive petting punishment, and Studio / Girls Room themes.',
-        badge: '🔥 FEATURED',
-        cta: 'Play Now',
-        highlights: ['Live 3D Floor Crash-Cam', '2-Bone IK Petting', 'Studio & Girls Room'],
+          'Knock mugs, laptops, and rare figures off the desk while your human stares at the screen. Let go the second they twitch to lick your paw innocently—or get scooped up for aggressive belly huffing.',
+        playLabel: 'Play in Browser',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Hold the screen or Spacebar to sneakily push desk items toward the edge.',
+          'Watch the live bottom-right Floor Cam as ceramic shatters, coffee splashes, and wreckage piles up.',
+          'Release the moment yellow « warning chevrons appear beside your human—survive 60 seconds for a Perfect Crime.',
+        ],
+        tip: 'Switch between Studio Room & Girls Room (with its own female owner) across Day, Sunset, and Night!',
       },
       ja: {
         title: 'ニャン破壊王',
-        tagline: '長押しでコッソリ押す、離して知らんぷり！',
         description:
-          'リアル3D茶トラ猫になって、飼い主の隙にマグカップやノートPCを机から落としまくれ！床の粉砕ワイプ演出、2-Bone IKもふもふお仕置き、書斎＆マイルーム（女性飼い主）切替まで完全搭載。',
-        badge: '🔥 イチオシ',
-        cta: '今すぐ遊ぶ',
-        highlights: ['床の粉砕3Dワイプ', '全力もふもふお仕置き', '書斎＆マイルーム'],
+          '飼い主が画面を見ている隙に、マグカップやノートPC、限定フィギュアを机から落としていきます。振り向く気配がしたらすぐ離して知らんぷり。現行犯だと全力もふもふの刑です。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '画面長押し、またはスペースキーで机の物を端へそっと押します。',
+          '落ちた瞬間は右下の床カメラで粉砕＆コーヒー飛び散りを中継します。',
+          '飼い主の耳元に黄色い « マークが出たらすぐ離して毛づくろい。60秒逃げ切れば完全犯罪です。',
+        ],
+        tip: '書斎・マイルーム（女性飼い主）と、昼・夕方・夜の時間帯も切り替えられます。',
+      },
+    },
+  },
+  {
+    id: 'serpent-apex',
+    route: 'serpent-apex/',
+    coverImage: 'portal/serpent-cover.svg',
+    copy: {
+      'zh-TW': {
+        title: '雙人 3D 貪食蛇',
+        description:
+          '兩條 3D 貪食蛇在同一張競技場搶食、加速卡位。誰先把對手逼到撞上身體或場邊，誰就活到最後。（早期可玩版，適合雙人同台實況對決）',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '進場點選「2P · VERSUS」後按 Enter 開始雙人對戰。',
+          '玩家一使用 WASD 轉向、左 Shift 加速衝刺。',
+          '玩家二使用方向鍵轉向、空白鍵加速，搶先卡住對手去路就贏了。',
+        ],
+        tip: '目前為早期可玩版（活到最後者勝出），建議用電腦鍵盤雙人同樂！',
+      },
+      en: {
+        title: 'SERPENT // APEX',
+        description:
+          'Two 3D serpents race, boost, and cut each other off in the same arena. Trap your rival into crashing first to be the last snake standing. (Early playable 2P local versus build)',
+        playLabel: 'Play in Browser',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Pick "2P · VERSUS" on the title screen and press Enter to start.',
+          'Player 1 steers with WASD and boosts with Left Shift.',
+          'Player 2 steers with Arrow Keys and boosts with Spacebar.',
+        ],
+        tip: 'Best played side-by-side on one desktop keyboard for live stream duels!',
+      },
+      ja: {
+        title: 'SERPENT // APEX',
+        description:
+          '2匹の3Dスネークが同じアリーナでエサを奪い合い、ブーストで進路をふさぐ2人対戦ゲーム。最後まで生き残ったほうが勝ちです。（アーリープレイ版）',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          'タイトルで「2P · VERSUS」を選び、Enterで対戦スタート。',
+          '1Pは WASD で移動、左 Shift でブースト加速します。',
+          '2Pは 矢印キー で移動、スペースキー で加速します。',
+        ],
+        tip: 'PCキーボード1台での2人対戦・配信企画におすすめの早期プレイ版です。',
       },
     },
   },
   {
     id: 'snack-sneak',
-    number: '#02',
-    status: 'live',
     route: 'games/snack-sneak/',
     coverImage: 'portal/snack-cover.svg',
-    accentHex: '#2dd4bf',
-    techTags: ['Stealth', 'Noise Meter', '60s Arcade'],
     bestStorageKey: 'pawty_best_snack',
     scoreUnit: 'bites',
     copy: {
       'zh-TW': {
         title: '上課偷吃零食',
-        tagline: '趁老師寫黑板咔滋偷吃，小心咀嚼噪音爆表！',
         description:
-          '《別回頭！》系列第二作！抓緊老師轉身寫板書的瞬間大口偷吃軟糖、餅乾與超酥脆洋芋片，咬太大聲會把老師提前引回頭，被抓包可是會被沒收自肥的！',
-        badge: '✨ 系列 #02',
-        cta: '進入教室',
-        highlights: ['即時咀嚼噪音條', '老師粉筆停筆預兆', '多種爆笑抓包結局'],
+          '趁老師轉身寫黑板趕快偷吃軟糖、餅乾跟洋芋片。咬得太大聲會把老師提前引回頭，滿嘴鼓得像倉鼠卻被點名朗讀就完蛋了。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '按住螢幕或空白鍵大口偷吃，越酥脆的洋芋片咀嚼噪音升得越快。',
+          '在老師粉筆停下來、或噪音條爆表之前立刻放手，假裝認真抄筆記。',
+          '安全撐到下課鐘響就成功收進抽屜！',
+        ],
+        tip: '洋芋片跟限定海苔脆片雖然很香，但記得點放偷咬才不會把噪音條拉爆！',
       },
       en: {
         title: 'Snack Sneak',
-        tagline: 'Munch snacks behind the teacher — watch the crunch meter!',
         description:
-          "Entry #02 in the Don't Look Back arcade series! Sneak gummies, cookies, and extra-crunchy chips while the teacher writes on the chalkboard—get too loud and you'll trigger an early turn!",
-        badge: '✨ SERIES #02',
-        cta: 'Enter Class',
-        highlights: ['Live Crunch Noise Bar', 'Chalk-Stop Tells', 'Comedy Busted Endings'],
+          'Sneak gummies, cookies, and extra-crunchy chips while the teacher writes on the chalkboard. Crunch too loud and they spin around early—getting called on with hamster cheeks is game over.',
+        playLabel: 'Play in Browser',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Hold the screen or Spacebar to munch—crunchier snacks spike the noise bar faster.',
+          'Release before the chalk stops or the noise meter maxes out to look studious.',
+          'Make it to the school bell to stash the bag cleanly.',
+        ],
+        tip: 'Tap in short bursts on potato chips so the crunch noise cools down in time!',
       },
       ja: {
         title: '授業中こっそりおやつ',
-        tagline: '黒板を書いてる隙にパクッ！咀嚼音に要注意！',
         description:
-          '『振り向くな！』シリーズ第2弾！先生が黒板に向かっている間にグミやポテチをこっそり完食しよう。パリパリ音が大きすぎると先生が急に振り返るぞ！',
-        badge: '✨ 第2弾',
-        cta: '教室へ行く',
-        highlights: ['リアルタイム咀嚼ゲージ', 'チョーク停止予兆', '爆笑バレ演出'],
-      },
-    },
-  },
-  {
-    id: 'next-arcade-lab',
-    number: '#03',
-    status: 'coming_soon',
-    route: null,
-    coverImage: 'portal/next-game-teaser.svg',
-    accentHex: '#38bdf8',
-    techTags: ['Independent Engine', 'WebGL / 2D', 'In Lab'],
-    copy: {
-      'zh-TW': {
-        title: '下一款爆紅小遊戲',
-        tagline: '獨立玩法引擎已就緒，隨時擴充全新類型！',
-        description:
-          '本網站已升級為多頁獨立打包架構：新遊戲不限於單一玩法，可自由採用 2D Canvas、3D 物理或即時對戰，首頁零負擔秒開並獨立分享專屬網址。',
-        badge: '🧪 實驗室開發中',
-        cta: '敬請期待',
-        highlights: ['完全獨立遊戲引擎', '專屬獨立分享網址', '首頁零負擔秒開'],
-      },
-      en: {
-        title: 'Next Viral Mini-Game',
-        tagline: 'Multi-game MPA architecture ready for brand-new genres!',
-        description:
-          'Powered by an independent multi-page bundle architecture: future titles can use any engine (2D Canvas, 3D Physics, or Realtime Versus) with zero landing-page bloat and dedicated share URLs.',
-        badge: '🧪 IN THE LAB',
-        cta: 'Coming Soon',
-        highlights: ['Any Engine Supported', 'Dedicated Game URLs', 'Instant Landing Load'],
-      },
-      ja: {
-        title: '次期バイラル新作',
-        tagline: 'マルチゲーム構成で完全新作ジャンルを随時追加！',
-        description:
-          'マルチページ独立バンドル設計に対応済み。2D・3D物理・オンライン対戦など異なるゲームエンジンを自由に搭載でき、トップページは常に超高速ロードを維持します。',
-        badge: '🧪 開発ラボ',
-        cta: '近日公開',
-        highlights: ['自由なエンジン選定', '専用URL＆OGP', 'トップ超高速表示'],
+          '先生が黒板を書いている隙にグミやポテチをこっそり完食します。パリパリ音が大きすぎると先生が急に振り返り、ほっぺパンパンのまま音読に指名されます。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '画面長押し、またはスペースキーでこっそり食べます（咀嚼音ゲージに注意）。',
+          'チョークの音が止まるか、ゲージがいっぱいになる前に離してノートをとるフリ。',
+          'チャイムが鳴るまでバレなければクリアです。',
+        ],
+        tip: 'ポテチや限定のりチップスは音が大きいので、小刻みに食べるのがコツです。',
       },
     },
   },
