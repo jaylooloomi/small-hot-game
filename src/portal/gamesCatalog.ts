@@ -84,24 +84,24 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       'zh-TW': {
         title: '雙人 3D 貪食蛇',
         description:
-          '兩條 3D 貪食蛇在同一張競技場搶食、加速卡位。誰先把對手逼到撞上身體或場邊，誰就活到最後。（早期可玩版，適合雙人同台實況對決）',
+          '兩條 3D 貪食蛇在同一張競技場搶食、加速卡位。90 秒內分數高的贏，撞到會扣分，身體散成食物讓對手搶。',
         playLabel: '用瀏覽器玩',
         howToLabel: '玩法說明',
         howToSteps: [
-          '進場點選「2P · VERSUS」後按 Enter 開始雙人對戰。',
+          '進場按空白鍵就開始雙人對戰，一局 90 秒。',
           '玩家一使用 WASD 轉向、左 Shift 加速衝刺。',
-          '玩家二使用方向鍵轉向、空白鍵加速，搶先卡住對手去路就贏了。',
+          '玩家二使用方向鍵轉向、空白鍵加速，把對手逼到撞牆再搶他掉的食物。',
         ],
-        tip: '目前為早期可玩版（活到最後者勝出），建議用電腦鍵盤雙人同樂！',
+        tip: '需要電腦鍵盤，兩個人共用一台就能玩！',
       },
       en: {
         title: 'SERPENT // APEX',
         description:
-          'Two 3D serpents race, boost, and cut each other off in the same arena. Trap your rival into crashing first to be the last snake standing. (Early playable 2P local versus build)',
+          'Two 3D serpents race, boost, and cut each other off in the same arena. Highest score after 90 seconds wins. Crash and you lose points, scattering food for your rival to grab.',
         playLabel: 'Play in Browser',
         howToLabel: 'How to Play',
         howToSteps: [
-          'Pick "2P · VERSUS" on the title screen and press Enter to start.',
+          'Press Space on the title screen to start a 90-second duel.',
           'Player 1 steers with WASD and boosts with Left Shift.',
           'Player 2 steers with Arrow Keys and boosts with Spacebar.',
         ],
@@ -110,15 +110,15 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: 'SERPENT // APEX',
         description:
-          '2匹の3Dスネークが同じアリーナでエサを奪い合い、ブーストで進路をふさぐ2人対戦ゲーム。最後まで生き残ったほうが勝ちです。（アーリープレイ版）',
+          '2匹の3Dスネークが同じアリーナでエサを奪い合い、ブーストで進路をふさぐ2人対戦ゲーム。90秒でスコアが高いほうが勝ち。ぶつかると減点され、体がエサになって散らばります。',
         playLabel: 'ブラウザで遊ぶ',
         howToLabel: '遊び方',
         howToSteps: [
-          'タイトルで「2P · VERSUS」を選び、Enterで対戦スタート。',
+          'タイトルでスペースキーを押すと、90秒の対戦がスタート。',
           '1Pは WASD で移動、左 Shift でブースト加速します。',
           '2Pは 矢印キー で移動、スペースキー で加速します。',
         ],
-        tip: 'PCキーボード1台での2人対戦・配信企画におすすめの早期プレイ版です。',
+        tip: 'PCキーボード1台での2人対戦・配信企画におすすめです。',
       },
     },
   },

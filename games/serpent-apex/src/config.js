@@ -4,21 +4,21 @@ export const ARENA = GRID * CELL;
 
 export const MODES = {
   classic: {
-    label: 'CLASSIC',
+    label: '經典',
     subtitle: 'Solid perimeter · pure reflex',
     wrap: false,
     hazards: true,
     scoreMult: 1,
   },
   wrap: {
-    label: 'PHASE',
+    label: '穿越',
     subtitle: 'Wrap-around topology · flow state',
     wrap: true,
     hazards: true,
     scoreMult: 0.9,
   },
   zen: {
-    label: 'ZEN',
+    label: '禪境',
     subtitle: 'No hazards · endless drift',
     wrap: true,
     hazards: false,
@@ -27,15 +27,16 @@ export const MODES = {
 };
 
 export const DIFFICULTY = {
-  chill: { label: 'CHILL', baseStep: 0.165, minStep: 0.085, accel: 0.0011, hazardRate: 16 },
-  standard: { label: 'STANDARD', baseStep: 0.132, minStep: 0.068, accel: 0.0016, hazardRate: 11 },
-  apex: { label: 'APEX', baseStep: 0.105, minStep: 0.052, accel: 0.0021, hazardRate: 7 },
+  chill: { label: '悠閒', baseStep: 0.165, minStep: 0.085, accel: 0.0011, hazardRate: 16 },
+  standard: { label: '標準', baseStep: 0.132, minStep: 0.068, accel: 0.0016, hazardRate: 11 },
+  apex: { label: '極限', baseStep: 0.105, minStep: 0.052, accel: 0.0021, hazardRate: 7 },
 };
 
 export const QUALITY = {
-  ultra: { label: 'ULTRA', pixelRatio: 2, bloom: true, smaa: true, particles: 1400, dust: 900, shadows: true },
-  high: { label: 'HIGH', pixelRatio: 1.5, bloom: true, smaa: false, particles: 850, dust: 500, shadows: true },
-  medium: { label: 'MEDIUM', pixelRatio: 1, bloom: true, smaa: false, particles: 450, dust: 240, shadows: false },
+  ultra: { label: '極致', pixelRatio: 2, bloom: true, smaa: true, particles: 1400, dust: 900, shadows: true },
+  high: { label: '高', pixelRatio: 1.5, bloom: true, smaa: false, particles: 850, dust: 500, shadows: false },
+  medium: { label: '中', pixelRatio: 1, bloom: false, smaa: false, particles: 450, dust: 240, shadows: false },
+  performance: { label: '流暢', pixelRatio: 0.75, bloom: false, smaa: false, particles: 200, dust: 100, shadows: false },
 };
 
 export const FOOD_TYPES = {

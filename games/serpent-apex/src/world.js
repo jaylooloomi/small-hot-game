@@ -200,13 +200,8 @@ const AtmosphereShader = {
             mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
     }
     float fbm(vec3 p) {
-      float v = 0.0;
-      float a = 0.5;
-      for (int i = 0; i < 4; i++) {
-        v += a * noise(p);
-        p *= 2.03;
-        a *= 0.5;
-      }
+      float v = 0.5 * noise(p);
+      v += 0.25 * noise(p * 2.03);
       return v;
     }
 
@@ -214,14 +209,17 @@ const AtmosphereShader = {
       vec3 d = normalize(vDir);
       float h = d.y * 0.5 + 0.5;
       vec3 col = mix(vec3(0.004, 0.008, 0.022), vec3(0.012, 0.028, 0.062), smoothstep(0.2, 0.8, h));
-
-      float n = fbm(d * 3.4 + vec3(uTime * 0.015, uTime * 0.008, -uTime * 0.01));
-      float n2 = fbm(d * 6.2 - vec3(uTime * 0.01, 0.0, uTime * 0.012));
-      float band = smoothstep(0.44, 0.78, n * 0.7 + n2 * 0.3) * smoothstep(-0.15, 0.35, d.y) * smoothstep(0.95, 0.25, d.y);
-      col += mix(vec3(0.02, 0.18, 0.36), vec3(0.16, 0.05, 0.34), smoothstep(0.35, 0.7, n2)) * band * 0.45 * uIntensity;
-
       float horizon = exp(-abs(d.y + 0.03) * 11.0);
       col += vec3(0.02, 0.10, 0.20) * horizon * 0.65 * uIntensity;
+      #ifdef CHEAP
+      gl_FragColor = vec4(col, 1.0);
+      return;
+      #endif
+
+      float n = fbm(d * 3.4 + vec3(uTime * 0.015, uTime * 0.008, -uTime * 0.01));
+      float band = smoothstep(0.44, 0.78, n) * smoothstep(-0.15, 0.35, d.y) * smoothstep(0.95, 0.25, d.y);
+      col += mix(vec3(0.02, 0.18, 0.36), vec3(0.16, 0.05, 0.34), smoothstep(0.35, 0.7, n)) * band * 0.45 * uIntensity;
+
       gl_FragColor = vec4(col, 1.0);
     }
   `,
@@ -285,6 +283,7 @@ export class World {
     this.buildArena();
     this.buildLights();
     this.buildComposer();
+    this.applyQuality(qualityKey);
   }
 
   buildEnvironment() {
@@ -394,40 +393,48 @@ export class World {
     this.scene.add(this.dust);
 
     this.monoliths = new THREE.Group();
-    const monoGeo = new RoundedBoxGeometry(1, 1, 1, 2, 0.08);
-    const monoMat = new THREE.MeshStandardMaterial({ color: 0x0c1628, metalness: 0.88, roughness: 0.32 });
-    const stripGeo = new THREE.BoxGeometry(0.09, 1, 0.09);
-    const stripMat = new THREE.MeshBasicMaterial({ color: 0x1e7bb8 });
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2 + Math.random() * 0.15;
+    const monoCount = 22;
+    const monoBodies = new THREE.InstancedMesh(
+      new RoundedBoxGeometry(1, 1, 1, 2, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0x0c1628, metalness: 0.88, roughness: 0.32 }),
+      monoCount
+    );
+    const monoStrips = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.09, 1, 0.09),
+      new THREE.MeshBasicMaterial({ color: 0x1e7bb8 }),
+      monoCount
+    );
+    const mm = new THREE.Matrix4();
+    const mq = new THREE.Quaternion();
+    const mp = new THREE.Vector3();
+    const ms = new THREE.Vector3();
+    const me = new THREE.Euler();
+    for (let i = 0; i < monoCount; i++) {
+      const a = (i / monoCount) * Math.PI * 2 + Math.random() * 0.15;
       const r = 27 + Math.random() * 22;
       const h = 6 + Math.random() * 20;
       const w = 1.2 + Math.random() * 2.2;
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(monoGeo, monoMat);
-      body.scale.set(w, h, w);
-      body.position.y = h * 0.5 - 8;
-      g.add(body);
-      const strip = new THREE.Mesh(stripGeo, stripMat);
-      strip.scale.y = h * 0.85;
-      strip.position.set(w * 0.51, body.position.y, 0);
-      g.add(strip);
-      g.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
-      g.rotation.y = a;
-      this.monoliths.add(g);
+      const y = h * 0.5 - 8;
+      mq.setFromEuler(me.set(0, a, 0));
+      ms.set(w, h, w);
+      mm.compose(mp.set(Math.cos(a) * r, y, Math.sin(a) * r), mq, ms);
+      monoBodies.setMatrixAt(i, mm);
+      ms.set(1, h * 0.85, 1);
+      mm.compose(mp.set(Math.cos(a) * r + Math.cos(a) * w * 0.51, y, Math.sin(a) * r - Math.sin(a) * w * 0.51), mq, ms);
+      monoStrips.setMatrixAt(i, mm);
     }
+    this.monoliths.add(monoBodies, monoStrips);
     this.scene.add(this.monoliths);
 
-    this.outerFloor = new THREE.Mesh(
-      new THREE.CircleGeometry(72, 64),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x050b16,
-        metalness: 0.92,
-        roughness: 0.24,
-        clearcoat: 0.5,
-        clearcoatRoughness: 0.25,
-      })
-    );
+    this.floorPbrMat = new THREE.MeshPhysicalMaterial({
+      color: 0x050b16,
+      metalness: 0.92,
+      roughness: 0.24,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.25,
+    });
+    this.floorCheapMat = new THREE.MeshBasicMaterial({ color: 0x050c18 });
+    this.outerFloor = new THREE.Mesh(new THREE.CircleGeometry(72, 64), this.floorCheapMat);
     this.outerFloor.rotation.x = -Math.PI / 2;
     this.outerFloor.position.y = -3.4;
     this.scene.add(this.outerFloor);
@@ -755,7 +762,7 @@ export class World {
   }
 
   applyQuality(key) {
-    const q = QUALITY[key] || QUALITY.high;
+    const q = QUALITY[key] || QUALITY.medium;
     this.qualityKey = key;
     this.quality = q;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
@@ -763,6 +770,14 @@ export class World {
     this.keyLight.castShadow = q.shadows;
     this.bloomPass.enabled = q.bloom;
     this.dust.visible = q.dust > 0;
+    this.stars.visible = q.dust >= 240;
+    this.floorGlow.visible = q.pixelRatio >= 1;
+    this.haloRings.forEach((r) => { r.visible = q.pixelRatio >= 1; });
+    this.outerFloor.material = q.pixelRatio >= 1.5 ? this.floorPbrMat : this.floorCheapMat;
+    const cheap = q.pixelRatio < 1.5;
+    if (cheap) this.sky.material.defines.CHEAP = '';
+    else delete this.sky.material.defines.CHEAP;
+    this.sky.material.needsUpdate = true;
     if (this.smaaPass) this.smaaPass.enabled = q.smaa;
     this.resize(window.innerWidth, window.innerHeight);
   }

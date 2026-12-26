@@ -1,188 +1,246 @@
 import * as THREE from 'three';
 import { CELL, FOOD_TYPES, GRID, PALETTE } from './config.js';
-import { gridToWorld } from './path.js';
 
-const TimerShader = {
-  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+function gridWorld(gx, gz, out) {
+  const half = (GRID - 1) * 0.5;
+  return out.set((gx - half) * CELL, 0, (gz - half) * CELL);
+}
+
+function makeInstanced(geometry, material, count, extraAttrs = {}) {
+  const g = geometry.clone();
+  for (const [name, size] of Object.entries(extraAttrs)) {
+    g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(count * size), size));
+  }
+  const mesh = new THREE.InstancedMesh(g, material, count);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+const PoolShader = {
+  vertexShader: /* glsl */`
+    attribute vec3 aTint;
+    attribute float aGlow;
+    varying vec2 vUv;
+    varying vec3 vTint;
+    varying float vGlow;
+    void main() {
+      vUv = uv;
+      vTint = aTint;
+      vGlow = aGlow;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    }
+  `,
   fragmentShader: /* glsl */`
-    uniform vec3 uColor;
-    uniform float uProgress;
     uniform float uTime;
     varying vec2 vUv;
+    varying vec3 vTint;
+    varying float vGlow;
     void main() {
+      float d = length(vUv - 0.5) * 2.0;
+      float a = exp(-d * d * 3.8) * (0.42 + 0.08 * sin(uTime * 4.0)) * vGlow;
+      gl_FragColor = vec4(vTint * a * 2.0, a);
+    }
+  `,
+};
+
+const TimerShader = {
+  vertexShader: /* glsl */`
+    attribute vec3 aTint;
+    attribute float aProgress;
+    attribute float aVisible;
+    varying vec2 vUv;
+    varying vec3 vTint;
+    varying float vProgress;
+    varying float vVisible;
+    void main() {
+      vUv = uv;
+      vTint = aTint;
+      vProgress = aProgress;
+      vVisible = aVisible;
+      gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uTime;
+    varying vec2 vUv;
+    varying vec3 vTint;
+    varying float vProgress;
+    varying float vVisible;
+    void main() {
+      if (vVisible < 0.5) discard;
       vec2 p = vUv - 0.5;
       float r = length(p) * 2.0;
       float ang = atan(p.y, p.x) / 6.2831853 + 0.5;
       float ring = smoothstep(0.018, 0.0, abs(r - 0.84));
-      float active = step(ang, uProgress);
+      float arcMask = step(ang, vProgress);
       float pulse = 0.7 + 0.3 * sin(uTime * 8.0);
-      float a = ring * active * pulse;
-      gl_FragColor = vec4(uColor * a * 2.4, a);
+      float a = ring * arcMask * pulse;
+      gl_FragColor = vec4(vTint * a * 2.4, a);
     }
   `,
 };
 
-const PoolShader = {
-  vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader: /* glsl */`
-    uniform vec3 uColor;
-    uniform float uTime;
-    varying vec2 vUv;
-    void main() {
-      float d = length(vUv - 0.5) * 2.0;
-      float a = exp(-d * d * 3.8) * (0.42 + 0.08 * sin(uTime * 4.0));
-      gl_FragColor = vec4(uColor * a * 2.0, a);
-    }
-  `,
-};
-
-export class FoodView {
-  constructor(scene) {
+export class FoodField {
+  constructor(scene, maxFoods = 24) {
+    this.max = maxFoods;
+    this.time = 0;
     this.group = new THREE.Group();
     scene.add(this.group);
-    this.time = 0;
-    this.currentType = null;
 
-    this.coreMat = new THREE.MeshPhysicalMaterial({
+    const coreMat = new THREE.MeshStandardMaterial({
       color: 0x0d2b3c,
       metalness: 0.35,
       roughness: 0.12,
-      transmission: 0.25,
-      thickness: 0.8,
-      clearcoat: 1,
-      emissive: PALETTE.cyan,
+      emissive: 0xffffff,
       emissiveIntensity: 1.2,
       flatShading: true,
     });
-    this.innerMat = new THREE.MeshBasicMaterial({ color: PALETTE.cyan });
-    this.ringMat = new THREE.MeshBasicMaterial({ color: PALETTE.cyan });
-    this.shardMat = new THREE.MeshBasicMaterial({ color: PALETTE.cyan });
+    coreMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 aTint;\nvarying vec3 vTint;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint = aTint;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTint;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vTint;');
+    };
+    coreMat.customProgramCacheKey = () => 'food-core-tint';
 
-    this.core = new THREE.Mesh(new THREE.IcosahedronGeometry(CELL * 0.38, 0), this.coreMat);
-    this.core.castShadow = true;
-    this.group.add(this.core);
-
-    this.inner = new THREE.Mesh(new THREE.IcosahedronGeometry(CELL * 0.24, 1), this.innerMat);
-    this.group.add(this.inner);
-
-    this.rings = [];
-    for (let i = 0; i < 2; i++) {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(CELL * (0.54 + i * 0.14), 0.03, 8, 48), this.ringMat);
-      r.rotation.set(i === 0 ? 0.7 : -0.6, i * 0.9, 0.3);
-      this.group.add(r);
-      this.rings.push(r);
-    }
-
-    this.shards = [];
-    const shardGeo = new THREE.OctahedronGeometry(CELL * 0.08, 0);
-    for (let i = 0; i < 5; i++) {
-      const s = new THREE.Mesh(shardGeo, this.shardMat);
-      s.userData.phase = (i / 5) * Math.PI * 2;
-      this.group.add(s);
-      this.shards.push(s);
-    }
-
-    this.pool = new THREE.Mesh(
+    const brightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.core = makeInstanced(new THREE.IcosahedronGeometry(CELL * 0.38, 0), coreMat, maxFoods, { aTint: 3 });
+    this.inner = makeInstanced(new THREE.IcosahedronGeometry(CELL * 0.24, 1), brightMat, maxFoods);
+    this.rings = makeInstanced(new THREE.TorusGeometry(CELL * 0.54, 0.03, 6, 32), brightMat, maxFoods * 2);
+    this.shards = makeInstanced(new THREE.OctahedronGeometry(CELL * 0.08, 0), brightMat, maxFoods * 5);
+    this.pool = makeInstanced(
       new THREE.PlaneGeometry(CELL * 3, CELL * 3),
       new THREE.ShaderMaterial({
-        uniforms: { uColor: { value: new THREE.Color(PALETTE.cyan) }, uTime: { value: 0 } },
+        uniforms: { uTime: { value: 0 } },
         vertexShader: PoolShader.vertexShader,
         fragmentShader: PoolShader.fragmentShader,
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-      })
+      }),
+      maxFoods,
+      { aTint: 3, aGlow: 1 }
     );
-    this.pool.rotation.x = -Math.PI / 2;
-    this.pool.position.y = 0.088;
-    this.group.add(this.pool);
-
-    this.timer = new THREE.Mesh(
+    this.timer = makeInstanced(
       new THREE.PlaneGeometry(CELL * 2.3, CELL * 2.3),
       new THREE.ShaderMaterial({
-        uniforms: {
-          uColor: { value: new THREE.Color(PALETTE.gold) },
-          uProgress: { value: 1 },
-          uTime: { value: 0 },
-        },
+        uniforms: { uTime: { value: 0 } },
         vertexShader: TimerShader.vertexShader,
         fragmentShader: TimerShader.fragmentShader,
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-      })
+      }),
+      maxFoods,
+      { aTint: 3, aProgress: 1, aVisible: 1 }
     );
-    this.timer.rotation.x = -Math.PI / 2;
-    this.timer.position.y = 0.095;
-    this.group.add(this.timer);
+    for (const m of [this.core, this.inner, this.rings, this.shards, this.pool, this.timer]) {
+      this.group.add(m);
+    }
 
-    this.group.visible = false;
+    this._mat = new THREE.Matrix4();
+    this._q = new THREE.Quaternion();
+    this._pos = new THREE.Vector3();
+    this._scale = new THREE.Vector3();
+    this._euler = new THREE.Euler();
+    this._col = new THREE.Color();
+    this._tmp = new THREE.Vector3();
   }
 
-  setType(type) {
-    if (this.currentType === type) return;
-    this.currentType = type;
-    const def = FOOD_TYPES[type] || FOOD_TYPES.energy;
-    const c = new THREE.Color(def.color);
-    const e = new THREE.Color(def.emissive);
-    this.coreMat.emissive.copy(e);
-    this.innerMat.color.copy(c);
-    this.ringMat.color.copy(c);
-    this.shardMat.color.copy(c);
-    this.pool.material.uniforms.uColor.value.copy(c);
-    this.timer.material.uniforms.uColor.value.copy(c);
-    const scale = def.radius / 0.42;
-  }
-
-  update(dt, food) {
+  update(dt, foods) {
     this.time += dt;
     const t = this.time;
-    if (!food) {
-      this.group.visible = false;
-      return;
+    const n = Math.min(foods.length, this.max);
+    this.core.count = n;
+    this.inner.count = n;
+    this.rings.count = n * 2;
+    this.shards.count = n * 5;
+    this.pool.count = n;
+    this.timer.count = n;
+
+    const coreTint = this.core.geometry.getAttribute('aTint');
+    const poolTint = this.pool.geometry.getAttribute('aTint');
+    const poolGlow = this.pool.geometry.getAttribute('aGlow');
+    const timerTint = this.timer.geometry.getAttribute('aTint');
+    const timerProgress = this.timer.geometry.getAttribute('aProgress');
+    const timerVisible = this.timer.geometry.getAttribute('aVisible');
+
+    for (let i = 0; i < n; i++) {
+      const f = foods[i];
+      const def = FOOD_TYPES[f.type] || FOOD_TYPES.energy;
+      const c = this._col.setHex(f.colorOverride ?? def.color);
+      const spawn = THREE.MathUtils.smoothstep(f.age, 0, 0.42);
+      const pulse = 1 + Math.sin(t * 4.2) * 0.06;
+      const scale = spawn * pulse * (def.radius / 0.42);
+      gridWorld(f.x, f.z, this._pos);
+      const lev = CELL * 0.55 + Math.sin(t * 2.5 + i) * 0.13;
+
+      this._euler.set(t * 0.45, t * 0.9, 0);
+      this._q.setFromEuler(this._euler);
+      this._scale.setScalar(scale);
+      this._mat.compose(this._tmp.set(this._pos.x, lev, this._pos.z), this._q, this._scale);
+      this.core.setMatrixAt(i, this._mat);
+      this.core.setColorAt(i, c);
+      coreTint.setXYZ(i, c.r, c.g, c.b);
+
+      this._euler.set(0, -t * 1.6, 0);
+      this._q.setFromEuler(this._euler);
+      this._scale.setScalar(spawn * (def.radius / 0.42));
+      this._mat.compose(this._tmp.set(this._pos.x, lev, this._pos.z), this._q, this._scale);
+      this.inner.setMatrixAt(i, this._mat);
+      this.inner.setColorAt(i, c);
+
+      for (let r = 0; r < 2; r++) {
+        const idx = i * 2 + r;
+        this._q.setFromEuler(this._euler.set(r === 0 ? 0.7 + Math.sin(t * 0.8) * 0.25 : -0.6, r * 0.9 - (r === 0 ? 0 : t * 1.1), r === 0 ? t * 1.4 : t * 0.6));
+        this._scale.setScalar(spawn);
+        this._mat.compose(this._tmp.set(this._pos.x, lev, this._pos.z), this._q, this._scale);
+        this.rings.setMatrixAt(idx, this._mat);
+        this.rings.setColorAt(idx, c);
+      }
+
+      for (let s = 0; s < 5; s++) {
+        const idx = i * 5 + s;
+        const phase = (s / 5) * Math.PI * 2;
+        const a = phase + t * 0.85;
+        const rad = CELL * (0.62 + Math.sin(t * 2 + phase) * 0.06);
+        this._pos2 = this._tmp.set(this._pos.x + Math.cos(a) * rad, lev + Math.sin(t * 2.3 + phase * 2) * 0.2, this._pos.z + Math.sin(a) * rad);
+        this._q.setFromEuler(this._euler.set(t * 2, t * 1.5, 0));
+        this._scale.setScalar(spawn);
+        this._mat.compose(this._pos2, this._q, this._scale);
+        this.shards.setMatrixAt(idx, this._mat);
+        this.shards.setColorAt(idx, c);
+      }
+
+      this._q.identity();
+      this._scale.set(1, 1, 1);
+      this._mat.compose(this._tmp.set(this._pos.x, 0.088, this._pos.z), this._q, this._scale);
+      this.pool.setMatrixAt(i, this._mat);
+      poolTint.setXYZ(i, c.r, c.g, c.b);
+      poolGlow.setX(i, 1);
+
+      this._mat.compose(this._tmp.set(this._pos.x, 0.095, this._pos.z), this._q, this._scale);
+      this.timer.setMatrixAt(i, this._mat);
+      timerTint.setXYZ(i, c.r, c.g, c.b);
+      timerProgress.setX(i, f.maxLife > 0 ? Math.max(0, f.life / f.maxLife) : 0);
+      timerVisible.setX(i, f.maxLife > 0 ? 1 : 0);
     }
-    this.group.visible = true;
-    this.setType(food.type);
-    const def = FOOD_TYPES[food.type];
-    const p = gridToWorld(food.x, food.z, GRID, CELL);
-    this.group.position.set(p.x, 0, p.z);
 
-    const spawn = THREE.MathUtils.smoothstep(food.age, 0, 0.42);
-    const pulse = 1 + Math.sin(t * 4.2) * 0.06;
-    this.core.scale.setScalar(spawn * pulse * (def.radius / 0.42));
-    this.inner.scale.setScalar(spawn * (def.radius / 0.42));
-    this.core.rotation.y = t * 0.9;
-    this.core.rotation.x = t * 0.45;
-    this.inner.rotation.y = -t * 1.6;
-    this.coreMat.emissiveIntensity = 1.6 + Math.sin(t * 5) * 0.45 + (food.type === 'prism' ? 1.0 : 0);
-
-    const lev = CELL * 0.55 + Math.sin(t * 2.5) * 0.13;
-    this.core.position.y = lev;
-    this.inner.position.y = lev;
-
-    this.rings[0].position.y = lev;
-    this.rings[0].rotation.z = t * 1.4;
-    this.rings[0].rotation.x = 0.7 + Math.sin(t * 0.8) * 0.25;
-    this.rings[1].position.y = lev;
-    this.rings[1].rotation.y = -t * 1.1;
-    this.rings[1].rotation.z = t * 0.6;
-    this.rings[0].scale.setScalar(spawn);
-    this.rings[1].scale.setScalar(spawn);
-
-    for (const s of this.shards) {
-      const a = s.userData.phase + t * 0.85;
-      const r = CELL * (0.62 + Math.sin(t * 2 + s.userData.phase) * 0.06);
-      s.position.set(Math.cos(a) * r, lev + Math.sin(t * 2.3 + s.userData.phase * 2) * 0.2, Math.sin(a) * r);
-      s.rotation.set(t * 2, t * 1.5, 0);
-      s.scale.setScalar(spawn);
+    for (const m of [this.core, this.inner, this.rings, this.shards, this.pool, this.timer]) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
-
+    coreTint.needsUpdate = true;
+    poolTint.needsUpdate = true;
+    poolGlow.needsUpdate = true;
+    timerTint.needsUpdate = true;
+    timerProgress.needsUpdate = true;
+    timerVisible.needsUpdate = true;
     this.pool.material.uniforms.uTime.value = t;
     this.timer.material.uniforms.uTime.value = t;
-    this.timer.visible = food.maxLife > 0;
-    if (food.maxLife > 0) {
-      this.timer.material.uniforms.uProgress.value = Math.max(0, food.life / food.maxLife);
-    }
   }
 }
 
@@ -204,7 +262,7 @@ export class ObstacleView {
       emissiveIntensity: 0.7,
       flatShading: true,
     });
-    this.edgeMat = new THREE.MeshBasicMaterial({ color: 0xff6a4a, toneMapped: false });
+    this.edgeMat = new THREE.MeshBasicMaterial({ color: 0xff6a4a });
     this.warnMat = new THREE.MeshBasicMaterial({
       color: 0xff5a3c,
       transparent: true,
@@ -216,26 +274,24 @@ export class ObstacleView {
   }
 
   create(x, z) {
-    const p = gridToWorld(x, z, GRID, CELL);
     const g = new THREE.Group();
-    g.position.set(p.x, 0, p.z);
+    const half = (GRID - 1) * 0.5;
+    g.position.set((x - half) * CELL, 0, (z - half) * CELL);
 
     const crystal = new THREE.Mesh(CRYSTAL_GEO, this.bodyMat);
     crystal.position.y = CELL * 0.625;
-    crystal.castShadow = true;
     g.add(crystal);
-
     const cap = new THREE.Mesh(SHARD_CAP_GEO, this.edgeMat);
     cap.position.y = CELL * 1.36;
     g.add(cap);
-
-    const warn = new THREE.Mesh(WARNING_GEO, this.warnMat);
+    const warnMat = this.warnMat.clone();
+    const warn = new THREE.Mesh(WARNING_GEO, warnMat);
     warn.rotation.x = -Math.PI / 2;
     warn.position.y = 0.11;
     g.add(warn);
 
     this.scene.add(g);
-    return { group: g, crystal, cap, warn, solid: false };
+    return { group: g, crystal, cap, warn, warnMat, solid: false };
   }
 
   update(dt, obstacles) {
@@ -271,13 +327,17 @@ export class ObstacleView {
     for (const [key, item] of this.items) {
       if (!alive.has(key)) {
         this.scene.remove(item.group);
+        item.warnMat.dispose();
         this.items.delete(key);
       }
     }
   }
 
   clear() {
-    for (const item of this.items.values()) this.scene.remove(item.group);
+    for (const item of this.items.values()) {
+      this.scene.remove(item.group);
+      item.warnMat.dispose();
+    }
     this.items.clear();
   }
 }

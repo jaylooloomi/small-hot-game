@@ -12,36 +12,86 @@ function wrapDelta(a, b, grid) {
   return d;
 }
 
+function makePiece() {
+  return {
+    type: 'line',
+    a: new THREE.Vector3(),
+    b: new THREE.Vector3(),
+    c: new THREE.Vector3(),
+    dir: new THREE.Vector3(),
+    len: 0,
+    start: 0,
+    fadeA: 1,
+    fadeB: 1,
+    turn: 0,
+  };
+}
+
 export class PathSampler {
   constructor(cellSize, gridSize) {
     this.cell = cellSize;
     this.grid = gridSize;
     this.pieces = [];
+    this.pieceCount = 0;
     this.nodeDist = [];
     this.seamRanges = [];
     this.total = 0;
+
+    this._posPool = [];
+    this._nodes = [];
+    this._runs = [];
+    this._mapped = [];
+    this._cursor = new THREE.Vector3();
+    this._dIn = new THREE.Vector3();
+    this._dOut = new THREE.Vector3();
+    this._dir = new THREE.Vector3();
+    this._vA = new THREE.Vector3();
+    this._vB = new THREE.Vector3();
+    this._tmp = new THREE.Vector3();
+    this._prev = new THREE.Vector3();
+    this._result = { fade: 1, turn: 0, gap: false };
+  }
+
+  posAt(index, gx, gz) {
+    let v = this._posPool[index];
+    if (!v) {
+      v = new THREE.Vector3();
+      this._posPool[index] = v;
+    }
+    const half = (this.grid - 1) * 0.5;
+    return v.set((gx - half) * this.cell, 0, (gz - half) * this.cell);
+  }
+
+  acquirePiece() {
+    let p = this.pieces[this.pieceCount];
+    if (!p) {
+      p = makePiece();
+      this.pieces.push(p);
+    }
+    this.pieceCount++;
+    return p;
   }
 
   build(cells, frontDir, tailDir, wrap) {
-    this.pieces.length = 0;
+    this.pieceCount = 0;
     this.nodeDist.length = 0;
     this.seamRanges.length = 0;
     this.total = 0;
 
     if (!cells || cells.length === 0) return;
 
-    const cellAt = (c) => gridToWorld(c.x, c.z, this.grid, this.cell);
-    const nodes = [];
+    const nodes = this._nodes;
+    nodes.length = 0;
     const front = { x: cells[0].x + frontDir.x, z: cells[0].z + frontDir.z };
     const frontWrap = wrap && (front.x < 0 || front.x >= this.grid || front.z < 0 || front.z >= this.grid);
-    nodes.push({
-      pos: frontWrap ? cellAt(cells[0]).add(new THREE.Vector3(frontDir.x, 0, frontDir.z).multiplyScalar(this.cell)) : cellAt(front),
-      seamBefore: false,
-    });
+    const p0 = frontWrap
+      ? this.posAt(0, cells[0].x, cells[0].z).addScaledVector(this._dir.set(frontDir.x, 0, frontDir.z), this.cell)
+      : this.posAt(0, front.x, front.z);
+    nodes.push({ pos: p0, seamBefore: false });
 
     for (let i = 0; i < cells.length; i++) {
       const seamBefore = i > 0 && wrap && (Math.abs(cells[i].x - cells[i - 1].x) > 1 || Math.abs(cells[i].z - cells[i - 1].z) > 1);
-      nodes.push({ pos: cellAt(cells[i]), seamBefore });
+      nodes.push({ pos: this.posAt(i + 1, cells[i].x, cells[i].z), seamBefore });
     }
 
     const last = cells[cells.length - 1];
@@ -51,10 +101,11 @@ export class PathSampler {
       tv = { x: last.x - prev.x, z: last.z - prev.z };
     }
     tv = tv || frontDir;
-    const tailPos = cellAt(last).add(new THREE.Vector3(tv.x, 0, tv.z).multiplyScalar(this.cell));
+    const tailPos = this.posAt(cells.length + 1, last.x, last.z).addScaledVector(this._dir.set(tv.x, 0, tv.z), this.cell);
     nodes.push({ pos: tailPos, seamBefore: false });
 
-    const runs = [];
+    const runs = this._runs;
+    runs.length = 0;
     let current = [nodes[0]];
     for (let i = 1; i < nodes.length; i++) {
       if (nodes[i].seamBefore) {
@@ -67,12 +118,11 @@ export class PathSampler {
     runs.push(current);
 
     let nodeOffset = 0;
-    let cursorPos = null;
-
     for (let r = 0; r < runs.length; r++) {
       const run = runs[r];
-      const mapped = [];
-      for (let i = 0; i < run.length; i++) mapped.push(nodeOffset + i);
+      const mapped = this._mapped;
+      mapped.length = run.length;
+      for (let i = 0; i < run.length; i++) mapped[i] = nodeOffset + i;
       nodeOffset += run.length;
 
       if (r > 0) {
@@ -80,30 +130,28 @@ export class PathSampler {
         const nextNode = run[0];
         const dx = wrapDelta(nextNode.pos.x, prevNode.pos.x, this.grid) / this.cell;
         const dz = wrapDelta(nextNode.pos.z, prevNode.pos.z, this.grid) / this.cell;
-        const dir = new THREE.Vector3(dx, 0, dz).normalize();
-        const a = prevNode.pos.clone().addScaledVector(dir, -this.cell * 0.5);
-        const b = nextNode.pos.clone().addScaledVector(dir, this.cell * 0.5);
+        const dir = this._dir.set(dx, 0, dz).normalize();
+        const a = this._vA.copy(prevNode.pos).addScaledVector(dir, -this.cell * 0.5);
+        const b = this._vB.copy(nextNode.pos).addScaledVector(dir, this.cell * 0.5);
         const gapStart = this.total;
-        this.addLine(cursorPos, a, 1, 0.35);
+        this.addLine(this._cursor, a, 1, 0.35);
         const gapLen = this.cell * 0.24;
-        this.pieces.push({
-          type: 'gap',
-          a: a.clone(),
-          b: b.clone(),
-          len: gapLen,
-          start: this.total,
-          fadeA: 0,
-          fadeB: 0,
-          turn: 0,
-        });
+        const gap = this.acquirePiece();
+        gap.type = 'gap';
+        gap.a.copy(a);
+        gap.b.copy(b);
+        gap.len = gapLen;
+        gap.start = this.total;
+        gap.fadeA = 0;
+        gap.fadeB = 0;
+        gap.turn = 0;
         this.seamRanges.push([gapStart - this.cell * 0.6, this.total + gapLen + this.cell * 0.6]);
         this.total += gapLen;
-        cursorPos = b;
-        this.addLine(cursorPos, nextNode.pos, 0.35, 1);
-        cursorPos = nextNode.pos.clone();
+        this.addLine(b, nextNode.pos, 0.35, 1);
+        this._cursor.copy(nextNode.pos);
         this.nodeDist[mapped[0]] = this.total;
       } else {
-        cursorPos = run[0].pos.clone();
+        this._cursor.copy(run[0].pos);
         this.nodeDist[mapped[0]] = 0;
       }
 
@@ -111,28 +159,36 @@ export class PathSampler {
         const prev = run[i - 1].pos;
         const cur = run[i].pos;
         const next = run[i + 1] ? run[i + 1].pos : null;
-        const dIn = new THREE.Vector3().subVectors(cur, prev).normalize();
+        const dIn = this._dIn.subVectors(cur, prev).normalize();
 
         if (next) {
-          const dOut = new THREE.Vector3().subVectors(next, cur).normalize();
+          const dOut = this._dOut.subVectors(next, cur).normalize();
           if (dIn.dot(dOut) < 0.999) {
             const r = Math.min(this.cell * 0.36, prev.distanceTo(cur) * 0.48, cur.distanceTo(next) * 0.48);
-            const entry = cur.clone().addScaledVector(dIn, -r);
-            const exit = cur.clone().addScaledVector(dOut, r);
-            this.addLine(cursorPos, entry, 1, 1);
-            cursorPos = entry.clone();
+            const entry = this._vA.copy(cur).addScaledVector(dIn, -r);
+            const exit = this._vB.copy(cur).addScaledVector(dOut, r);
+            this.addLine(this._cursor, entry, 1, 1);
+            this._cursor.copy(entry);
             const c0 = this.total;
             const len = this.quadLength(entry, cur, exit);
-            const turn = dIn.x * dOut.z - dIn.z * dOut.x;
-            this.pieces.push({ type: 'quad', a: entry, c: cur.clone(), b: exit, len, start: c0, fadeA: 1, fadeB: 1, turn });
+            const quad = this.acquirePiece();
+            quad.type = 'quad';
+            quad.a.copy(entry);
+            quad.c.copy(cur);
+            quad.b.copy(exit);
+            quad.len = len;
+            quad.start = c0;
+            quad.fadeA = 1;
+            quad.fadeB = 1;
+            quad.turn = dIn.x * dOut.z - dIn.z * dOut.x;
             this.total += len;
-            cursorPos = exit.clone();
+            this._cursor.copy(exit);
             this.nodeDist[mapped[i]] = c0 + len * 0.5;
             continue;
           }
         }
-        this.addLine(cursorPos, cur, 1, 1);
-        cursorPos = cur.clone();
+        this.addLine(this._cursor, cur, 1, 1);
+        this._cursor.copy(cur);
         this.nodeDist[mapped[i]] = this.total;
       }
     }
@@ -142,15 +198,23 @@ export class PathSampler {
     if (!from || !to) return;
     const len = from.distanceTo(to);
     if (len < 1e-5) return;
-    const dir = new THREE.Vector3().subVectors(to, from).normalize();
-    this.pieces.push({ type: 'line', a: from.clone(), b: to.clone(), dir, len, start: this.total, fadeA, fadeB, turn: 0 });
+    const piece = this.acquirePiece();
+    piece.type = 'line';
+    piece.a.copy(from);
+    piece.b.copy(to);
+    piece.dir.subVectors(to, from).normalize();
+    piece.len = len;
+    piece.start = this.total;
+    piece.fadeA = fadeA;
+    piece.fadeB = fadeB;
+    piece.turn = 0;
     this.total += len;
   }
 
   quadLength(a, c, b) {
-    const tmp = new THREE.Vector3();
+    const tmp = this._tmp;
     let len = 0;
-    let prev = a;
+    this._prev.copy(a);
     const steps = 8;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
@@ -159,8 +223,8 @@ export class PathSampler {
         .addScaledVector(a, u * u)
         .addScaledVector(c, 2 * u * t)
         .addScaledVector(b, t * t);
-      len += tmp.distanceTo(prev);
-      prev = tmp.clone();
+      len += tmp.distanceTo(this._prev);
+      this._prev.copy(tmp);
     }
     return len;
   }
@@ -175,8 +239,8 @@ export class PathSampler {
 
   sample(d, outPos, outTangent) {
     const dist = THREE.MathUtils.clamp(d, 0, this.total);
-    let piece = this.pieces[this.pieces.length - 1];
-    for (let i = 0; i < this.pieces.length; i++) {
+    let piece = this.pieces[this.pieceCount - 1];
+    for (let i = 0; i < this.pieceCount; i++) {
       if (dist <= this.pieces[i].start + this.pieces[i].len + 1e-5) {
         piece = this.pieces[i];
         break;
@@ -185,7 +249,10 @@ export class PathSampler {
     if (!piece) {
       outPos.set(0, 0, 0);
       outTangent.set(0, 0, 1);
-      return { fade: 0, turn: 0, gap: true };
+      this._result.fade = 0;
+      this._result.turn = 0;
+      this._result.gap = true;
+      return this._result;
     }
     const t = piece.len > 1e-5 ? THREE.MathUtils.clamp((dist - piece.start) / piece.len, 0, 1) : 0;
     if (piece.type === 'line') {
@@ -209,12 +276,17 @@ export class PathSampler {
 
     let fade = piece.fadeA + (piece.fadeB - piece.fadeA) * t;
     for (let i = 0; i < this.seamRanges.length; i++) {
-      const [s, e] = this.seamRanges[i];
+      const range = this.seamRanges[i];
+      const s = range[0];
+      const e = range[1];
       if (dist > s && dist < e) {
         const k = Math.min((dist - s) / (e - s), (e - dist) / (e - s)) * 2;
         fade *= THREE.MathUtils.smoothstep(k, 0, 1);
       }
     }
-    return { fade, turn: piece.turn || 0, gap: piece.type === 'gap' };
+    this._result.fade = fade;
+    this._result.turn = piece.turn || 0;
+    this._result.gap = piece.type === 'gap';
+    return this._result;
   }
 }

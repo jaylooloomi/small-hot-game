@@ -7,7 +7,11 @@ const DIRS = {
   right: { x: 1, z: 0 },
 };
 
+export const MATCH_DURATION = 90;
+export const RESPAWN_DELAY = 2;
+export const INVINCIBLE_DURATION = 2.5;
 const TELEGRAPH = 1.5;
+const PENALTY_RATIO = 0.25;
 
 function makePlayer(id, cells, dir) {
   return {
@@ -23,12 +27,15 @@ function makePlayer(id, cells, dir) {
     comboTimer: 0,
     maxCombo: 0,
     eaten: 0,
+    crashes: 0,
     energy: 1,
     boostHeld: false,
     boosting: false,
     boostCooldown: 0,
     overclockTimer: 0,
     alive: true,
+    respawnTimer: 0,
+    invincibleTimer: 0,
     cause: null,
   };
 }
@@ -38,7 +45,7 @@ export class Game {
     this.onEvent = onEvent || (() => {});
     this.modeKey = 'classic';
     this.diffKey = 'standard';
-    this.versus = false;
+    this.versus = true;
     this.status = 'menu';
     this.reset();
   }
@@ -46,6 +53,7 @@ export class Game {
   get mode() { return MODES[this.modeKey]; }
   get diff() { return DIFFICULTY[this.diffKey]; }
   get totalEaten() { return this.players.reduce((s, p) => s + p.eaten, 0); }
+  get remaining() { return Math.max(0, MATCH_DURATION - this.elapsed); }
 
   reset() {
     const c = Math.floor(GRID / 2);
@@ -59,18 +67,22 @@ export class Game {
     this.obstacles = [];
     this.foods = [];
     this.elapsed = 0;
+    this.countdown = 0;
+    this.specialTimer = 5;
+    this.warnedTen = false;
     this.winner = null;
     this.status = 'menu';
     this.stepDuration = this.diff.baseStep;
   }
 
-  start(modeKey, diffKey, versus = false) {
+  start(modeKey, diffKey, versus = true) {
     this.modeKey = MODES[modeKey] ? modeKey : 'classic';
     this.diffKey = DIFFICULTY[diffKey] ? diffKey : 'standard';
-    this.versus = !!versus;
+    this.versus = versus !== false;
     this.reset();
-    this.status = 'playing';
-    for (let i = 0; i < (this.versus ? 2 : 1); i++) this.spawnFood(i);
+    this.status = 'countdown';
+    this.countdown = 3;
+    for (let i = 0; i < (this.versus ? 5 : 1); i++) this.spawnFood(i);
     this.onEvent('start', { mode: this.modeKey, diff: this.diffKey, versus: this.versus });
   }
 
@@ -93,9 +105,27 @@ export class Game {
   }
 
   update(dt) {
+    if (this.status === 'countdown') {
+      this.countdown -= dt;
+      if (this.countdown <= 0) {
+        this.countdown = 0;
+        this.status = 'playing';
+        this.onEvent('go');
+      }
+      return;
+    }
     if (this.status !== 'playing') return;
     dt = Math.min(dt, 0.1);
     this.elapsed += dt;
+
+    if (!this.warnedTen && this.remaining <= 10) {
+      this.warnedTen = true;
+      this.onEvent('tenSeconds');
+    }
+    if (this.elapsed >= MATCH_DURATION) {
+      this.finishMatch();
+      return;
+    }
 
     for (const o of this.obstacles) o.age += dt;
     for (const f of this.foods) {
@@ -108,13 +138,15 @@ export class Game {
         }
       }
     }
-
-    const speedBasis = this.versus ? this.totalEaten : this.players[0].eaten;
-    const base = Math.max(this.diff.minStep, this.diff.baseStep - speedBasis * (this.versus ? this.diff.accel * 0.7 : this.diff.accel));
-    this.stepDuration = base;
+    this.spawnSpecialFood(dt);
 
     for (const p of this.players) {
-      if (!p.alive) continue;
+      if (p.invincibleTimer > 0) p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+      if (!p.alive) {
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0) this.respawn(p);
+        continue;
+      }
       if (p.comboTimer > 0) {
         p.comboTimer -= dt;
         if (p.comboTimer <= 0 && p.combo > 0) {
@@ -135,6 +167,13 @@ export class Game {
       if (p.boosting !== wasBoosting) {
         this.onEvent(p.boosting ? 'boostStart' : 'boostEnd', { playerId: p.id });
       }
+    }
+
+    const speedBasis = this.versus ? this.totalEaten : this.players[0].eaten;
+    const base = Math.max(this.diff.minStep, this.diff.baseStep - speedBasis * (this.versus ? this.diff.accel * 0.7 : this.diff.accel));
+    this.stepDuration = base;
+    for (const p of this.players) {
+      if (!p.alive) continue;
       p.stepDuration = base * (p.boosting ? 0.66 : 1) * (p.overclockTimer > 0 ? 0.88 : 1);
       p.stepAccum += dt;
     }
@@ -143,10 +182,23 @@ export class Game {
     while (guard++ < 4 && this.status === 'playing' && this.players.some((p) => p.alive && p.stepAccum >= p.stepDuration)) {
       this.stepAll();
     }
-
     for (const p of this.players) {
       p.progress = p.alive ? clamp01(p.stepAccum / p.stepDuration) : 0;
     }
+    this.ensureFoods();
+  }
+
+  finishMatch() {
+    this.status = 'over';
+    this.elapsed = MATCH_DURATION;
+    for (const p of this.players) p.boosting = false;
+    if (!this.versus) this.winner = 0;
+    else {
+      const a = this.players[0].score;
+      const b = this.players[1].score;
+      this.winner = a === b ? 'draw' : a > b ? 0 : 1;
+    }
+    this.onEvent('matchEnd', { winner: this.winner });
   }
 
   stepAll() {
@@ -165,7 +217,8 @@ export class Game {
       }
       let nx = p.cells[0].x + p.dir.x;
       let nz = p.cells[0].z + p.dir.z;
-      if (this.mode.wrap) {
+      const wrap = this.mode.wrap || p.invincibleTimer > 0;
+      if (wrap) {
         nx = (nx + GRID) % GRID;
         nz = (nz + GRID) % GRID;
       }
@@ -183,7 +236,7 @@ export class Game {
 
     const grows = new Map();
     for (const [f, claimants] of claims) {
-      const grow = FOOD_TYPES[f.type].grow;
+      const grow = f.scatter ? 0 : FOOD_TYPES[f.type].grow;
       for (const p of claimants) grows.set(p.id, (grows.get(p.id) || 0) + grow);
     }
 
@@ -199,6 +252,7 @@ export class Game {
 
     const dying = new Map();
     for (const p of ready) {
+      if (p.invincibleTimer > 0) continue;
       const n = nextByPlayer.get(p.id);
       if (!this.mode.wrap && (n.x < 0 || n.x >= GRID || n.z < 0 || n.z >= GRID)) {
         dying.set(p.id, 'wall');
@@ -221,24 +275,26 @@ export class Game {
       const b = nextByPlayer.get(ready[1].id);
       const swap = a.x === ready[1].cells[0].x && a.z === ready[1].cells[0].z &&
                    b.x === ready[0].cells[0].x && b.z === ready[0].cells[0].z;
-      if (a.x === b.x && a.z === b.z || swap) {
-        dying.set(ready[0].id, 'headOn');
-        dying.set(ready[1].id, 'headOn');
+      const foodCell = [...claims.keys()].some((f) => f.x === a.x && f.z === a.z && f.x === b.x && f.z === b.z);
+      if (!foodCell && (a.x === b.x && a.z === b.z || swap)) {
+        if (ready[0].invincibleTimer <= 0) dying.set(ready[0].id, 'headOn');
+        if (ready[1].invincibleTimer <= 0) dying.set(ready[1].id, 'headOn');
       }
     }
 
-    const consumed = new Set();
+    const consumed = new Set(claims.keys());
+    for (const [f, claimants] of claims) {
+      for (const p of claimants) {
+        if (!dying.has(p.id)) this.onEat(p, f, claimants.length > 1);
+      }
+    }
     for (const p of ready) {
       if (dying.has(p.id)) {
-        p.alive = false;
-        p.cause = dying.get(p.id);
-        p.boosting = false;
-        this.onEvent('playerDeath', { playerId: p.id, cause: p.cause, at: nextByPlayer.get(p.id) });
+        this.crash(p, dying.get(p.id), nextByPlayer.get(p.id));
         continue;
       }
       const n = nextByPlayer.get(p.id);
       p.cells.unshift({ x: n.x, z: n.z });
-      const claimFoods = [...claims.keys()].filter((f) => claims.get(f).includes(p));
       const grow = grows.get(p.id) || 0;
       if (grow > 0) {
         for (let i = 1; i < grow; i++) {
@@ -248,12 +304,6 @@ export class Game {
       } else {
         p.cells.pop();
       }
-
-      for (const f of claimFoods) {
-        if (consumed.has(f)) continue;
-        consumed.add(f);
-        this.onEat(p, f, claims.get(f).length > 1);
-      }
       this.onEvent('step', { playerId: p.id, head: n });
     }
 
@@ -261,30 +311,110 @@ export class Game {
       const idx = this.foods.indexOf(f);
       if (idx >= 0) this.foods.splice(idx, 1);
     }
-    for (let i = this.foods.length; i < (this.versus ? 2 : 1); i++) this.spawnFood(i);
-
+    this.ensureFoods();
     if (this.totalEaten > 0 && this.mode.hazards && this.totalEaten % this.diff.hazardRate === 0) {
       this.spawnObstacles();
     }
+  }
 
-    if (this.status === 'playing') {
-      if (this.versus) {
-        const alive = this.players.filter((p) => p.alive);
-        if (alive.length <= 1) {
-          this.winner = alive.length === 1 ? alive[0].id : 'draw';
-          this.status = 'over';
-          this.onEvent('death', { versus: true, winner: this.winner, at: alive[0] ? alive[0].cells[0] : ready[0].cells[0] });
+  crash(player, cause, at) {
+    const penalty = Math.round(player.score * PENALTY_RATIO);
+    player.score = Math.max(0, player.score - penalty);
+    player.combo = 0;
+    player.comboTimer = 0;
+    player.boosting = false;
+    player.overclockTimer = 0;
+    player.crashes += 1;
+    player.alive = false;
+    player.respawnTimer = RESPAWN_DELAY;
+    player.cause = cause;
+
+    const scattered = [];
+    const scatterFoods = this.foods.filter((f) => f.scatter);
+    const room = Math.max(0, 8 - scatterFoods.length);
+    const step = Math.max(1, Math.ceil(player.cells.length / Math.max(1, room)));
+    for (let i = 0; i < player.cells.length && scattered.length < room; i += step) {
+      const c = player.cells[i];
+      if (this.isOccupied(c.x, c.z)) continue;
+      const food = {
+        slot: -1,
+        x: c.x,
+        z: c.z,
+        type: 'energy',
+        scatter: true,
+        pointsOverride: 5,
+        colorOverride: player.id === 0 ? 0x3ef0ff : 0xff45b8,
+        age: 0,
+        life: 6,
+        maxLife: 6,
+      };
+      this.foods.push(food);
+      scattered.push(food);
+    }
+    player.cells = [];
+    this.ensureFoods();
+    this.onEvent('crash', { playerId: player.id, cause, penalty, scattered, at: at || { x: 0, z: 0 } });
+  }
+
+  respawn(player) {
+    const spot = this.findSafeSpawn(player);
+    player.cells = spot.cells;
+    player.dir = spot.dir;
+    player.queue = [];
+    player.progress = 0;
+    player.stepAccum = 0;
+    player.energy = 1;
+    player.boosting = false;
+    player.alive = true;
+    player.respawnTimer = 0;
+    player.invincibleTimer = INVINCIBLE_DURATION;
+    this.onEvent('respawn', { playerId: player.id, at: spot.cells[0] });
+  }
+
+  findSafeSpawn(player) {
+    const center = (GRID - 1) * 0.5;
+    const key = (c) => c.x + ',' + c.z;
+    const blocked = new Set();
+    for (const p of this.players) {
+      if (!p.alive || p === player) continue;
+      for (const c of p.cells) blocked.add(key(c));
+    }
+    for (const o of this.obstacles) if (o.age >= TELEGRAPH) blocked.add(key(o));
+    for (const f of this.foods) blocked.add(key(f));
+
+    const candidates = [];
+    for (let x = 2; x < GRID - 2; x++) {
+      for (let z = 2; z < GRID - 2; z++) {
+        let minHead = Infinity;
+        for (const p of this.players) {
+          if (!p.alive || p === player) continue;
+          minHead = Math.min(minHead, Math.abs(x - p.cells[0].x) + Math.abs(z - p.cells[0].z));
         }
-      } else if (!this.players[0].alive) {
-        this.winner = null;
-        this.status = 'over';
-        this.onEvent('death', { versus: false, winner: null, cause: this.players[0].cause, at: nextByPlayer.get(0) || this.players[0].cells[0] });
+        if (minHead < 5 && this.versus) continue;
+        const dir = Math.abs(center - x) >= Math.abs(center - z)
+          ? { x: center > x ? 1 : -1, z: 0 }
+          : { x: 0, z: center > z ? 1 : -1 };
+        const cells = [];
+        let ok = true;
+        for (let i = 0; i < 5; i++) {
+          const c = { x: x - dir.x * i, z: z - dir.z * i };
+          if (c.x < 0 || c.x >= GRID || c.z < 0 || c.z >= GRID || blocked.has(key(c))) { ok = false; break; }
+          cells.push(c);
+        }
+        if (ok) candidates.push({ cells, dir });
       }
     }
+    if (candidates.length) return candidates[Math.floor(Math.random() * candidates.length)];
+
+    const dir = { ...DIRS.right };
+    const z = player.id === 0 ? 2 : GRID - 3;
+    const x = player.id === 0 ? 4 : GRID - 5;
+    return { cells: Array.from({ length: 5 }, (_, i) => ({ x: x - i, z })), dir };
   }
 
   onEat(player, food, contested) {
     const def = FOOD_TYPES[food.type];
+    const basePoints = food.pointsOverride ?? def.points;
     player.eaten += 1;
     player.combo = player.comboTimer > 0 ? player.combo + 1 : 1;
     player.comboTimer = 4.8;
@@ -293,7 +423,7 @@ export class Game {
     const comboMult = 1 + (player.combo - 1) * 0.25;
     const boostMult = player.boosting ? 1.5 : 1;
     const contestMult = contested ? 0.6 : 1;
-    const gained = Math.round(def.points * comboMult * boostMult * contestMult * this.mode.scoreMult);
+    const gained = Math.round(basePoints * comboMult * boostMult * contestMult * this.mode.scoreMult);
     player.score += gained;
     player.energy = Math.min(1, player.energy + (food.type === 'prism' ? 0.65 : 0.22));
     if (food.type === 'prism') player.overclockTimer = 5;
@@ -311,7 +441,8 @@ export class Game {
   }
 
   pause() {
-    if (this.status === 'playing') {
+    if (this.status === 'playing' || this.status === 'countdown') {
+      this._resumeStatus = this.status;
       this.status = 'paused';
       this.onEvent('pause');
     }
@@ -319,25 +450,48 @@ export class Game {
 
   resume() {
     if (this.status === 'paused') {
-      this.status = 'playing';
+      this.status = this._resumeStatus || 'playing';
       this.onEvent('resume');
     }
   }
 
   isOccupied(x, z, ignoreFood = null) {
-    for (const p of this.players) for (const c of p.cells) if (c.x === x && c.z === z) return true;
+    for (const p of this.players) {
+      if (!p.alive) continue;
+      for (const c of p.cells) if (c.x === x && c.z === z) return true;
+    }
     for (const o of this.obstacles) if (o.x === x && o.z === z) return true;
     for (const f of this.foods) if (f !== ignoreFood && f.x === x && f.z === z) return true;
     return false;
   }
 
+  spawnSpecialFood(dt) {
+    this.specialTimer += dt;
+    if (this.specialTimer < 8) return;
+    this.specialTimer = 0;
+    const slots = this.versus ? 5 : 1;
+    const slot = Math.floor(Math.random() * slots);
+    const existing = this.foods.find((f) => f.slot === slot);
+    if (existing) this.foods.splice(this.foods.indexOf(existing), 1);
+    const type = Math.random() < 0.55 ? 'surge' : 'prism';
+    this.spawnFood(slot, type);
+  }
+
+  ensureFoods() {
+    const need = this.versus ? 5 : 1;
+    for (let slot = 0; slot < need; slot++) {
+      if (!this.foods.some((f) => f.slot === slot)) this.spawnFood(slot);
+    }
+  }
+
   spawnFood(slot, forced) {
+    const heads = this.players.filter((p) => p.alive).map((p) => p.cells[0]);
     const free = [];
-    const head = this.players[0].cells[0];
     for (let x = 0; x < GRID; x++) {
       for (let z = 0; z < GRID; z++) {
         if (this.isOccupied(x, z)) continue;
-        const dist = Math.abs(x - head.x) + Math.abs(z - head.z);
+        let dist = Infinity;
+        for (const h of heads) dist = Math.min(dist, Math.abs(x - h.x) + Math.abs(z - h.z));
         if (dist < 3) continue;
         free.push({ x, z, dist });
       }
@@ -345,9 +499,7 @@ export class Game {
     if (!free.length) return;
 
     let type = forced || 'energy';
-    if (!forced && slot === 0 && this.versus && this.totalEaten >= 1 && Math.random() < 0.45) {
-      type = Math.random() < 0.5 ? 'surge' : 'prism';
-    } else if (!forced) {
+    if (!forced) {
       const roll = Math.random();
       if (this.totalEaten >= 3 && roll < (this.versus ? 0.11 : 0.07)) type = 'prism';
       else if (this.totalEaten >= 2 && roll < (this.versus ? 0.3 : 0.22)) type = 'surge';
@@ -355,7 +507,18 @@ export class Game {
     const def = FOOD_TYPES[type];
     const pool = free.filter((f) => f.dist >= 4);
     const choices = pool.length ? pool : free;
-    const pick = choices[Math.floor(Math.random() * choices.length)];
+    let pick;
+    if (this.versus && slot === 0 && heads.length === 2 && !forced) {
+      const mx = (heads[0].x + heads[1].x) * 0.5;
+      const mz = (heads[0].z + heads[1].z) * 0.5;
+      const contested = choices
+        .map((f) => ({ f, d: Math.abs(f.x - mx) + Math.abs(f.z - mz) }))
+        .sort((a, b) => a.d - b.d);
+      const top = contested.slice(0, Math.max(1, Math.ceil(contested.length * 0.2)));
+      pick = top[Math.floor(Math.random() * top.length)].f;
+    } else {
+      pick = choices[Math.floor(Math.random() * choices.length)];
+    }
     const food = {
       slot,
       x: pick.x,
@@ -372,7 +535,7 @@ export class Game {
   replaceFood(oldFood, type) {
     const idx = this.foods.indexOf(oldFood);
     if (idx >= 0) this.foods.splice(idx, 1);
-    this.spawnFood(oldFood.slot, type);
+    if (oldFood.slot >= 0) this.spawnFood(oldFood.slot, type);
   }
 
   spawnObstacles() {

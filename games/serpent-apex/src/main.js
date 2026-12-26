@@ -4,18 +4,14 @@ import { Game } from './game.js';
 import { gridToWorld } from './path.js';
 import { World } from './world.js';
 import { SnakeView } from './snake.js';
-import { FoodView, ObstacleView } from './food.js';
+import { FoodField, ObstacleView } from './food.js';
 import { FX } from './fx.js';
 import { AudioEngine } from './audio.js';
 import { CameraRig } from './camera.js';
 import { UI } from './ui.js';
 
 const canvas = document.getElementById('gl');
-let initialQuality = window.innerWidth < 760 ? 'medium' : 'ultra';
-try {
-  const saved = JSON.parse(localStorage.getItem('serpent-apex-v1') || '{}');
-  if (saved.quality && QUALITY[saved.quality]) initialQuality = saved.quality;
-} catch { /* ignore */ }
+const initialQuality = window.innerWidth < 760 ? 'performance' : 'medium';
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[initialQuality].pixelRatio));
@@ -38,7 +34,7 @@ const snakeViews = [
     base: PALETTE.magenta, tail: 0xa13aff, shell: 0x3a1c4a, emissive: 0x7a1a68,
   }),
 ];
-const foodViews = [new FoodView(world.scene), new FoodView(world.scene)];
+const foodField = new FoodField(world.scene, 24);
 const obstacleView = new ObstacleView(world.scene);
 const fx = new FX(world.scene, QUALITY[initialQuality].particles);
 const audio = new AudioEngine();
@@ -53,13 +49,17 @@ function worldPos(coord) {
   return gridToWorld(coord.x, coord.z, GRID, CELL);
 }
 
+let autoQuality = true;
 const ui = new UI({
   onStart: (mode, diff, versus) => startRun(mode, diff, versus),
   onRestart: () => startRun(ui.mode, ui.diff, ui.versus),
   onResume: () => resumeRun(),
   onMenu: () => goMenu(),
   onPauseToggle: () => togglePause(),
-  onQuality: (q) => world.applyQuality(q),
+  onQuality: (q, manual) => {
+    autoQuality = !manual;
+    world.applyQuality(q);
+  },
   onAudioToggle: () => toggleAudio(),
   onCameraToggle: () => cycleCamera(),
   onPlayerMode: (v) => {
@@ -86,7 +86,17 @@ function onGameEvent(type, data = {}) {
       world.triggerPulse(PALETTE.cyan);
       fx.shockwave(new THREE.Vector3(0, 0, 0), PALETTE.cyan, 4.5, 0.7);
       snakeViews[1].group.visible = data.versus;
-      if (data.versus) ui.toast('VERSUS DUEL · LAST SNAKE STANDING', 1900);
+      if (data.versus) ui.toast('雙人搶分對戰 · 90 秒決勝', 1900);
+      break;
+
+    case 'go':
+      ui.toast('開始！', 900);
+      audio.playUI();
+      break;
+
+    case 'tenSeconds':
+      ui.toast('最後 10 秒！', 1800);
+      audio.playHazard();
       break;
 
     case 'turn':
@@ -96,7 +106,7 @@ function onGameEvent(type, data = {}) {
     case 'eat': {
       const p = worldPos(data.position);
       const def = FOOD_TYPES[data.food.type];
-      const col = new THREE.Color(def.color);
+      const col = new THREE.Color(data.food.colorOverride ?? def.color);
       snakeViews[id].triggerEat();
       fx.emit(new THREE.Vector3(p.x, CELL * 0.6, p.z), col, data.food.type === 'energy' ? 46 : 90, {
         speed: data.food.type === 'energy' ? 4.2 : 6.5,
@@ -106,15 +116,15 @@ function onGameEvent(type, data = {}) {
         spread: 0.35,
       });
       fx.emit(new THREE.Vector3(p.x, CELL * 0.35, p.z), 0xffffff, 14, { speed: 2.5, up: 2.0, size: 0.16, life: 0.45 });
-      fx.shockwave(p, def.color, data.food.type === 'energy' ? 3.6 : 5.4, 0.62);
+      fx.shockwave(p, col, data.food.type === 'energy' ? 3.6 : 5.4, 0.62);
       fx.popup(p, (game.versus ? `P${id + 1} +` : '+') + data.gained, '#' + col.getHexString(), data.food.type === 'energy' ? 1 : 1.28);
       world.triggerPulse(def.color);
       world.shake = Math.min(0.6, world.shake + (data.food.type === 'energy' ? 0.12 : 0.28));
       audio.playEat(data.combo, data.food.type, pan);
-      if (data.contested) ui.toast('CONTESTED · SPLIT POINTS');
-      else if (data.combo >= 3) ui.toast((game.versus ? `P${id + 1} · ` : '') + `CHAIN ×${(1 + (data.combo - 1) * 0.25).toFixed(2)}`);
-      else if (data.food.type === 'surge') ui.toast('SURGE ORB · ENERGY FULL');
-      else if (data.food.type === 'prism') ui.toast('PRISM CORE · OVERCLOCK');
+      if (data.contested) ui.toast('同時搶到 · 分數均分');
+      else if (data.combo >= 3) ui.toast((game.versus ? `P${id + 1} · ` : '') + `連擊 ×${(1 + (data.combo - 1) * 0.25).toFixed(2)}`);
+      else if (data.food.type === 'surge') ui.toast('能量湧動 · 能量全滿');
+      else if (data.food.type === 'prism') ui.toast('稜鏡核心 · 超頻');
       break;
     }
 
@@ -124,8 +134,8 @@ function onGameEvent(type, data = {}) {
 
     case 'boostStart':
       audio.playBoostStart();
-      if (game.versus) ui.toast(`P${id + 1} OVERDRIVE`, 800);
-      else ui.toast('OVERDRIVE ENGAGED', 900);
+      if (game.versus) ui.toast(`P${id + 1} 超頻`, 800);
+      else ui.toast('超頻啟動', 900);
       break;
 
     case 'boostEnd':
@@ -134,7 +144,7 @@ function onGameEvent(type, data = {}) {
 
     case 'obstacleSpawn':
       audio.playHazard();
-      ui.toast('⚠ CRYSTAL HAZARD DETECTED', 1500);
+      ui.toast('⚠ 水晶障礙生成', 1500);
       for (const o of data) {
         const p = worldPos(o);
         fx.emit(new THREE.Vector3(p.x, 0.2, p.z), 0xff5a3c, 24, { speed: 2.2, up: 2.6, size: 0.2, life: 0.7, spread: 0.8 });
@@ -142,40 +152,36 @@ function onGameEvent(type, data = {}) {
       }
       break;
 
-    case 'playerDeath': {
-      const p = worldPos(data.at || game.players[id].cells[0]);
+    case 'crash': {
+      const p = worldPos(data.at);
       const tint = PLAYER_TINT[id];
       snakeViews[id].triggerDeath();
       fx.emit(new THREE.Vector3(p.x, CELL * 0.4, p.z), tint, 90, { speed: 6.5, up: 5, size: 0.3, life: 1.1, spread: 0.5 });
       fx.shockwave(p, tint, 5.5, 0.7);
-      if (game.versus) {
-        const causeText = { wall: 'HIT THE PERIMETER', self: 'SELF-COLLISION', rival: 'CUT OFF BY RIVAL', hazard: 'CRYSTAL IMPACT', headOn: 'HEAD-ON COLLISION' };
-        ui.toast(`P${id + 1} ELIMINATED · ${causeText[data.cause] || 'DOWN'}`, 1400);
-      }
+      world.triggerImpact(tint, 0.6);
+      audio.playDeath(pan);
+      const causeText = { wall: '撞牆', self: '撞到自己', rival: '撞到對手', hazard: '撞上水晶', headOn: '正面對撞' };
+      ui.toast(`P${id + 1} ${causeText[data.cause] || '碰撞'} · −${data.penalty} 分 · 2 秒後重生`, 1800);
       break;
     }
 
-    case 'death': {
-      const winnerColor = data.versus
-        ? (data.winner === 'draw' ? PALETTE.gold : PLAYER_TINT[data.winner])
-        : 0xff3a5c;
+    case 'respawn': {
+      const p = worldPos(data.at);
+      fx.shockwave(p, PLAYER_TINT[id], 3.2, 0.55);
+      audio.playSpawn();
+      ui.toast(`P${id + 1} 重生 · 短暫無敵`, 1000);
+      break;
+    }
+
+    case 'matchEnd': {
+      const winnerColor = data.winner === 'draw' ? PALETTE.gold : PLAYER_TINT[data.winner];
       audio.playDeath(0);
-      world.triggerImpact(winnerColor, 0.8);
-      if (!data.versus) {
-        const p = worldPos(data.at || game.players[0].cells[0]);
-        fx.emit(new THREE.Vector3(p.x, CELL * 0.4, p.z), 0xff3a5c, 130, { speed: 7.5, up: 6, size: 0.34, life: 1.25, spread: 0.6 });
-        fx.emit(new THREE.Vector3(p.x, CELL * 0.4, p.z), PALETTE.cyan, 60, { speed: 5.5, up: 4, size: 0.22, life: 0.95, spread: 0.5 });
-        fx.shockwave(p, 0xff3a5c, 6, 0.7);
-      } else {
-        const survivor = typeof data.winner === 'number' ? game.players[data.winner] : null;
-        const center = survivor ? snakeViews[survivor.id].headPos : new THREE.Vector3();
-        fx.shockwave(center, winnerColor, 7.5, 0.85);
-        fx.emit(new THREE.Vector3(center.x, 1.0, center.z), winnerColor, 110, { speed: 6.2, up: 5.5, size: 0.3, life: 1.2, spread: 0.5 });
-      }
+      world.triggerImpact(winnerColor, 0.7);
+      fx.shockwave(new THREE.Vector3(0, 0, 0), winnerColor, 8, 0.9);
       const token = ++runId;
       setTimeout(() => {
         if (token === runId && game.status === 'over') ui.showOver(game);
-      }, 620);
+      }, 450);
       break;
     }
   }
@@ -200,7 +206,7 @@ function goMenu() {
   for (const v of snakeViews) v.reset();
   obstacleView.clear();
   fx.clear();
-  for (const fv of foodViews) fv.update(0, null);
+  foodField.update(0, []);
   world.setMode('classic');
   snakeViews[1].group.visible = ui.versus;
   ui.showMenu();
@@ -264,7 +270,10 @@ window.addEventListener('keydown', (e) => {
     }
     return;
   }
-  if (e.code === 'ShiftLeft' || e.code === 'KeyQ') {
+  if (e.code === 'Space' && (game.status === 'menu' || game.status === 'over')) {
+    e.preventDefault();
+    startRun(ui.mode, ui.diff, ui.versus);
+  } else if (e.code === 'ShiftLeft' || e.code === 'KeyQ') {
     e.preventDefault();
     audio.unlock();
     game.setBoost(true, 0);
@@ -324,30 +333,57 @@ window.addEventListener('resize', () => {
 
 const headInfos = [null, null];
 let last = performance.now();
+let perfWindow = 0;
+let perfFrames = 0;
+let perfSlow = 0;
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const rawDt = (now - last) / 1000;
+  const dt = Math.min(0.05, rawDt);
   last = now;
 
+  perfWindow += rawDt;
+  perfFrames++;
+  if (perfWindow >= 1.5) {
+    const fps = perfFrames / perfWindow;
+    perfWindow = 0;
+    perfFrames = 0;
+    if (autoQuality && fps < 50 && game.status === 'playing') {
+      perfSlow++;
+      if (perfSlow >= 2) {
+        perfSlow = 0;
+        if (ui.quality !== 'performance') {
+          world.applyQuality('performance');
+          ui.setQuality('performance');
+        } else if (world.renderer.getPixelRatio() > 0.55) {
+          world.renderer.setPixelRatio(Math.max(0.55, world.renderer.getPixelRatio() - 0.1));
+          world.resize(window.innerWidth, window.innerHeight);
+        }
+      }
+    } else {
+      perfSlow = 0;
+    }
+  }
+
   game.update(dt);
-  for (let i = 0; i < 2; i++) foodViews[i].update(dt, game.foods[i] || null);
+  foodField.update(dt, game.foods);
   obstacleView.update(dt, game.obstacles);
 
   const headPositions = [];
   for (let i = 0; i < game.players.length; i++) {
     const player = game.players[i];
     const view = snakeViews[i];
-    view.group.visible = true;
-    const pos = view.update(dt, player, game.foods, game.mode.wrap, game.status);
+    view.group.visible = player.alive;
+    const pos = player.alive ? view.update(dt, player, game.foods, game.mode.wrap || player.invincibleTimer > 0, game.status) : null;
     headPositions.push(pos);
-    headInfos[i] = {
+    headInfos[i] = pos ? {
       pos,
       color: i === 0 ? PALETTE.cyan : PALETTE.magenta,
       boosting: player.boosting,
       alive: player.alive,
-    };
+    } : null;
 
-    if (game.status === 'playing' && player.boosting && Math.random() < 0.85) {
+    if (pos && game.status === 'playing' && player.boosting && Math.random() < 0.85) {
       const back = view.headForward.clone().negate();
       fx.trail(pos, player.overclockTimer > 0 ? PALETTE.magenta : PLAYER_TINT[i], back);
     }
@@ -361,6 +397,7 @@ function animate(now) {
   world.update(dt, game, headInfos);
   cameraRig.update(dt, game, headPositions, world.time, world.shake);
   ui.update(game, dt);
+  ui.setCountdown(game.status === 'countdown' ? game.countdown : null);
   world.render();
 }
 requestAnimationFrame(animate);

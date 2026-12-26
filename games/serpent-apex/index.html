@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#03060e" />
-  <title>SERPENT // APEX</title>
+  <title>SERPENT // APEX · 極致 3D 雙人貪食蛇</title>
+  <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -17,158 +18,159 @@
         <div class="hud-left">
           <div class="brand">SERPENT<span>//</span>APEX</div>
           <div class="score-block">
-            <div class="label" id="p1-label">SCORE</div>
+            <div class="label" id="p1-label">分數</div>
             <div class="score" id="score">0</div>
-            <div class="best">BEST <span id="best">0</span></div>
+            <div class="best">最高 <span id="best">0</span></div>
           </div>
           <div class="energy-block versus-only p1-energy">
-            <div class="label">P1 · OVERDRIVE <kbd>SHIFT</kbd></div>
+            <div class="label">P1 超頻 <kbd>SHIFT</kbd></div>
             <div class="energy-bar" id="energy-bar-p1"><div id="energy-fill-p1"></div></div>
           </div>
         </div>
 
         <div class="hud-center solo-only">
           <div class="combo" id="combo-wrap">
-            <div class="combo-top"><span class="label">CHAIN</span><span class="combo-x" id="combo-x">×1.00</span></div>
+            <div class="combo-top"><span class="label">連擊</span><span class="combo-x" id="combo-x">×1.00</span></div>
             <div class="combo-bar"><div id="combo-fill"></div></div>
           </div>
           <div class="stats">
-            <div><span class="label">LENGTH</span><b id="length">05</b></div>
-            <div><span class="label">SPEED</span><b id="speed">1.00</b></div>
-            <div><span class="label">TIME</span><b id="time">00:00</b></div>
+            <div><span class="label">長度</span><b id="length">05</b></div>
+            <div><span class="label">速度</span><b id="speed">1.00</b></div>
+            <div><span class="label">剩餘</span><b id="time">01:30</b></div>
           </div>
         </div>
 
         <div class="hud-center versus-only versus-center">
-          <div class="vs-badge"><span class="p1-c">P1</span><i>VS</i><span class="p2-c">P2</span></div>
+          <div class="vs-badge"><span class="p1-c">P1</span><i>對決</i><span class="p2-c">P2</span></div>
           <div class="stats">
-            <div><span class="label">TIME</span><b id="v-time">00:00</b></div>
-            <div><span class="label">LENGTH</span><b id="v-length">05 : 05</b></div>
-            <div><span class="label">SPEED</span><b id="v-speed">1.00</b></div>
+            <div><span class="label">剩餘時間</span><b id="v-time">01:30</b></div>
+            <div><span class="label">長度</span><b id="v-length">05 : 05</b></div>
+            <div><span class="label">食物</span><b id="v-food">05</b></div>
           </div>
         </div>
 
         <div class="hud-right">
           <div class="score-block versus-only p2-block">
-            <div class="label">P2 · SCORE</div>
+            <div class="label">P2 分數</div>
             <div class="score p2-score" id="score2">0</div>
-            <div class="best">CHAIN <span id="p2-chain">×1.00</span></div>
+            <div class="best">連擊 <span id="p2-chain">×1.00</span></div>
           </div>
           <div class="energy-block versus-only p2-energy">
-            <div class="label">P2 · OVERDRIVE <kbd>SPACE</kbd></div>
+            <div class="label">P2 超頻 <kbd>空白鍵</kbd></div>
             <div class="energy-bar" id="energy-bar-p2"><div id="energy-fill-p2"></div></div>
           </div>
           <div class="energy-block solo-only">
-            <div class="label">OVERDRIVE <kbd>SHIFT</kbd></div>
+            <div class="label">超頻 <kbd>SHIFT</kbd></div>
             <div class="energy-bar" id="energy-bar-solo"><div id="energy-fill"></div><div class="energy-sheen"></div></div>
           </div>
           <div class="hud-actions">
-            <button id="btn-camera" class="icon-btn" title="Camera (C)">CAM</button>
-            <button id="btn-audio" class="icon-btn" title="Audio (M)">♪</button>
-            <button id="btn-pause" class="icon-btn" title="Pause (P / Esc)">II</button>
+            <button id="btn-camera" class="icon-btn" title="視角 (C)">視角</button>
+            <button id="btn-audio" class="icon-btn" title="音效 (M)">♪</button>
+            <button id="btn-pause" class="icon-btn" title="暫停 (P / Esc)">暫停</button>
           </div>
         </div>
       </header>
 
       <div class="bottom-hint" id="hint">
-        <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> STEER</span>
-        <span><kbd>SHIFT</kbd> OVERDRIVE</span>
-        <span><kbd>C</kbd> CAMERA</span>
-        <span><kbd>P</kbd> PAUSE</span>
+        <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 轉向</span>
+        <span><kbd>SHIFT</kbd> 超頻</span>
+        <span><kbd>C</kbd> 視角</span>
+        <span><kbd>P</kbd> 暫停</span>
       </div>
       <div class="toast" id="toast"></div>
+      <div class="countdown hidden" id="countdown">3</div>
 
       <section class="overlay" id="menu">
         <div class="panel menu-panel">
-          <div class="eyebrow"><i class="dot"></i> REALTIME 3D ARCADE ENGINE</div>
+          <div class="eyebrow"><i class="dot"></i> 即時 3D 街機引擎</div>
           <h1>SERPENT<span>//</span>APEX</h1>
-          <p class="tagline">立體工藝 · 光影鍛造 · 一次失誤，終結整趟旅程。</p>
+          <p class="tagline">同畫面雙人搶吃 · 90 秒高分決勝 · 撞擊扣分後重生再戰。</p>
 
           <div class="selectors">
             <div class="selector-group">
-              <div class="sel-title">PLAYERS <span>玩家數 · 同畫面對戰</span></div>
+              <div class="sel-title">玩家數 <span>同畫面對戰</span></div>
               <div class="chips" id="player-chips"></div>
               <div class="sel-desc" id="player-desc"></div>
             </div>
             <div class="selector-group">
-              <div class="sel-title">ARENA PROTOCOL <span>場域模式</span></div>
+              <div class="sel-title">場域模式 <span>規則</span></div>
               <div class="chips" id="mode-chips"></div>
               <div class="sel-desc" id="mode-desc"></div>
             </div>
             <div class="selector-row">
               <div class="selector-group">
-                <div class="sel-title">INTENSITY <span>強度</span></div>
+                <div class="sel-title">強度 <span>速度</span></div>
                 <div class="chips" id="diff-chips"></div>
               </div>
               <div class="selector-group">
-                <div class="sel-title">RENDER <span>畫質</span></div>
+                <div class="sel-title">畫質 <span>渲染</span></div>
                 <div class="chips" id="qual-chips"></div>
               </div>
             </div>
           </div>
 
-          <button class="primary" id="btn-start"><span>INITIATE RUN</span><kbd>ENTER</kbd></button>
+          <button class="primary" id="btn-start"><span>開始對戰</span><kbd>空白鍵</kbd></button>
 
           <div class="controls-grid solo-only">
-            <div><kbd>WASD</kbd><kbd>↑↓←→</kbd><span>Steer</span></div>
-            <div><kbd>SHIFT</kbd><span>Overdrive</span></div>
-            <div><kbd>C</kbd><span>Camera</span></div>
-            <div><kbd>P</kbd><span>Pause</span></div>
+            <div><kbd>WASD</kbd><kbd>↑↓←→</kbd><span>轉向</span></div>
+            <div><kbd>SHIFT</kbd><span>超頻</span></div>
+            <div><kbd>C</kbd><span>切換視角</span></div>
+            <div><kbd>P</kbd><span>暫停</span></div>
           </div>
           <div class="controls-grid versus-only versus-controls">
-            <div><span class="ctrl-p1">P1 · CYAN</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>SHIFT</kbd><span>Steer / Boost</span></div>
-            <div><span class="ctrl-p2">P2 · MAGENTA</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><kbd>SPACE</kbd><span>Steer / Boost</span></div>
+            <div><span class="ctrl-p1">P1 · 青色</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><kbd>SHIFT</kbd><span>轉向 / 超頻</span></div>
+            <div><span class="ctrl-p2">P2 · 洋紅</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><kbd>空白</kbd><span>轉向 / 超頻</span></div>
           </div>
         </div>
       </section>
 
       <section class="overlay hidden" id="pause">
         <div class="panel compact">
-          <div class="eyebrow"><i class="dot"></i> SIMULATION SUSPENDED</div>
-          <h2>PAUSED</h2>
+          <div class="eyebrow"><i class="dot"></i> 模擬已暫停</div>
+          <h2>遊戲暫停</h2>
           <p class="sub">能量已封存，隨時重返戰場。</p>
           <div class="btn-stack">
-            <button class="primary" id="btn-resume"><span>RESUME</span><kbd>ESC</kbd></button>
-            <button class="secondary" id="btn-pause-restart">RESTART RUN</button>
-            <button class="ghost" id="btn-pause-menu">BACK TO MENU</button>
+            <button class="primary" id="btn-resume"><span>繼續遊戲</span><kbd>ESC</kbd></button>
+            <button class="secondary" id="btn-pause-restart">重新開始</button>
+            <button class="ghost" id="btn-pause-menu">返回主選單</button>
           </div>
         </div>
       </section>
 
       <section class="overlay hidden" id="over">
         <div class="panel compact over-panel">
-          <div class="eyebrow"><i class="dot red"></i> SIGNAL TERMINATED · <span id="cause">COLLISION</span></div>
-          <h2 id="over-title">RUN OVER</h2>
-          <div class="record-badge hidden" id="record-badge">NEW PERSONAL RECORD</div>
+          <div class="eyebrow"><i class="dot red"></i> 90 秒對戰結束 · <span id="cause">分數決勝</span></div>
+          <h2 id="over-title">對戰結束</h2>
+          <div class="record-badge hidden" id="record-badge">刷新最高紀錄</div>
 
           <div class="solo-result">
             <div class="final-score" id="final-score">0</div>
             <div class="final-stats">
-              <div><span class="label">LENGTH</span><b id="final-length">5</b></div>
-              <div><span class="label">MAX CHAIN</span><b id="final-combo">×1.0</b></div>
-              <div><span class="label">SURVIVED</span><b id="final-time">00:00</b></div>
-              <div><span class="label">BEST</span><b id="final-best">0</b></div>
+              <div><span class="label">長度</span><b id="final-length">5</b></div>
+              <div><span class="label">最高連擊</span><b id="final-combo">×1.0</b></div>
+              <div><span class="label">用時</span><b id="final-time">01:30</b></div>
+              <div><span class="label">最高分</span><b id="final-best">0</b></div>
             </div>
           </div>
 
           <div class="versus-result">
-            <div class="winner-tag" id="winner-tag">PLAYER 1 WINS</div>
+            <div class="winner-tag" id="winner-tag">P1 獲勝</div>
             <div class="versus-scores">
-              <div class="p1-side"><span class="label">P1 · CYAN</span><b id="v-final-p1">0</b></div>
-              <div class="vs-sep">VS</div>
-              <div class="p2-side"><span class="label">P2 · MAGENTA</span><b id="v-final-p2">0</b></div>
+              <div class="p1-side"><span class="label">P1 · 青色</span><b id="v-final-p1">0</b></div>
+              <div class="vs-sep">對決</div>
+              <div class="p2-side"><span class="label">P2 · 洋紅</span><b id="v-final-p2">0</b></div>
             </div>
             <div class="final-stats">
-              <div><span class="label">MATCH TIME</span><b id="v-final-time">00:00</b></div>
-              <div><span class="label">P1 LEN</span><b id="v-final-l1">05</b></div>
-              <div><span class="label">P2 LEN</span><b id="v-final-l2">05</b></div>
-              <div><span class="label">BEST</span><b id="final-best-v">0</b></div>
+              <div><span class="label">P1 長度</span><b id="v-final-l1">05</b></div>
+              <div><span class="label">P2 長度</span><b id="v-final-l2">05</b></div>
+              <div><span class="label">碰撞次數</span><b id="v-final-crashes">0 : 0</b></div>
+              <div><span class="label">最高分</span><b id="final-best-v">0</b></div>
             </div>
           </div>
 
           <div class="btn-stack">
-            <button class="primary" id="btn-retry"><span id="retry-label">RUN AGAIN</span><kbd>ENTER</kbd></button>
-            <button class="ghost" id="btn-over-menu">BACK TO MENU</button>
+            <button class="primary" id="btn-retry"><span id="retry-label">再來一局</span><kbd>空白鍵</kbd></button>
+            <button class="ghost" id="btn-over-menu">返回主選單</button>
           </div>
         </div>
       </section>
@@ -180,7 +182,7 @@
           <button data-dir="down" aria-label="down">▼</button>
           <button data-dir="right" aria-label="right">▶</button>
         </div>
-        <button class="pad-boost" id="pad-boost">BOOST</button>
+        <button class="pad-boost" id="pad-boost">超頻</button>
       </div>
     </div>
   </div>

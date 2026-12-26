@@ -65,7 +65,8 @@ export class CameraRig {
       this.desiredPos.set(Math.cos(a) * ARENA * 0.9, ARENA * (0.62 + Math.sin(t * 0.23) * 0.05), Math.sin(a) * ARENA * 0.9);
       this.desiredTarget.set(0, 0.2, 0);
     } else if (this.mode === 'tactical') {
-      this.desiredPos.set(0, ARENA * 1.32 * this.userZoom, ARENA * 0.26 * this.userZoom);
+      const [hy, hz] = game.versus ? [1.6, 0.28] : [1.32, 0.26];
+      this.desiredPos.set(0, ARENA * hy * this.userZoom, ARENA * hz * this.userZoom);
       this.desiredTarget.set(0, 0, 0);
     } else if (this.mode === 'orbit') {
       if (!this.dragging) this.orbitAngle += dt * 0.08;
@@ -80,13 +81,11 @@ export class CameraRig {
       let mx = 0, mz = 0;
       for (const h of alive) { mx += h.x; mz += h.z; }
       if (alive.length) { mx /= alive.length; mz /= alive.length; }
-      let sep = 0;
-      for (const h of alive) sep = Math.max(sep, Math.hypot(h.x - mx, h.z - mz));
-      this.desiredTarget.set(mx * 0.25, 0.1, mz * 0.25);
+      this.desiredTarget.set(mx * 0.03, 0.1, mz * 0.03);
       this.desiredPos.set(
-        mx * 0.14,
-        (ARENA * 0.88 + sep * 0.16) * this.userZoom,
-        mz * 0.14 + (ARENA * 0.66 + sep * 0.1) * this.userZoom
+        mx * 0.03,
+        ARENA * 1.6 * this.userZoom,
+        mz * 0.03 + ARENA * 0.28 * this.userZoom
       );
     } else {
       const follow = 0.4;

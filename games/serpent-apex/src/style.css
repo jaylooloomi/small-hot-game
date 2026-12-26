@@ -190,6 +190,7 @@ kbd {
   opacity: 0.8;
 }
 .panel.compact { width: min(440px, 94vw); text-align: center; padding: 36px 36px 32px; }
+.panel.compact h2 { font-size: 30px; letter-spacing: 0.12em; white-space: nowrap; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
 
 .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.3em; color: var(--cyan); display: flex; align-items: center; gap: 9px; }
@@ -348,11 +349,11 @@ body.versus .p1-label, body.versus #p1-label { color: var(--cyan); }
 .vs-badge i { font-style: normal; font-size: 11px; color: var(--gold); letter-spacing: 0.3em; }
 
 .versus-controls { grid-template-columns: 1fr 1fr !important; gap: 16px; }
-.versus-controls div { flex-wrap: nowrap; gap: 5px; }
+.versus-controls div { flex-wrap: wrap; gap: 5px; }
 .versus-controls span.ctrl-p1, .versus-controls span.ctrl-p2 { width: 100%; font-size: 10px; font-weight: 800; letter-spacing: 0.2em; }
 .versus-controls span.ctrl-p1 { color: var(--cyan); }
 .versus-controls span.ctrl-p2 { color: var(--magenta); }
-.versus-controls span:last-child { color: var(--muted); font-size: 10px; letter-spacing: 0.1em; }
+.versus-controls span:last-child { width: 100%; margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: 0.1em; text-align: left; }
 
 .winner-tag {
   display: inline-block;
@@ -375,6 +376,21 @@ body.versus .p1-label, body.versus #p1-label { color: var(--cyan); }
 .versus-scores .p1-side b { color: var(--cyan); text-shadow: 0 0 24px rgba(62, 240, 255, 0.6); }
 .versus-scores .p2-side b { color: var(--magenta); text-shadow: 0 0 24px rgba(255, 69, 184, 0.6); }
 .vs-sep { font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--gold); letter-spacing: 0.2em; }
+
+.countdown {
+  position: absolute;
+  left: 50%; top: 46%;
+  transform: translate(-50%, -50%);
+  font-family: var(--mono);
+  font-size: clamp(72px, 12vw, 150px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 0 50px rgba(62, 240, 255, 0.85), 0 0 100px rgba(47, 123, 255, 0.5);
+  pointer-events: none;
+}
+.countdown.hidden { display: none; }
+.stats b.urgent { color: var(--red); text-shadow: 0 0 14px rgba(255, 92, 108, 0.85); }
 
 .mobile-pad { display: none; }
 
