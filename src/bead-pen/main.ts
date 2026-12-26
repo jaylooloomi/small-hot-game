@@ -312,6 +312,16 @@ function nextLabel() {
       '星',
       '福',
       'GO',
+      ...shuffle([
+        'WOW',
+        'GG',
+        'CAT',
+        'YAY',
+        'OK',
+        'WIN',
+        'GLHF',
+        'GGWP',
+      ]).slice(0, 3),
       ...Array.from({ length: 10 }, () =>
         String(Math.floor(random() * 990) + 10),
       ),

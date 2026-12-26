@@ -10,6 +10,35 @@ const digits = [
   'M4 6C-1 5 -1 0 4 0S9 5 4 6C-1 7 -1 12 4 12S9 7 4 6',
   'M1 12Q8 11 8 4C8 -2 0 -1 0 4Q0 9 8 6',
 ];
+// Single-line capitals share the digits' 8 by 12 writing box.
+const capitals: Record<string, string> = {
+  A: 'M0 12L4 0L8 12M2 7H6',
+  B: 'M0 0V12M0 0H4C9 0 9 6 4 6H0M4 6C10 6 9 12 4 12H0',
+  C: 'M8 2C6 -2 0 0 0 6S6 14 8 10',
+  D: 'M0 0V12M0 0H2C10 0 10 12 2 12H0',
+  E: 'M8 0H0V12H8M0 6H6',
+  F: 'M8 0H0V12M0 6H6',
+  G: 'M8 2C6 -2 0 0 0 6S6 14 8 10V6H4',
+  H: 'M0 0V12M0 6H8M8 0V12',
+  I: 'M0 0H8M4 0V12M0 12H8',
+  J: 'M2 0H8M6 0V9C6 13 0 13 0 9',
+  K: 'M0 0V12M8 0L0 7M3 5L8 12',
+  L: 'M0 0V12H8',
+  M: 'M0 12V0L4 6L8 0V12',
+  N: 'M0 12V0L8 12V0',
+  O: 'M4 0C-1 0 -1 12 4 12S9 0 4 0',
+  P: 'M0 12V0H4C9 0 9 6 4 6H0',
+  Q: 'M4 0C-1 0 -1 11 4 11S9 0 4 0M4 8L8 12',
+  R: 'M0 12V0H4C9 0 9 6 4 6H0M4 6L8 12',
+  S: 'M8 2C6 -2 0 0 0 3S8 5 8 9S2 13 0 10',
+  T: 'M0 0H8M4 0V12',
+  U: 'M0 0V8C0 14 8 14 8 8V0',
+  V: 'M0 0L4 12L8 0',
+  W: 'M0 0V9L2 12L4 6L6 12L8 9V0',
+  X: 'M0 0L8 12M8 0L0 12',
+  Y: 'M0 0L4 6L8 0M4 6V12',
+  Z: 'M0 0H8L0 12H8',
+};
 const paths = [
   'M0 8C-24 -6 -6 -12 0 -5C6 -12 24 -6 0 8Z',
   'M-10 -2L-10 -8L-5 -5Q0 -6 5 -5L10 -8V1C10 11 -10 11 -10 1ZM-5 0V1M5 0V1M-2 3Q0 5 2 3M-7 3L-13 2M7 3L13 2',
@@ -83,14 +112,13 @@ export function pattern(label: string | number, random = Math.random) {
     const index = cell(Math.round(x) + dx, -Math.round(y) - dy);
     if (index >= 0) ids.add(index);
   }
-  function trace(d: string, x = 0, width = 1) {
+  function trace(d: string, x = 0, width = 1, offset = 0, height = 1) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d);
     const length = path.getTotalLength();
-    const offset = typeof label === 'string' && /^\d{1,4}$/.test(label) ? 6 : 0;
     function at(t: number) {
       const p = path.getPointAtLength(t);
-      return { x: p.x * width, y: p.y };
+      return { x: p.x * width, y: p.y * height };
     }
     let previous = at(0);
     let lastX = Math.round(previous.x),
@@ -111,6 +139,8 @@ export function pattern(label: string | number, random = Math.random) {
     mark(previous.x, previous.y);
     // Sample crossings of whole rows or columns along the dominant axis.
     // This prevents double-width steps on diagonal strokes.
+    let lastDX = 0,
+      lastDY = 0;
     for (let t = 0.12; t < length + 0.12; t += 0.12) {
       const p = at(Math.min(t, length));
       const dx = p.x - previous.x,
@@ -122,6 +152,14 @@ export function pattern(label: string | number, random = Math.random) {
         lastY = Math.round(p.y);
         mark(p.x, p.y);
       } else {
+        // A sharp turn between samples can miss the grid line at a vertex.
+        if (
+          offset &&
+          (lastDX * dx < 0 ||
+            lastDY * dy < 0 ||
+            Math.abs(lastDX * dy - lastDY * dx) > 0.002)
+        )
+          mark(previous.x, previous.y);
         const horizontal = Math.abs(dx) > Math.abs(dy);
         const from = horizontal ? previous.x : previous.y;
         const delta = horizontal ? dx : dy;
@@ -131,18 +169,26 @@ export function pattern(label: string | number, random = Math.random) {
           if (f >= 0 && f <= 1) mark(previous.x + dx * f, previous.y + dy * f);
         }
       }
+      lastDX = dx;
+      lastDY = dy;
       previous = p;
     }
     mark(previous.x, previous.y);
   }
   if (typeof label === 'number') trace(paths[label]);
   else if (Object.hasOwn(letters, label)) trace(letters[label]);
-  else if (/^\d{1,4}$/.test(label)) {
-    Array.from(label).forEach((ch, i) =>
-      label.length === 4
-        ? trace(digits[+ch], i * 8 - 14, 0.5)
-        : trace(digits[+ch], (i - (label.length - 1) / 2) * 10 - 4),
-    );
+  else if (/^[A-Z0-9]{1,4}$/.test(label)) {
+    const hasLetters = /[A-Z]/.test(label);
+    Array.from(label).forEach((ch, i) => {
+      const stroke =
+        ch === '0' && hasLetters
+          ? digits[0] + 'M1 10L7 2'
+          : (capitals[ch] ?? digits[+ch]);
+      if (label.length === 4 && hasLetters)
+        trace(stroke, i * 8 - 14, 0.5, 4, 2 / 3);
+      else if (label.length === 4) trace(stroke, i * 8 - 14, 0.5, 6);
+      else trace(stroke, (i - (label.length - 1) / 2) * 10 - 4, 1, 6);
+    });
     return Array.from(ids);
   } else {
     const c = document.createElement('canvas');
