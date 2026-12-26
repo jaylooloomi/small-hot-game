@@ -33,6 +33,7 @@ describe('Portal game catalog', () => {
     expect(playable.map((g) => g.id).sort()).toEqual([
       'bubble-rush',
       'cat-bank',
+      'ink-drop',
       'marble-loop',
       'mrt-dash',
       'pawty-crasher',

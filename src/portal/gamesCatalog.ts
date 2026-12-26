@@ -492,6 +492,19 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'ink-drop',
+    status: 'playable',
+    size: 'half',
+    route: 'games/ink-drop/',
+    coverImage: 'portal/ink-drop.jpg',
+    copy: {
+      'zh-TW': {title:'星際方塊 PK',description:'看兩台電腦互送障礙行，或接手一場 60 秒的方塊對決。',playLabel:'開始對戰',howToLabel:'玩法說明',howToSteps:['填滿橫行得分，連消送出障礙行。堆頂就輸，時間到比得分。'],tip:'按 H 隱藏控制列，按 P 暫停。'},
+      'en': {title:'Orbit Clash',description:'Watch two bots duel or jump into a 60-second match.',playLabel:'Play',howToLabel:'How to play',howToSteps:['Fill rows to score. Chain clears to attack. Avoid the ceiling and lead at the buzzer.'],tip:'H hides controls. P pauses.'},
+      ja: {title:'星間ブロック対決',description:'自動対戦を観戦するか、60秒の勝負に挑もう。',playLabel:'遊ぶ',howToLabel:'遊び方',howToSteps:['横一列を埋めて得点。連続消しで攻撃。天井に届くと負け。'],tip:'H で操作欄を隠し、P で一時停止。'},
+      ko: {title:'우주 블록 대결',description:'자동 대전을 보거나 60초 승부에 참여하세요.',playLabel:'시작',howToLabel:'게임 방법',howToSteps:['가로줄을 채워 득점하고 연속 삭제로 공격하세요. 천장에 닿으면 패배합니다.'],tip:'H로 메뉴 숨기기, P로 일시 정지.'},
+    },
+  },
+  {
     id: 'stair-drop',
     status: 'playable',
     size: 'half',

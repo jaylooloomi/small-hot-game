@@ -1,0 +1,295 @@
+.share {
+  margin-top: 8px;
+}
+.share button {
+  background: transparent;
+  color: #7be7ff;
+  border-color: transparent;
+}
+#link {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  margin: auto;
+}
+#link[hidden],
+#broadcast,
+#invite,
+.clean #result button {
+  display: none;
+}
+.clean #replay:before {
+  content: '↻  慢動作回放';
+}
+.clean #replay {
+  pointer-events: none;
+}
+.clean .with-qr #invite {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+}
+#invite {
+  background: linear-gradient(112deg, #142843, #241b3a);
+  border: 1px solid #ffffff24;
+  border-radius: 2cqw;
+  padding: 2cqw;
+}
+#invite b,
+#invite span {
+  display: block;
+}
+#invite b {
+  color: #ffe578;
+}
+#qr {
+  image-rendering: pixelated;
+  background: white;
+}
+.callout {
+  display: none;
+}
+@media (max-aspect-ratio: 4/5) {
+  body.clean main {
+    width: min(99vw, 56dvh, 1200px);
+  }
+  .clean header {
+    height: 34cqw;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 13cqw 21cqw;
+  }
+  .clean header > div:first-child {
+    display: flex;
+    gap: 1.8cqw;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .clean h1 {
+    font-size: 4.2cqw;
+  }
+  .clean header small {
+    font-size: 2.25cqw;
+  }
+  .clean .round-box {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+  .clean #round {
+    font-size: 3.8cqw;
+  }
+  .clean #ink,
+  .clean #replay {
+    grid-column: 1/3;
+    grid-row: 2;
+    width: 84%;
+    justify-self: center;
+  }
+  .clean #ink {
+    filter: drop-shadow(0 0 2cqw #ffb93238);
+  }
+  .clean #replay {
+    font-size: 4cqw;
+  }
+  .clean #replay:before {
+    font-size: 2.8cqw;
+  }
+  .clean .stats {
+    font-size: 3cqw;
+    margin-bottom: 2cqw;
+  }
+  .clean .stats .pilot {
+    width: 8.4cqw;
+    height: 4.8cqw;
+    overflow: visible;
+  }
+  .clean .stats .pilot-name {
+    font-size: 2.8cqw;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .clean .stats .seat,
+  .clean .stats .callout:not(:empty) {
+    display: block;
+    font-size: 2.4cqw;
+  }
+  .clean .stats .callout {
+    color: #ffe578;
+  }
+  .clean .stats .pilot-name:has(.callout:not(:empty)) .seat {
+    display: none;
+  }
+  .clean .stats b {
+    font-size: 4cqw;
+  }
+  .clean .preview,
+  .clean aside small,
+  .clean #lead {
+    font-size: 2.35cqw;
+    letter-spacing: 0;
+  }
+  .clean #time,
+  .clean #wins {
+    font-size: 3.8cqw;
+  }
+  .clean #broadcast {
+    display: grid;
+    gap: 2.4cqw;
+    margin: 3cqw 4% 0;
+  }
+  .trend {
+    background: #0a1028c9;
+    border: 1px solid #ffffff26;
+    border-radius: 2cqw;
+    padding: 2cqw 3cqw;
+  }
+  .trend-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 2.8cqw;
+    color: #c6cee6;
+  }
+  .trend-label b {
+    font: 900 3.1cqw monospace;
+  }
+  #chart {
+    margin-top: 1cqw;
+    display: block;
+    width: 100%;
+    height: 12cqw;
+  }
+  #invite small {
+    font-size: 2.6cqw;
+    letter-spacing: 0.15em;
+    color: #bacbe5;
+  }
+  #invite b {
+    font-size: 5cqw;
+    line-height: 1.7;
+  }
+  #invite span,
+  #rule {
+    font-size: 3.2cqw;
+    letter-spacing: 0.08em;
+  }
+  #qr {
+    width: 39cqw;
+  }
+  .with-qr #rule {
+    display: none;
+  }
+  #rule {
+    color: #a3b2d7;
+  }
+}
+@media (min-aspect-ratio: 17/10) {
+  .clean #broadcast.with-qr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    inset: 50% 0.6vw auto;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+  .clean .with-qr #rule {
+    display: none;
+  }
+  .clean .with-qr .trend,
+  .clean .with-qr #invite {
+    width: min(20.05vw, calc(49vw - min(54.75dvh, 552px)), 430px);
+  }
+  .clean .with-qr .trend {
+    border-radius: 1vw;
+    border: 1px solid #ffffff24;
+    background: linear-gradient(150deg, #122741, #0b0e23);
+    padding: 1.4vw 0.7vw;
+    color: #bacbe5;
+    font-size: min(1.2vw, 22px);
+  }
+  .clean .trend-label b {
+    display: block;
+    font: 900 min(2vw, 32px) monospace;
+    margin: 0.7vw auto;
+  }
+  .clean #chart {
+    width: 100%;
+    height: min(6vw, 100px);
+    margin: 1.5vw auto 0;
+  }
+  .clean .trend:after {
+    content: 'NOVA ↑　↓ PULSE';
+    font: 700 min(1.1vw, 20px) monospace;
+    letter-spacing: 0.03em;
+  }
+  .clean .with-qr #invite {
+    pointer-events: auto;
+    flex-direction: column;
+    gap: 1vw;
+    padding: 0.45vw;
+    border-radius: 1vw;
+  }
+  #invite small {
+    font-size: min(1vw, 16px);
+    letter-spacing: 0;
+  }
+  #invite b {
+    font-size: min(1.7vw, 26px);
+    line-height: 1.7;
+  }
+  #invite span {
+    font-size: min(1.1vw, 17px);
+  }
+  #qr {
+    width: min(100%, 18vw);
+  }
+}
+
+#invite {
+  color: white;
+  text-decoration: none;
+}
+#graphics {
+  position: absolute;
+  inset: 34% 0 auto;
+  z-index: 5;
+  background: #080d21;
+  color: #ffdf80;
+  font-size: 3cqw;
+  padding: 3cqw;
+}
+@media (max-height: 430px) {
+  .puzzle-wrap .share {
+    margin: 0;
+  }
+  .share button {
+    min-height: 32px;
+    padding: 0.2em;
+  }
+}
+
+#next-move,
+#join,
+.solved .pad,
+.solved #hint {
+  display: none;
+}
+.solved #join,
+.solved #next-move {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+.solved #next-move {
+  background: #53edff;
+  color: #07122b;
+  margin: 0 auto 8px;
+}
+.solved output {
+  color: #64f4bd;
+}
+.solved .puzzle-grid {
+  border-color: #64f4bd;
+  box-shadow: 0 0 21px #20dfbc33;
+}

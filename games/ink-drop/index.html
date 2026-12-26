@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>星際方塊 PK · Orbit Clash</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 0 50%, #0b3048, transparent 55%),
+        radial-gradient(ellipse at 100% 50%, #391530, transparent 55%), #090c20;
+      color: white;
+      font: bold 16px system-ui;
+      text-align: center;
+      min-height: 100dvh;
+      display: grid;
+      place-content: center;
+    }
+    main {
+      width: min(98vw, 1120px, 94dvh);
+      container-type: inline-size;
+    }
+    header,
+    footer,
+    .stats {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      padding: 0 4%;
+      height: 10cqw;
+    }
+    h1 {
+      font: italic 1000 3.4cqw Arial;
+      letter-spacing: -0.16cqw;
+      margin: 0;
+    }
+    em {
+      color: #55edff;
+    }
+    small {
+      display: block;
+      letter-spacing: 0.45cqw;
+      font-size: 1.25cqw;
+      color: #a3b2d7;
+    }
+    #ink {
+      width: 40%;
+      height: auto;
+    }
+    #round {
+      font: bold 2cqw monospace;
+      letter-spacing: 0.2cqw;
+    }
+    #arena {
+      position: relative;
+      background: radial-gradient(#ffffff30 1px, transparent 1px) center/3cqw
+        3cqw;
+    }
+    #arena canvas {
+      width: 100%;
+      display: block;
+      position: relative;
+    }
+    .well {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: 36%;
+      left: 4%;
+      background:
+        linear-gradient(#ffffff09 1px, transparent 1px) 0 0/100% 6.25%,
+        linear-gradient(90deg, #ffffff09 1px, transparent 1px) 0 0/11.111% 100%,
+        #060a1c;
+      outline: 0.28cqw solid currentColor;
+      border-radius: 0.7cqw;
+      box-shadow: 0 0 3cqw color-mix(in srgb, currentColor 24%, transparent);
+    }
+    .blue {
+      color: #53edff;
+    }
+    .pink {
+      color: #ff689e;
+    }
+    .well.pink {
+      left: 60%;
+    }
+    .stats {
+      margin: 0 4% 1.4%;
+      font-size: 2cqw;
+    }
+    .stats div {
+      width: 39.13%;
+      display: flex;
+      align-items: center;
+      gap: 1cqw;
+    }
+    .stats b {
+      margin-left: auto;
+      font: 900 3cqw monospace;
+      color: white;
+    }
+    svg {
+      width: 4cqw;
+      fill: currentColor;
+    }
+    aside {
+      position: absolute;
+      top: 25%;
+      left: 40%;
+      width: 20%;
+      font: 900 3cqw monospace;
+      z-index: 1;
+    }
+    strong {
+      display: block;
+      font: italic 1000 6cqw Arial;
+      transform: rotate(-9deg);
+      text-shadow: 0.35cqw 0.35cqw #dc357c;
+      margin: 2cqw 0;
+    }
+    #result {
+      position: absolute;
+      top: 42%;
+      width: 100%;
+      background: #07091eee;
+      font-size: 5cqw;
+      z-index: 3;
+    }
+    footer,
+    nav {
+      justify-content: center;
+      gap: 1cqw;
+      margin-top: 2cqw;
+    }
+    button {
+      background: #1b2441;
+      color: white;
+      border: 1px solid #394569;
+      border-radius: 2em;
+      padding: 0.55em 1em;
+      font: inherit;
+      font-size: clamp(12px, 1.6cqw, 18px);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:hover,
+    button.active {
+      background: #66edff;
+      color: #101630;
+    }
+    .clean footer,
+    .clean nav {
+      display: none;
+    }
+    @media (max-aspect-ratio: 4/5) {
+      main {
+        width: 99vw;
+      }
+      header {
+        height: 22cqw;
+      }
+      .stats {
+        font-size: 2.7cqw;
+      }
+      footer {
+        margin-top: 6cqw;
+      }
+      button {
+        padding: 0.7em;
+      }
+    }
+
+    .clean main {
+      width: min(99vw, 1200px, 119dvh);
+    }
+    footer {
+      flex-wrap: wrap;
+    }
+    nav {
+      font-size: clamp(12px, 1.5cqw, 17px);
+      color: #c4cfea;
+    }
+    nav button {
+      min-width: clamp(48px, 14vw, 70px);
+      min-height: 48px;
+      margin: 3px;
+      font-size: 18px;
+    }
+    nav button:last-child {
+      background: #53edff;
+      color: #101630;
+    }
+    button:active {
+      transform: scale(0.94);
+    }
+    .preview {
+      display: grid;
+      position: absolute;
+      top: 2%;
+      width: 15%;
+      height: 19%;
+      left: 42.5%;
+      align-items: center;
+      justify-items: center;
+      border: 1px solid #ffffff22;
+      border-radius: 1.4cqw;
+      background: #090d23d9;
+      font: 900 1.5cqw monospace;
+      letter-spacing: 0.16em;
+    }
+    .preview.pink {
+      top: 79%;
+    }
+    .preview div {
+      display: grid;
+      gap: 0.22cqw;
+      height: max-content;
+    }
+    .preview i {
+      width: 2.1cqw;
+      height: 2.1cqw;
+      border-radius: 0.35cqw;
+      box-shadow:
+        inset 0 0.25cqw #ffffff45,
+        inset 0 -0.25cqw #0003;
+    }
+    .message,
+    .warning {
+      position: absolute;
+      pointer-events: none;
+      z-index: 2;
+      width: 36%;
+      text-align: center;
+      top: 32%;
+      font: 900 2.4cqw system-ui;
+      text-shadow: 0 2px 6px #000;
+      background: #070b20de;
+    }
+    .message:empty,
+    .warning:empty {
+      display: none;
+    }
+    .message {
+      animation: bloom 1.1s both;
+    }
+    .blue.message {
+      left: 4%;
+    }
+    .pink.message {
+      left: 60%;
+    }
+    .warning {
+      top: 58%;
+      writing-mode: vertical-rl;
+      white-space: nowrap;
+      text-orientation: upright;
+      width: 3.6%;
+      line-height: 3.6cqw;
+      border-radius: 1cqw;
+      padding-block: 0;
+      padding-inline: 0.6em;
+      color: #ffe178;
+      font-size: 2cqw;
+    }
+    .blue.warning { left: 0; }
+    .pink.warning { right: 0; }
+    .danger {
+      outline-color: #ff5c47;
+      box-shadow: inset 0 3cqw 5cqw #ff472954;
+    }
+    #lead {
+      font: bold 1.75cqw system-ui;
+      margin-top: 1.4cqw;
+    }
+    .urgent {
+      color: #ff9563;
+    }
+    #result small {
+      padding-bottom: 1.5cqw;
+      color: #ffe178;
+      font-size: 2cqw;
+    }
+    #pause {
+      position: absolute;
+      top: 41%;
+      width: 100%;
+      background: #090d23ee;
+      font-size: 4cqw;
+      z-index: 4;
+    }
+    @keyframes bloom {
+      0% {
+        transform: scale(0.8);
+      }
+      15%,
+      65% {
+        transform: scale(1);
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-2cqw);
+      }
+    }
+    @media (max-width: 600px) {
+      main {
+        width: 99vw;
+      }
+      .keys {
+        display: none;
+      }
+      header {
+        height: 19cqw;
+      }
+      h1 {
+        font-size: 4cqw;
+      }
+      #round,
+      .stats b {
+        font-size: 3.3cqw;
+      }
+      small,
+      .preview,
+      #lead {
+        font-size: 2.4cqw;
+        letter-spacing: 0;
+      }
+      .message,
+      .warning {
+        font-size: 3cqw;
+      }
+      footer button {
+        min-height: 44px;
+        padding: 0.65em;
+      }
+      footer {
+        padding: 0 3vw;
+        gap: 6px;
+      }
+      nav {
+        padding: 2vw;
+        font-size: 14px;
+      }
+      nav button {
+        min-width: 15vw;
+        margin: 2px;
+        padding: 0.55em;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .message {
+        animation: none;
+      }
+    }
+    #guess {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1cqw;
+      margin-top: 1cqw;
+      font-size: clamp(12px, 1.5cqw, 18px);
+    }
+    #guess[hidden],
+    .clean #guess {
+      display: none;
+    }
+    #guess button:disabled {
+      cursor: default;
+      opacity: 0.65;
+    }
+    #guess button[aria-pressed='true'] {
+      opacity: 1;
+      outline: 2px solid #ffe178;
+    }
+    #guess button:hover {
+      color: #101630;
+    }
+    @media (max-width: 600px) {
+      #guess {
+        flex-wrap: wrap;
+      }
+      #guess span {
+        width: 100%;
+      }
+      #guess button {
+        min-height: 44px;
+      }
+    }
+    @media (min-width: 601px) {
+      main {
+        width: min(98vw, 1120px, calc(100dvh - 62px));
+      }
+      body.play main {
+        width: min(98vw, 1120px, calc(100dvh - 106px));
+      }
+      body.clean main {
+        width: min(99vw, 1200px, 119dvh);
+      }
+    }
+
+    nav button:last-of-type {
+      background: #53edff;
+      color: #101630;
+    }
+    .record {
+      display: none;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.5;
+      background:
+        radial-gradient(circle at 31% 64%, #a3d7ff 0.7px, transparent 1px) 0
+          0/127px 163px,
+        radial-gradient(circle at 22% 16%, #ffffff6e 0.8px, transparent 1.2px) 0
+          0/73px 79px,
+        radial-gradient(circle at 88% 36%, #fff 1px, transparent 1.5px) 0
+          0/217px 279px;
+    }
+    @media (min-aspect-ratio: 8/5) and (min-height: 540px) {
+      .record {
+        display: block;
+        position: absolute;
+        top: 11%;
+        width: 21%;
+        font: 900 2.6cqw monospace;
+        border-top: 0.25cqw solid currentColor;
+        padding: 2cqw 0;
+        background: linear-gradient(#ffffff09, transparent);
+        border-radius: 1.5cqw;
+      }
+      .record.blue {
+        right: 104%;
+      }
+      .record.pink {
+        left: 104%;
+      }
+      .record svg {
+        width: 8cqw;
+        margin: 1cqw auto 2cqw;
+        display: block;
+        filter: drop-shadow(0 0 1.4cqw currentColor);
+      }
+      .record small {
+        margin: 2cqw 0 0.4cqw;
+        font: 700 1.6cqw system-ui;
+        letter-spacing: 0.2cqw;
+      }
+      .record b {
+        font: 900 3.4cqw monospace;
+        color: white;
+      }
+      .clean .record {
+        display: none;
+      }
+    }
+    @media (min-aspect-ratio: 17/10) and (max-height: 539px) {
+      body:not(.clean) main,
+      body.play:not(.clean) main {
+        width: 110dvh;
+      }
+      footer,
+      nav,
+      #guess {
+        position: fixed;
+        width: calc((100vw - 110dvh) / 2);
+        margin: 0;
+        padding: 1vw;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 12px;
+      }
+      footer {
+        left: 0;
+        flex-direction: column;
+        gap: 3px;
+      }
+      footer button {
+        padding: 4px 9px;
+        font-size: 12px;
+        min-height: min(11dvh, 40px);
+      }
+      nav,
+      #guess {
+        right: 0;
+        line-height: 1.6;
+      }
+      nav button {
+        min-width: 40%;
+        margin: 2px;
+        padding: 4px;
+        min-height: 43px;
+      }
+      nav .keys,
+      body:not(.play) nav {
+        display: none;
+      }
+      #guess {
+        flex-direction: column;
+      }
+      #guess span {
+        font-size: 12px;
+      }
+      #guess button {
+        min-height: 42px;
+      }
+      #time,
+      #wins {
+        font-size: 4cqw;
+      }
+      .preview,
+      small,
+      #lead {
+        font-size: 2.3cqw;
+        letter-spacing: 0;
+      }
+    }
+
+    #result button {
+      margin: 0 0 1.2cqw;
+      display: inline-block;
+      vertical-align: middle;
+      font-size: clamp(12px, 1.7cqw, 20px);
+      border-color: #ffe578;
+      color: #ffe578;
+      background: #1a1934;
+    }
+    #replay,
+    .replaying #ink,
+    .replaying #result {
+      display: none;
+    }
+    .replaying #replay {
+      display: block;
+      position: relative;
+      min-width: 42%;
+      font-size: 2.1cqw;
+      background: #101631;
+      border-radius: 1cqw;
+      border: 0;
+      overflow: hidden;
+      padding: 0.3em 0;
+    }
+    #replay:before {
+      content: '↻  慢動作回放  ·  點此跳過';
+      display: block;
+      color: #ffe578;
+      font-size: 1.65cqw;
+      letter-spacing: 0.12em;
+    }
+    #replay:after {
+      content: '';
+      height: 0.32cqw;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      background: currentColor;
+      width: var(--progress);
+    }
+    @media (max-width: 600px) {
+      .replaying #replay {
+        font-size: 2.8cqw;
+      }
+      #replay:before {
+        font-size: 2.2cqw;
+        letter-spacing: 0;
+      }
+    }
+
+    #try {
+      font-size: clamp(11px, 1.45cqw, 17px);
+      color: #ffea87;
+      border-color: #ffdd7666;
+      margin-top: 0.5cqw;
+      padding: 0.28em 1em;
+    }
+    #try:hover {
+      background: #665517;
+    }
+    .clean #try {
+      display: none;
+    }
+    dialog {
+      padding: clamp(12px, 3vh, 32px);
+      color: white;
+      background: #0c132c;
+      border: 1px solid #4f648d;
+      border-radius: 22px;
+      max-width: 96vw;
+      max-height: 97dvh;
+    }
+    dialog::backdrop {
+      background: #020518dc;
+      backdrop-filter: blur(5px);
+    }
+    .puzzle-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(16, 1fr);
+      aspect-ratio: 9/16;
+      width: min(50vw, 36dvh);
+      gap: 1px;
+      background: #18243c;
+      border: 2px solid #56e4ff;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .puzzle-grid i {
+      background: #080f23;
+    }
+    .puzzle-grid .solid,
+    .puzzle-grid .hint {
+      border-radius: 12%;
+      box-shadow:
+        inset 0 2px #fff5,
+        inset 0 -2px #0005;
+    }
+    .puzzle-grid .ghost {
+      opacity: 0.35;
+    }
+    .puzzle-grid .hint {
+      outline: 2px solid #ffe578;
+      outline-offset: -2px;
+    }
+    .puzzle-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3vw;
+    }
+    .puzzle-wrap small {
+      font-size: 14px;
+      letter-spacing: 0.1em;
+    }
+    .puzzle-wrap output {
+      display: block;
+      margin: 12px auto;
+      color: #ffe578;
+      font-size: 14px;
+    }
+    .puzzle-wrap h2 {
+      margin: 8px auto;
+      font-size: clamp(20px, 3vw, 32px);
+    }
+    .puzzle-wrap p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: #b5c2df;
+    }
+    .puzzle-wrap button {
+      font-size: 15px;
+      min-height: 44px;
+      padding: 0.5em 0.8em;
+    }
+    .pad {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .pad button {
+      min-width: 45px;
+      font-size: 18px;
+      padding: 0.4em;
+    }
+    .pad button:last-child {
+      background: #53edff;
+      color: #101630;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      .puzzle-wrap {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .puzzle-grid {
+        width: min(51vw, 30dvh);
+      }
+      .puzzle-wrap p {
+        display: none;
+      }
+      .puzzle-wrap h2 {
+        margin: 3px;
+      }
+      .puzzle-wrap output {
+        margin: 6px;
+      }
+      .pad {
+        margin-bottom: 7px;
+      }
+      .puzzle-wrap button {
+        padding: 0.38em;
+      }
+    }
+    @media (max-height: 450px) {
+      .puzzle-wrap p {
+        display: none;
+      }
+    }
+
+    @keyframes charge {
+      50% {
+        transform: translateX(12%) rotate(9deg) scale(1.15);
+      }
+    }
+    @keyframes jump {
+      40% {
+        transform: translateY(-18%) scaleY(1.12);
+      }
+      75% {
+        transform: scaleY(0.88);
+      }
+    }
+    @keyframes nervous {
+      25% {
+        transform: translateX(4%);
+      }
+      75% {
+        transform: translateX(-4%);
+      }
+    }
+    .pilot .badge path { display: none; }
+    .pilot[data-pose='attack'] .bolt,
+    .pilot[data-pose='counter'] .bolt,
+    .pilot[data-pose='counter'] .shield,
+    .pilot[data-pose='block'] .shield { display: inline; }
+    .pilot[data-pose='counter'] .shield { transform: translateX(-32px); }
+    .pilot[data-pose='danger'] .eyes { stroke: #ffda63; }
+    .pilot[data-pose='win'] .eyes { stroke: white; }
+    .reaction {
+      height: 2.2cqw;
+      color: #ffe578;
+      font: 900 1.9cqw system-ui;
+      letter-spacing: .12em;
+    }
+    svg[data-pose='loss'] {
+      opacity: 0.6;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      svg[data-pose='counter'],
+      svg[data-pose='attack'] {
+        animation: charge 0.4s ease-out;
+      }
+      .pink svg[data-pose='counter'],
+      .pink svg[data-pose='attack'] {
+        scale: -1 1;
+      }
+      svg[data-pose='block'],
+      svg[data-pose='win'] {
+        animation: jump 0.62s ease 2;
+      }
+      svg[data-pose='danger'] {
+        animation: nervous 0.16s linear 3;
+      }
+      .paused svg,
+      .paused .message,
+      body:has(dialog[open]) svg,
+      body:has(dialog[open]) .message {
+        animation-play-state: paused;
+      }
+    }
+  </style>
+  <link rel="stylesheet" href="./broadcast.css" />
+  <link rel="stylesheet" href="./solo.css" />
+  <main>
+    <header>
+      <div>
+        <h1>ORBIT <em>CLASH</em></h1>
+        <small>星際方塊 PK</small>
+      </div>
+      <canvas id="ink" width="800" height="180"></canvas>
+      <button id="replay" aria-label="跳過回放"></button>
+      <div class="round-box">
+        <div id="round"></div>
+        <button id="try">一手練習</button>
+      </div>
+    </header>
+    <div class="stats"></div>
+    <div id="arena">
+      <div class="well blue"></div>
+      <div class="well pink"></div>
+      <div class="record blue"></div>
+      <div class="record pink"></div>
+      <aside>
+        <small>TIME</small><span id="time"></span><strong>VS</strong
+        ><small>WINS</small>
+        <div id="wins"></div>
+        <div id="lead"></div>
+      </aside>
+      <div class="preview blue">
+        NEXT 1
+        <div></div>
+      </div>
+      <div class="preview pink">
+        NEXT 2
+        <div></div>
+      </div>
+      <div class="message blue"></div>
+      <div class="message pink"></div>
+      <div class="warning blue"></div>
+      <div class="warning pink"></div>
+      <div id="opening" hidden></div>
+      <div id="landing" aria-hidden="true"></div>
+      <div id="result" role="status"></div>
+      <div id="pause"></div>
+      <div id="graphics" role="status" hidden>正在恢復畫面，對局已暫停</div>
+    </div>
+    <section id="broadcast" aria-label="本局戰況">
+      <div class="trend">
+        <div class="trend-label">
+          <span>本局分差</span><b id="margin"></b><span id="swings"></span>
+        </div>
+        <canvas width="900" height="144" id="chart"></canvas>
+      </div>
+      <a id="invite" target="_blank" rel="noopener noreferrer">
+        <div>
+          <small id="source"></small><b id="target"></b
+          ><span>掃碼或點我挑戰</span>
+        </div>
+        <canvas id="qr" aria-label="同題挑戰 QR Code"></canvas>
+      </a>
+      <div id="rule">連消送出障礙行　·　堆頂即敗</div>
+    </section>
+    <section id="guess">
+      <button class="blue">挺 NOVA</button><span></span
+      ><button class="pink">挺 PULSE</button>
+    </section>
+    <footer>
+      <button>自動對戰</button><button>單人挑戰</button><button>雙人 PK</button
+      ><button>暫停</button><button>全螢幕</button
+      ><button id="sound">音效關</button>
+    </footer>
+    <section id="level" aria-label="單人難度" hidden>
+      <div id="options"></div>
+      <div id="personal"></div>
+    </section>
+    <nav></nav>
+  </main>
+  <dialog id="challenge" aria-labelledby="objective">
+    <div class="puzzle-wrap">
+      <div class="puzzle-grid"></div>
+      <div>
+        <small></small>
+        <h2 id="objective"></h2>
+        <output></output>
+        <p>← → 移動　↑ 旋轉　↓ 下移<br />空白鍵直落 · 不限時間，原局已暫停</p>
+        <div class="pad"></div>
+        <div class="after-move">
+          <button id="next-move">挑戰三關</button>
+          <button id="join">挑戰電腦 · 60 秒</button>
+        </div>
+        <button id="hint">看落點</button> <button id="retry">重試</button>
+        <button id="back">回到對戰</button>
+        <div class="share">
+          <button id="copy">複製同題連結</button
+          ><input id="link" aria-label="同題連結" readonly hidden />
+        </div>
+      </div>
+    </div>
+  </dialog>
+  <script type="module" src="./main.js"></script>
+</html>
