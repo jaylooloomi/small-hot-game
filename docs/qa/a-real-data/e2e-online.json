@@ -1,0 +1,39 @@
+{
+  "portalCardHref": "/games/pawty-crasher/",
+  "catSwitchSkinDisplay": "none",
+  "catStartTitle": "喵的破壞王",
+  "snackStartTitle": "上課偷吃零食",
+  "snackSwitchSkinDisplay": "inline-block",
+  "round1": {
+    "fps": 17.3,
+    "seconds": 10
+  },
+  "result1": {
+    "damage": "4 片",
+    "percentileBanner": "🏆 個人最佳 4 片",
+    "countryStripPresent": false,
+    "buttons": [
+      "再偷吃一節",
+      "📸 下載戰績圖",
+      "🔗 一鍵分享"
+    ]
+  },
+  "toastAfterCopy": "已複製戰績文案！",
+  "toastAfterCard": "已下載 9:16 戰績圖！",
+  "snackRedirectUrl": "/games/snack-sneak/",
+  "snackViaQueryTitle": "上課偷吃零食",
+  "snackViaQuerySwitchDisplay": "inline-block",
+  "api": [
+    "OPTIONS http://localhost:8787/api/event",
+    "POST http://localhost:8787/api/event",
+    "OPTIONS http://localhost:8787/api/score",
+    "POST http://localhost:8787/api/score",
+    "  -> score 204 ",
+    "  -> score 200 {\"verified\":true,\"skinId\":\"snack\",\"score\":4,\"rawScore\":4,\"itemsCompleted\":3,\"endReason\":\"caught\",\"closeCalls\":0,\"percentile\":null,\"percentileMode\":\"none\",\"countryAverages\":{}}",
+    "POST http://localhost:8787/api/event",
+    "OPTIONS http://localhost:8787/api/event",
+    "POST http://localhost:8787/api/event",
+    "OPTIONS http://localhost:8787/api/event"
+  ],
+  "errors": []
+}
