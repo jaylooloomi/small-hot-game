@@ -1,4 +1,4 @@
-import { rngFor, shuffled } from './levels';
+import { BUBBLE_COUNT, rngFor, shuffled } from './levels';
 
 export type ShellShape = 'pad' | 'bear' | 'frog' | 'cat' | 'dino' | 'bunny' | 'robot';
 export type Mood = 'day' | 'sunset' | 'night';
@@ -9,6 +9,10 @@ export interface ShellDesign {
   body: number;
   silicone: number;
   accent: number;
+  /** 十顆泡泡各自的顏色；單色機全部等於 silicone */
+  bubbles: readonly number[];
+  /** 多色機改用白光 LED，亮暗才不會跟泡泡本色混淆 */
+  multi: boolean;
   /** 機身比例的小亂數，-1..1 */
   widthJitter: number;
   heightJitter: number;
@@ -37,12 +41,34 @@ const PALETTES: readonly (readonly [number, number, number])[] = [
   [0xcdb8f2, 0x8be0c0, 0x9a7ee0],
   [0xfff3df, 0xe8536b, 0xc93a55],
   [0x5cb8a7, 0xfff0a8, 0x2f8a7b],
+  [0xd64550, 0xffe3b8, 0x8f2430],
+  [0x2f6fd0, 0xff9d4d, 0xf2f4f8],
+  [0xf7f3e8, 0x6b8df0, 0xf2b632],
+  [0x6b4bb5, 0xffc94a, 0xff7fb0],
+  [0xffb84d, 0x4a8f5c, 0x8a4b22],
+  [0x25262e, 0xff5f7a, 0xe8e8ee],
+  [0xb7e07a, 0xa066d8, 0x5f9a35],
+  [0xf4a7a0, 0x3fa7a0, 0xfff0e0],
 ];
 
 const CLOTHS: readonly (readonly [string, string])[] = [
   ['#f0ede8', '#9a9a9c'], ['#fbf1e2', '#d9a679'], ['#eef4f2', '#7fa8a1'],
   ['#fdeeee', '#d98f97'], ['#eaf0f7', '#7d97bb'], ['#f5f2e4', '#a9b07a'],
 ];
+
+/** 多色機的泡泡色：刻意偏深，讓亮起來的白光一眼可辨。 */
+const MULTI = [0xb8283a, 0xc2571a, 0x9a7a10, 0x3f8a2e, 0x1f8577, 0x2467b5, 0x4a3fae, 0x8a339c, 0xb32b74, 0x7a4a2a];
+const WHITE_LED: LedPair = { hue: 50, core: 0xfffbe8, rim: 0xffe9a0 };
+
+type BubbleStyle = 'solid' | 'rainbow' | 'rows' | 'checker';
+const STYLES: readonly BubbleStyle[] = ['solid', 'rainbow', 'solid', 'rows', 'solid', 'checker'];
+
+function bubbleColors(style: BubbleStyle, silicone: number, seed: number, index: number): number[] {
+  if (style === 'solid') return Array<number>(BUBBLE_COUNT).fill(silicone);
+  const c = shuffled(MULTI, rngFor(seed, 8, index));
+  if (style === 'rainbow') return c;
+  return Array.from({ length: BUBBLE_COUNT }, (_, i) => (style === 'checker' ? c[i % 2] : c[i < 3 ? 0 : i < 7 ? 1 : 2]));
+}
 
 const LEDS: readonly LedPair[] = [
   { hue: 12, core: 0xff7a1a, rim: 0xff1e08 },
@@ -67,8 +93,8 @@ export function hueDistance(a: number, b: number): number {
 }
 
 /** LED 一定挑跟矽膠底色反差夠大的顏色，亮／暗才一眼分得出來。 */
-export function ledFor(silicone: number, roll: number, classic: boolean): LedPair {
-  if (classic) return LEDS[0];
+export function ledFor(silicone: number, roll: number, multi: boolean): LedPair {
+  if (multi) return WHITE_LED;
   const base = hueOf(silicone);
   const options = LEDS.filter((l) => hueDistance(l.hue, base) >= 50);
   return options[Math.min(options.length - 1, Math.floor(roll * options.length))];
@@ -80,7 +106,7 @@ export function trapLedFor(led: LedPair): LedPair {
 }
 
 /** 洗牌袋：每輪用完所有項目才重洗，且跨輪不連續重複。 */
-function fromBag<T>(items: readonly T[], seed: number, salt: number, index: number): T {
+export function fromBag<T>(items: readonly T[], seed: number, salt: number, index: number): T {
   const n = items.length;
   const bag = (cycle: number): T[] => shuffled(items, rngFor(seed, salt, cycle));
   const cycle = Math.floor(index / n);
@@ -90,16 +116,15 @@ function fromBag<T>(items: readonly T[], seed: number, salt: number, index: numb
   return cur[index % n];
 }
 
-export function designShell(seed: number, index: number, classicFirst: boolean): ShellDesign {
+export function designShell(seed: number, index: number): ShellDesign {
   const rng = rngFor(seed, 77, index);
-  if (classicFirst && index === 0) {
-    const [body, silicone, accent] = PALETTES[0];
-    return { shape: 'pad', body, silicone, accent, widthJitter: 0, heightJitter: 0, mood: 'day', cloth: CLOTHS[0], propSeed: seed };
-  }
+  const style = fromBag(STYLES, seed, 7, index);
   const [body, silicone, accent] = fromBag(PALETTES, seed, 1, index);
   return {
     shape: fromBag(SHAPES, seed, 2, index),
     body, silicone, accent,
+    bubbles: bubbleColors(style, silicone, seed, index),
+    multi: style !== 'solid',
     widthJitter: rng.range(-1, 1),
     heightJitter: rng.range(-1, 1),
     mood: fromBag(['day', 'sunset', 'night'] as const, seed, 3, index),

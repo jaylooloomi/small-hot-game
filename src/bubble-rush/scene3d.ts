@@ -8,9 +8,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { BUTTON_POS, BUBBLE_R, Device, buildDevice } from './device';
 import { BUBBLE_COUNT, BUBBLE_POS, LevelSpec } from './levels';
 import { PropSet, buildProps, clothTextures } from './props';
+import { HouseDesign, Look } from './houses';
+import { Room, buildRoom } from './rooms';
 import { LedPair, Mood, ShellDesign, ledFor, trapLedFor } from './shells';
 
 const REST_Y = 0.72;
+/** 機身下墊著斜架，微微朝玩家抬起，鏡頭才能壓低看到房間。 */
+const BASE_TILT = 0.3;
 const SWAP_S = 1.05;
 const PARTICLES = 260;
 
@@ -33,14 +37,14 @@ void main() {
   if (b > 0.01) {
     float w = 1.0;
     for (int i = 1; i < 20; i++) {
-      float r = sqrt(float(i) / 20.0) * 7.0 * b, a = float(i) * 2.39996;
+      float r = sqrt(float(i) / 20.0) * 2.6 * b, a = float(i) * 2.39996;
       c += texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * uPx).rgb; w += 1.0;
     }
     c /= w;
   }
   vec2 q = vUv - 0.5;
   float v = smoothstep(0.35, 0.95, length(q) * 1.25);
-  c *= 1.0 - 0.42 * v;
+  c *= 1.0 - 0.3 * v;
   c = mix(c, vec3(0.95, 0.08, 0.06), uRed * v * 0.85);
   gl_FragColor = vec4(c, 1.0);
 }`,
@@ -53,7 +57,7 @@ export type Hit = { kind: 'bubble'; index: number } | { kind: 'button'; index: n
 export class BubbleScene {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(33, 1, 0.5, 80);
+  private camera = new THREE.PerspectiveCamera(46, 1, 0.5, 80);
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
   private lens = new ShaderPass(LENS_SHADER);
@@ -65,9 +69,13 @@ export class BubbleScene {
   private device: Device | null = null;
   private props: PropSet | null = null;
   private design: ShellDesign | null = null;
-  private pending: ShellDesign | null = null;
+  private roomMood: Mood | null = null;
+  private house: HouseDesign | null = null;
+  private room: Room | null = null;
+  private pending: Look | null = null;
   private swapT = -1;
-  private led: LedPair = ledFor(0, 0, true);
+  private moving = false;
+  private led: LedPair = ledFor(0x7cc62f, 0, false);
   private trapLed: LedPair = trapLedFor(this.led);
 
   private lit = new Float32Array(BUBBLE_COUNT);
@@ -78,8 +86,8 @@ export class BubbleScene {
   private pressV = new Float32Array(BUBBLE_COUNT);
   private hold = new Float32Array(BUBBLE_COUNT);
   private btnPress = [0, 0, 0];
-  private pose = { yaw: 0, tilt: 0.08 };
-  private poseNow = { yaw: 0, tilt: 0.08 };
+  private pose = { yaw: 0, tilt: BASE_TILT };
+  private poseNow = { yaw: 0, tilt: BASE_TILT };
   private kick = new THREE.Vector2();
   private shake = 0;
   private red = 0;
@@ -126,8 +134,9 @@ export class BubbleScene {
     Object.assign(this.key.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 40 });
     this.scene.add(this.key, this.hemi, this.rig);
 
-    this.table = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ roughness: 0.92, bumpScale: 2.2 }));
+    this.table = new THREE.Mesh(new THREE.PlaneGeometry(15.5, 11.4), new THREE.MeshStandardMaterial({ roughness: 0.92, bumpScale: 2.2 }));
     this.table.rotation.x = -Math.PI / 2;
+    this.table.position.set(0, 0.03, 0.8);
     this.table.receiveShadow = true;
     this.scene.add(this.table);
 
@@ -163,27 +172,39 @@ export class BubbleScene {
     window.addEventListener('resize', () => this.resize());
   }
 
+  /** 抬起角度越大，機身中心就要越高，下緣才會剛好貼著桌面。 */
+  private get restY(): number {
+    return REST_Y + Math.sin(this.poseNow.tilt) * 2.75;
+  }
+
+  /** 搬家時的關門程度 0..1，給 DOM 的門片用。 */
+  get door(): number {
+    if (!this.moving || this.swapT < 0) return 0;
+    return THREE.MathUtils.clamp(1.9 - Math.abs(this.swapT - 0.5) * 5, 0, 1);
+  }
+
   get canvas(): HTMLCanvasElement {
     return this.renderer.domElement;
   }
 
   /** 換機：第一次直接放上桌，之後做翻轉、翻到側面的瞬間換殼。 */
-  setShell(design: ShellDesign): void {
+  setLook(look: Look): void {
     if (!this.device) {
-      this.install(design);
+      this.install(look);
       return;
     }
-    this.pending = design;
+    this.pending = look;
     this.swapT = 0;
+    this.moving = look.house.id !== this.house?.id || look.house.colors !== this.house.colors;
   }
 
-  setLevel(spec: LevelSpec, classicLed: boolean): void {
-    const target = this.pending ?? this.design;
+  setLevel(spec: LevelSpec): void {
+    const target = this.pending?.shell ?? this.design;
     if (!target) return;
-    this.led = ledFor(target.silicone, spec.ledRoll, classicLed);
+    this.led = ledFor(target.silicone, spec.ledRoll, target.multi);
     this.trapLed = trapLedFor(this.led);
-    this.pose = { yaw: spec.yaw, tilt: spec.tilt };
-    this.rainbow = spec.kind === 'boss' ? 1 : 0;
+    this.pose = { yaw: spec.yaw, tilt: spec.tilt + BASE_TILT };
+    this.rainbow = spec.kind === 'boss' && !target.multi ? 1 : 0;
   }
 
   setBubble(i: number, lit: boolean, trap: boolean, need: number): void {
@@ -268,7 +289,7 @@ export class BubbleScene {
     this.poseNow.tilt += (this.pose.tilt - this.poseNow.tilt) * k;
     this.kick.multiplyScalar(Math.exp(-dt * 13));
     if (this.swapT < 0) {
-      this.rig.position.y = REST_Y;
+      this.rig.position.y = this.restY;
       this.rig.rotation.set(-Math.PI / 2 + this.poseNow.tilt + this.kick.y, this.kick.x, this.poseNow.yaw);
     }
     this.updateBubbles(dt);
@@ -319,16 +340,16 @@ export class BubbleScene {
     const aspect = w / h;
     this.camera.aspect = aspect;
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const dist = Math.max((this.design?.shape === 'pad' ? 4.8 : 4.15) / (tanV * aspect), 4.55 / tanV);
-    const elev = THREE.MathUtils.degToRad(aspect < 0.8 ? 67 : 56);
-    this.lookAt.set(0, 0, aspect < 0.8 ? -0.6 : -0.7);
-    this.camHome.set(0, Math.sin(elev) * dist, Math.cos(elev) * dist - 0.4);
-    this.lens.uniforms.uTop.value = aspect < 0.8 ? 0.62 : 0.76;
+    const dist = Math.max((this.design?.shape === 'pad' ? 4.8 : 4.15) / (tanV * aspect), 5.3 / tanV);
+    const elev = THREE.MathUtils.degToRad(aspect < 0.8 ? 47 : 42);
+    this.lookAt.set(0, aspect < 0.8 ? 1.2 : 1.5, -1.2);
+    this.camHome.set(0, Math.sin(elev) * dist, Math.cos(elev) * dist);
+    this.lens.uniforms.uTop.value = aspect < 0.8 ? 0.74 : 0.82;
     this.lens.uniforms.uBottom.value = aspect < 0.8 ? 0.22 : 0.1;
     this.camera.updateProjectionMatrix();
   }
 
-  private install(d: ShellDesign): void {
+  private install({ shell: d, house }: Look): void {
     if (this.device) {
       this.rig.remove(this.device.group);
       this.device.dispose();
@@ -343,6 +364,16 @@ export class BubbleScene {
     this.rig.add(this.device.group);
     this.props = buildProps(d);
     this.scene.add(this.props.group);
+    if (this.house?.id !== house.id || this.house.colors !== house.colors || this.roomMood !== d.mood) {
+      if (this.room) {
+        this.scene.remove(this.room.group);
+        this.room.dispose();
+      }
+      this.house = house;
+      this.roomMood = d.mood;
+      this.room = buildRoom(house, d.mood, d.propSeed);
+      this.scene.add(this.room.group);
+    }
 
     const mat = this.table.material;
     mat.map?.dispose();
@@ -362,7 +393,7 @@ export class BubbleScene {
     this.hemi.intensity = m.hemiI;
     this.scene.environmentIntensity = m.env;
     this.scene.background = new THREE.Color(m.bg);
-    this.scene.fog = new THREE.Fog(m.bg, 24, 60);
+    this.scene.fog = new THREE.Fog(m.bg, 40, 90);
     this.renderer.toneMappingExposure = m.exposure;
   }
 
@@ -376,7 +407,7 @@ export class BubbleScene {
     }
     // 前半翻到背面、後半由背面翻回正面；換殼發生在看不到泡泡的那一刻
     const e = t * t * (3 - 2 * t);
-    this.rig.position.y = REST_Y + Math.sin(t * Math.PI) * 3.4;
+    this.rig.position.y = this.restY + Math.sin(t * Math.PI) * 3.4;
     this.rig.rotation.set(-Math.PI / 2 + this.poseNow.tilt, e * Math.PI * 2, this.poseNow.yaw);
     if (t >= 1) {
       this.swapT = -1;

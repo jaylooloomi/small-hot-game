@@ -38,6 +38,12 @@ html, body { height: 100%; overflow: hidden; background: #cfc8bd; color: var(--i
 .banner.hot { background: #d92d1c; color: #fff; }
 .banner.gold { background: #ffd23c; }
 
+.doors { position: absolute; inset: 0; overflow: hidden; }
+.doors i { position: absolute; inset: 0 50% 0 0; background: #7a4a2b linear-gradient(90deg, #0000 92%, #0004); border: 14px solid #5d361e; transform: translateX(calc(var(--open) * -101%)); }
+.doors i + i { inset: 0 0 0 50%; transform: translateX(calc(var(--open) * 101%)); }
+.doors i::after { content: ''; position: absolute; top: 50%; right: 14px; width: 26px; height: 26px; border-radius: 50%; background: #f0c04a; box-shadow: 0 3px 0 #0005; }
+.doors i + i::after { right: auto; left: 14px; }
+.doors b { position: absolute; left: 50%; top: 34%; translate: -50% 0; padding: 10px 26px; border-radius: 14px; background: var(--paper); font-size: clamp(28px, 7vw, 46px); font-weight: 900; white-space: nowrap; opacity: calc(1 - var(--open) * 2); }
 .combo { position: absolute; left: 50%; bottom: 5%; translate: -50% 0; opacity: 0; transition: opacity 0.2s; display: flex; align-items: baseline; gap: 6px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #0006, 0 0 12px #0005; }
 .combo.on { opacity: 1; }
 .combo b { font-size: 54px; line-height: 1; font-variant-numeric: tabular-nums; }

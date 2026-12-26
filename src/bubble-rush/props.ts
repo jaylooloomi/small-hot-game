@@ -39,7 +39,7 @@ export function clothTextures(cloth: readonly [string, string]): { map: THREE.Ca
   const tex = (c: HTMLCanvasElement): THREE.CanvasTexture => {
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(12, 12);
+    t.repeat.set(2.6, 1.9);
     t.anisotropy = 8;
     return t;
   };
@@ -147,19 +147,16 @@ export function buildProps(design: ShellDesign): PropSet {
     }
   };
 
-  // 背後：兩台別款泡泡機＋一個盒子，對應影片背景
-  const rivals = [designShell(design.propSeed, 1, false), designShell(design.propSeed, 2, false)];
+  // 背後：兩台別款泡泡機，對應影片背景
+  const rivals = [designShell(design.propSeed, 1), designShell(design.propSeed, 2)];
   rivals.forEach((r, i) => {
     const toy = buildDevice({ ...r, shape: r.shape === 'bunny' ? 'bear' : r.shape });
     toy.group.rotation.set(-Math.PI / 2 + 0.16, 0, rng.range(-0.14, 0.14));
-    toy.group.position.set((i ? 1 : -1) * 4.4 + rng.range(-0.3, 0.3), 1.0, -8.6 + rng.range(-0.3, 0.3));
-    toy.group.scale.setScalar(0.92);
+    toy.group.position.set((i ? 1 : -1) * 6.3 + rng.range(-0.2, 0.2), 0.6, -5.1 + rng.range(-0.15, 0.15));
+    toy.group.scale.setScalar(0.42);
     group.add(toy.group);
     owned.push(toy);
   });
-  const box = put(group, new RoundedBoxGeometry(9.5, 0.6, 1.1, 3, 0.06), std(pick(), 0.6, 0.1), rng.range(-1, 1), 0.31, -5.05);
-  box.rotation.y = rng.range(-0.05, 0.05);
-  put(box, new THREE.BoxGeometry(9.3, 0.34, 0.02), std(0xffffff, 0.8, 0), 0, 0, 0.55);
 
   const kinds = shuffled([duck, mug, candies, dice, donut, plant, pencils], rng);
   const slots: readonly (readonly [number, number])[] = [[-6.9, -1.6], [6.9, -1.4], [-6.5, 3.4], [6.6, 3.6], [-2.8, 6.3], [2.9, 6.5], [-9.6, 1.0]];

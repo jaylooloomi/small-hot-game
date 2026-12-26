@@ -64,7 +64,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       'zh-TW': {
         title: '啵啵快手機',
         description:
-          '亮哪顆按哪顆！十顆矽膠泡泡、七種玩法，每一關燈型都重新洗牌，每三關整台機器翻面換一隻。想放空也能切紓壓模式，或讓它自己一直玩。',
+          '亮哪顆按哪顆！十顆矽膠泡泡、七種玩法，每一關燈型都重新洗牌。每次進場都換一間房子和一台新配色的機器，老厝、和室、太空艙、鬼屋都有。想放空也能切紓壓模式，或讓它自己一直玩。',
         playLabel: '用瀏覽器玩',
         howToLabel: '玩法說明',
         howToSteps: [
@@ -77,7 +77,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       en: {
         title: 'Pop Rush',
         description:
-          'If it lights up, pop it! Ten squishy bubbles, seven level types, and a freshly shuffled pattern every level. The whole machine flips into a new one every three levels. Play it, chill with it, or let it play itself.',
+          'If it lights up, pop it! Ten squishy bubbles, seven level types, and a freshly shuffled pattern every level. Every visit opens in a different house with a new machine in new colours. Play it, chill with it, or let it play itself.',
         playLabel: 'Play Now',
         howToLabel: 'How to Play',
         howToSteps: [
@@ -90,7 +90,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: 'ぷちぷちラッシュ',
         description:
-          '光ったら押す！10個のぷにぷにバブルと7種類の遊び方。毎レベル配置がシャッフルされ、3レベルごとに本体ごと別のマシンに変身します。のんびりモードや自動プレイも。',
+          '光ったら押す！10個のぷにぷにバブルと7種類の遊び方。毎レベル配置がシャッフルされ、遊ぶたびに違う家と新しい色のマシンが登場します。のんびりモードや自動プレイも。',
         playLabel: 'ブラウザで遊ぶ',
         howToLabel: '遊び方',
         howToSteps: [
@@ -103,7 +103,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ko: {
         title: '뽁뽁 러시',
         description:
-          '불이 켜지면 눌러요! 말랑한 버블 10개와 7가지 방식, 매 단계 새로 섞이는 패턴. 3단계마다 기계가 통째로 뒤집혀 새 모델로 바뀝니다. 힐링 모드와 자동 플레이도 있어요.',
+          '불이 켜지면 눌러요! 말랑한 버블 10개와 7가지 방식, 매 단계 새로 섞이는 패턴. 들어올 때마다 다른 집과 새로운 색의 기계가 나옵니다. 힐링 모드와 자동 플레이도 있어요.',
         playLabel: '브라우저로 플레이',
         howToLabel: '플레이 방법',
         howToSteps: [

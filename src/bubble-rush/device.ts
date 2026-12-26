@@ -332,12 +332,12 @@ export function buildDevice(design: ShellDesign): Device {
   [lip, ...rings].forEach((g) => g.dispose());
 
   const domeGeo = domeGeometry(BUBBLE_R, DOME_H);
-  const domes = BUBBLE_POS.map(([x, y]) => {
+  const domes = BUBBLE_POS.map(([x, y], i) => {
     const u: DomeUniforms = {
       uLit: { value: 0 }, uFlash: { value: 0 }, uMark: { value: 0 },
       uCore: { value: new THREE.Color() }, uRim: { value: new THREE.Color() }, uBleed: { value: new THREE.Color(0, 0, 0) },
     };
-    const m = mesh(domeGeo, domeMaterial(design.silicone, u));
+    const m = mesh(domeGeo, domeMaterial(design.bubbles[i], u));
     m.position.set(x, y, PANEL_Z - 0.01);
     return { mesh: m, u };
   });

@@ -3,11 +3,12 @@ import { generateSeed } from '../engine/prng';
 import { BubbleAudio } from './audio';
 import { BUBBLE_COUNT, BUBBLE_KEYS, LevelKind } from './levels';
 import { BubbleScene } from './scene3d';
-import { designShell } from './shells';
+import { designLook, freshSeed, lookKey } from './houses';
 import { BubbleSimulation, GameMode, MAX_LIVES, SimEvent, multiplierFor } from './simulation';
 
 const BEST_LEVEL_KEY = 'pawty_best_bubble';
 const BEST_SCORE_KEY = 'pawty_best_bubble_score';
+const LAST_LOOK_KEY = 'bubble_rush_last_look';
 const MUTE_KEY = 'bubble_rush_muted';
 
 const KIND_TEXT: Record<LevelKind, readonly [string, string]> = {
@@ -48,9 +49,10 @@ document.getElementById('bubble-ui')!.innerHTML = `
   </header>
   <div class="banner" id="banner" role="status"><em></em><strong></strong><span></span></div>
   <div class="combo" id="combo"><b></b><span>連擊</span><i></i></div>
+  <div class="doors" id="doors" aria-hidden="true" hidden><i></i><i></i><b id="door-name"></b></div>
   <div class="floats" id="floats" aria-hidden="true"></div>
   <section class="title" id="title">
-    <div class="logo"><h1>啵啵快手機</h1><p>亮哪顆，按哪顆。每一關都重新洗牌。</p></div>
+    <div class="logo"><h1>啵啵快手機</h1><p>亮哪顆，按哪顆。每次進場換一間房子。</p></div>
     <div class="menu">
       <button class="big" data-mode="challenge"><b>開始挑戰</b><span>三顆心，看你撐到第幾關</span></button>
       <div class="pair">
@@ -73,7 +75,7 @@ document.getElementById('bubble-ui')!.innerHTML = `
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const el = {
   level: $('h-level'), score: $('h-score'), lives: $('h-lives'), time: $('h-time'), banner: $('banner'), combo: $('combo'),
-  floats: $('floats'), title: $('title'), sheet: $('sheet'), sheetGo: $('s-go'), debug: $('debug'),
+  floats: $('floats'), title: $('title'), sheet: $('sheet'), doors: $('doors'), doorName: $('door-name'), sheetGo: $('s-go'), debug: $('debug'),
 };
 
 const qualityParam = q.get('q');
@@ -85,11 +87,21 @@ let seed = 1;
 let attract = true;
 let paused = false;
 let runs = 0;
+let lastLook = readLastLook();
+let houseName = '';
 let lastTick = 99;
 let shownScore = 0;
 let bannerMs = 0;
 
 audio.setMuted(store(MUTE_KEY) === 1);
+
+function readLastLook(): string {
+  try {
+    return localStorage.getItem(LAST_LOOK_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
@@ -100,7 +112,14 @@ function begin(mode: GameMode, asAttract = false): void {
   paused = false;
   shownScore = 0;
   lastTick = 99;
-  seed = seedParam > 0 && runs === 0 ? seedParam : generateSeed();
+  // 每次進場都跟上一次不同；上次的外觀存在本機，重新整理也不會撞
+  seed = seedParam > 0 && runs === 0 ? seedParam : freshSeed(generateSeed, lastLook);
+  lastLook = lookKey(seed);
+  try {
+    localStorage.setItem(LAST_LOOK_KEY, lastLook);
+  } catch {
+    // 不能存就只在這次開啟期間避免重複
+  }
   el.title.hidden = !attract;
   el.sheet.hidden = true;
   document.body.dataset.mode = attract ? 'attract' : mode;
@@ -184,18 +203,19 @@ function handle(e: SimEvent): void {
   switch (e.type) {
     case 'level': {
       const { spec } = e;
-      // 第一次玩一定先給影片裡那台白綠色手把，之後每局從隨機機型開始
-      const classic = runs === 0 && spec.shellIndex === 0;
       if (e.swapShell) {
-        scene.setShell(designShell(seed, spec.shellIndex, runs === 0));
+        const look = designLook(seed, spec.shellIndex);
+        houseName = look.house.name;
+        setText(el.doorName, houseName);
+        scene.setLook(look);
         if (!quiet && spec.level > 1) audio.flip();
       }
-      scene.setLevel(spec, classic);
+      scene.setLevel(spec);
       audio.setGroove(seed, spec.shellIndex, spec.level);
       lastTick = 99;
       if (!quiet) {
         const [name, note] = KIND_TEXT[spec.kind];
-        showBanner(`第 ${spec.level} 關`, name, note, (e.swapShell ? 1500 : 750) + spec.showMs * 0.6, spec.kind === 'boss' || spec.kind === 'trap' ? 'hot' : '');
+        showBanner(`第 ${spec.level} 關・${houseName}`, name, note, (e.swapShell ? 1500 : 750) + spec.showMs * 0.6, spec.kind === 'boss' || spec.kind === 'trap' ? 'hot' : '');
       }
       break;
     }
@@ -308,6 +328,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function syncHud(dt: number): void {
+  const door = scene.door;
+  el.doors.hidden = door <= 0;
+  el.doors.style.setProperty('--open', String(1 - door));
   // 跟遊戲時鐘走而不是 setTimeout，掉幀時提示才不會比關卡先消失
   if (bannerMs > 0 && (bannerMs -= dt * 1000) <= 0) el.banner.classList.remove('on');
   if (attract) return;
@@ -350,7 +373,7 @@ function frame(now: number): void {
 
 if (q.has('debug')) {
   el.debug.hidden = false;
-  Object.assign(window, { bubbleSim: sim, bubbleScene: scene, designShell });
+  Object.assign(window, { bubbleSim: sim, bubbleScene: scene, designLook });
 }
 begin('auto', true);
 requestAnimationFrame(frame);

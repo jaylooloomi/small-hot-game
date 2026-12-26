@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUBBLE_COUNT, LevelGenerator, countPresses, signature } from './levels';
+import { designLook, freshSeed, lookKey } from './houses';
 import { designShell, hueDistance, hueOf, ledFor, trapLedFor } from './shells';
 import { BubbleSimulation, SimEvent } from './simulation';
 
@@ -47,12 +48,11 @@ describe('bubble-rush level generator', () => {
 });
 
 describe('bubble-rush shells', () => {
-  it('starts with the machine from the video, then never repeats shape or palette back to back', () => {
-    expect(designShell(5, 0, true)).toMatchObject({ shape: 'pad', silicone: 0x7cc62f });
+  it('never repeats shape or palette back to back', () => {
     for (let seed = 1; seed < 20; seed++) {
       for (let i = 1; i < 60; i++) {
-        const a = designShell(seed, i - 1, false);
-        const b = designShell(seed, i, false);
+        const a = designShell(seed, i - 1);
+        const b = designShell(seed, i);
         expect(a.shape).not.toBe(b.shape);
         expect(a.body).not.toBe(b.body);
         expect(a.mood).not.toBe(b.mood);
@@ -62,13 +62,39 @@ describe('bubble-rush shells', () => {
 
   it('keeps LED, silicone and trap colours clearly apart', () => {
     for (let i = 0; i < 40; i++) {
-      const s = designShell(3, i, false);
+      const s = designShell(3, i);
       for (const roll of [0, 0.3, 0.6, 0.999]) {
         const led = ledFor(s.silicone, roll, false);
         expect(hueDistance(led.hue, hueOf(s.silicone))).toBeGreaterThanOrEqual(50);
         expect(hueDistance(led.hue, trapLedFor(led).hue)).toBeGreaterThanOrEqual(45);
       }
     }
+  });
+});
+
+describe('bubble-rush houses', () => {
+  it('gives every entry a new house, machine shape and machine colour', () => {
+    let n = 1;
+    let last = '';
+    const houses = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const key = lookKey(freshSeed(() => n++, last));
+      key.split('|').forEach((part, k) => expect(part).not.toBe(last.split('|')[k]));
+      houses.add(key.split('|')[0]);
+      last = key;
+    }
+    expect(houses.size).toBe(8);
+  });
+
+  it('moves house every nine levels and includes multi-coloured machines', () => {
+    const looks = Array.from({ length: 60 }, (_, i) => designLook(4, i));
+    for (let i = 3; i < 60; i++) {
+      if (i % 3 === 0) expect(looks[i].house.id).not.toBe(looks[i - 1].house.id);
+      else expect(looks[i].house).toEqual(looks[i - 1].house);
+    }
+    const multi = looks.filter((l) => l.shell.multi);
+    expect(multi.length).toBe(30);
+    expect(multi.some((l) => new Set(l.shell.bubbles).size === 10)).toBe(true);
   });
 });
 
