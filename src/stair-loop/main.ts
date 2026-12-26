@@ -11,6 +11,7 @@ import { batchStage, useDetailedGeometry } from "./rendering";
 import { createPortraits } from "./portraits";
 import { StarHunt, names, hatFor, hats, colors } from "./stars";
 import { createLake } from "./lake";
+import { createParade } from "./parade";
 import {
   climb,
   travelTime,
@@ -337,6 +338,7 @@ function penguin(i: number) {
   };
 }
 const birds = Array.from({ length: 15 }, (_, i) => penguin(i));
+const parade = createParade(scene, birds.length);
 
 // All parts use the same unit sphere. Keep articulated transforms off-scene
 // and submit just one instanced draw per render pass for the whole flock.
@@ -373,6 +375,7 @@ let count = 10,
   laps = 0,
   view = 0;
 function layout(n: number) {
+  parade.clear();
   count = T.MathUtils.clamp(n, 1, birds.length);
   birds.forEach((b, i) => {
     b.root.visible = i < count;
@@ -939,6 +942,24 @@ try {
   saved = JSON.parse(localStorage.getItem(albumKey) ?? "[]");
 } catch {}
 const hunt = new StarHunt(saved);
+let sparkling = hunt.album.size === names.length;
+const trailKey = "stair-loop.showTrail";
+try {
+  if (localStorage.getItem(trailKey) === "off") sparkling = false;
+} catch {}
+el("invite").onclick = () => {
+  layout(birds.length);
+  book.close();
+};
+el("parade").onclick = () => {
+  sparkling = !sparkling;
+  try {
+    localStorage.setItem(trailKey, sparkling ? "on" : "off");
+  } catch {}
+  parade.clear();
+  book.close();
+};
+el("route").addEventListener("click", parade.clear);
 const star = el("star"),
   notice = el("notice");
 const book = document.querySelector<HTMLDialogElement>("#book")!;
@@ -960,11 +981,15 @@ el("album").onclick = () => {
   const roster = el("roster");
   roster.replaceChildren();
   const complete = names.every((_, i) => i >= count || hunt.album.has(i));
+  el("invite").hidden = count === names.length;
+  el("parade").disabled = hunt.album.size !== names.length;
+  if (!el("parade").disabled)
+    el("parade").textContent = sparkling ? "關閉星光尾跡" : "開啟星光尾跡";
   el("guide").textContent =
     hunt.album.size === names.length
       ? "全員到齊！十五顆幸運星都收集到了。"
       : complete
-        ? "目前的隊員已集滿，按 ＋ 讓新企鵝加入。"
+        ? "目前隊員已集滿，按「全員出場」讓其他企鵝加入。"
         : "沙盒裡偶爾有星星落在帽子上，點星星或企鵝就能收集。";
   const faces = portraits();
   names.forEach((name, i) => {
@@ -996,12 +1021,18 @@ function collect(id: number) {
     localStorage.setItem(albumKey, JSON.stringify([...hunt.album]));
   } catch {}
   updateBadge();
+  if (!known && hunt.album.size === names.length) {
+    sparkling = true;
+    burst = 0;
+  }
   feedbackTime = 2.5;
   message = known
     ? names[id] + " 向你揮手！"
     : hunt.album.size === names.length
-      ? "★ 十五隻全員到齊！"
-      : "★ 集到" + names[id] + "！ " + hunt.album.size + " / 15";
+      ? "★ 全員到齊！解鎖星光尾跡"
+      : names.every((_, i) => i >= count || hunt.album.has(i))
+        ? "★ 本隊集滿！到圖鑑按「全員出場」"
+        : "★ 集到" + names[id] + "！ " + hunt.album.size + " / 15";
   birds[id].wave = 2.5;
   star.hidden = true;
   return true;
@@ -1277,6 +1308,8 @@ renderer.setAnimationLoop(() => {
       ? sphere
       : overviewSphere;
   syncFlock();
+  if (sparkling && !s) parade.draw(birds, count, dt, camera);
+  else parade.clear();
   effects(seconds);
   lake(paused ? 0 : seconds, camera, !!s);
   camera.updateMatrixWorld();

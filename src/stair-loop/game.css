@@ -247,6 +247,22 @@ body:not(.playing) #game,
   font-size: 13px;
   line-height: 1.5;
 }
+.albumActions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.albumActions button {
+  flex: 1;
+  background: #ffce53;
+  padding: 10px 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.albumActions button:disabled {
+  background: #dcebf1;
+  cursor: default;
+}
 #roster {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -333,7 +349,19 @@ body:not(.playing) #game,
     gap: 5px;
   }
 }
-@media (max-height: 610px) {
+@media (max-height: 725px) {
+  #roster {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  #roster button {
+    padding: 5px 1px;
+    font-size: 12px;
+  }
+  #roster .collected::before {
+    font-size: 12px;
+    left: 1px;
+  }
   #roster canvas {
     width: 42px;
   }
