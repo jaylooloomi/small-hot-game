@@ -7,11 +7,13 @@
 > - 🍪 **上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/vtuber-playbox/games/snack-sneak/
 > - 🚛 **垃圾車等等我（Wait Up, Trash Truck!）**：https://jaylooloomi.github.io/vtuber-playbox/games/stair-drop/
 > - 🧰 **2am VTuber 直播配件庫**：https://github.com/jaylooloomi/vtuber-kit
+> - 🪵 **木軌彈珠沙盒（Marble Loop）**：https://jaylooloomi.github.io/vtuber-playbox/games/marble-loop/
 
 採用 **Vite 多頁（MPA）獨立打包架構** 的免費網頁小遊戲大廳（首頁零 Three.js 秒開，各遊戲擁有獨立 URL、獨立 OG 分享圖與自由技術棧，可隨時擴充全新玩法作品）：
 
 - **喵的破壞王／貓的復仇（Paw-ty Crasher）**：你是貓，趁主人背對時把桌上東西通通推下去！（主打 3D 寫實旗艦作 — 整合 3D 地板破碎特寫 PiP、懶載入 Rapier 3D 物理、54 骨女主人與 2-Bone IK 三種嚕貓懲罰）
 - **上課偷吃零食（Snack Sneak）**：老師轉身寫黑板時偷吃零食，咬太大聲會被抓！（系列第二作 — 附即時咀嚼噪音條）
+- **木軌彈珠沙盒（Marble Loop）**：永遠跑不停的胡桃木彈珠機，每圈都有些微亂數（純 Three.js、程式建模、實心木料著色器）。網址參數：`?clean=1` 隱藏介面（直播背景用）、`?balls=1–14`、`?random=0–100`、`?seed=數字` 重現同一場
 
 詳細做法見 [docs/product-brief.md](docs/product-brief.md) 與 [docs/game-spec-cat.md](docs/game-spec-cat.md)。
 
@@ -62,6 +64,7 @@ src/
   skins/
     cat/                       # 第一款「喵的破壞王」（含 floorShatterSystem.ts 地板破碎 PiP 與 2-Bone IK）
     snack/                     # 第二款「上課偷吃零食」（教室場景、老師、零食與咀嚼噪音條）
+  marble-loop/                 # 木軌彈珠沙盒（layout 機構幾何、simulation 物理、scene3d 畫面）
   ui/                          # 程式化音效、9:16 分享戰績圖、排名驗證介面
 worker/                        # Cloudflare Workers + D1 分數重播驗算與 Origin 檢查 API
 ```
