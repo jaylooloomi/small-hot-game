@@ -164,6 +164,46 @@ async function run() {
 
     await page.locator('header button').nth(2).tap();
     await tap('#coat');
+    await page.locator('#tray button').nth(4).tap();
+    async function pen(type, y, force) {
+      await client.send('Input.dispatchMouseEvent', {
+        type,
+        x: 180,
+        y,
+        pointerType: 'pen',
+        force,
+        button: type === 'mouseMoved' ? 'none' : 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+      });
+    }
+    await pen('mousePressed', 205, 0.04);
+    for (let i = 1; i <= 12; i++)
+      await pen('mouseMoved', 205 + i * 10, 0.04 + i * 0.08);
+    await pen('mouseReleased', 325, 0);
+    const stroke = await glass();
+    const widths = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(
+        new Blob([data], { type: 'image/png' }),
+      );
+      const c = new OffscreenCanvas(bitmap.width, bitmap.height).getContext(
+        '2d',
+      );
+      c.drawImage(bitmap, 0, 0);
+      return [220, 312].map((y) => {
+        const pixels = c.getImageData(45, y - 157, 60, 1).data;
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4)
+          if (pixels[i + 2] > pixels[i] + 35) count++;
+        return count;
+      });
+    }, new Uint8Array(stroke));
+    console.log('Pen stroke widths in pixels', widths);
+    assert(widths[0] > 0 && widths[1] > widths[0] * 1.3);
+    await page.touchscreen.tap(155, 265);
+    await tap('#undo');
+    assert(stroke.equals(await glass()), 'Undo altered pen pressure');
+    await tap('#undo');
     await tap('[data-tool=french]');
     await page.locator('#tray button').nth(7).tap();
     await page.touchscreen.tap(180, 220);

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { dot, random, surface } from './art';
-import { nailWidth, type Point } from './design';
+import { nailWidth, brushRadius, type StrokePoint } from './design';
 
 export type Finish = 'gel' | 'liner' | 'french' | 'pearl';
 
@@ -97,18 +97,49 @@ export function manicure(stage: T.Group, map: T.Texture) {
     new T.MeshPhysicalMaterial({
       map,
       roughness: 0.38,
-      clearcoat: 0.76,
-      clearcoatRoughness: 0.16,
+      clearcoat: 0.56,
+      clearcoatRoughness: 0.23,
       color: 0xdadada,
       specularIntensity: 0.25,
       envMapIntensity: 0.52,
     }),
   );
+  const contact = new T.Vector4(0, 0, 0, 0);
+  const sweep = { value: 0 };
+  lacquer.material.onBeforeCompile = (shader) => {
+    shader.uniforms.contact = { value: contact };
+    shader.uniforms.sweep = sweep;
+    shader.fragmentShader =
+      'uniform vec4 contact; uniform float sweep;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      vec2 p=(vMapUv-.5)*vec2(600.,1200.);
+      // Long softbox reflections narrow at the tip and cuticle.
+      float bow=p.y*p.y/160000.;
+      float strip=p.x+144.-bow*60.-sweep*72.;
+      float glow=exp(-strip*strip/820.)*smoothstep(-146.,68.,p.y)*(1.-smoothstep(218.,342.,p.y));
+      float core=(1.-smoothstep(4.,12.,abs(strip)))*smoothstep(-61.,-17.,p.y)*(1.-smoothstep(192.,238.,p.y));
+      float edge=p.x-169.+bow*69.-sweep*31.;
+      float rim=exp(-edge*edge/53.)*smoothstep(-280.,-180.,p.y)*(1.-smoothstep(-32.,49.,p.y));
+      outgoingLight+=vec3(.99,.95,1.)*(.21*glow+.49*core+.28*rim+.08*bow);
+      if(contact.z>0.){
+        vec2 delta=p-contact.xy-vec2(7.,-11.);
+        vec2 along=vec2(-sin(contact.w),cos(contact.w));
+        vec2 q=vec2(dot(delta,along.yx*vec2(1.,-1.)),dot(delta,along));
+        vec2 soft=(q-vec2(6.,55.))/vec2(contact.z+28.,108.);
+        vec2 tip=q/vec2(contact.z+6.,19.);
+        outgoingLight*=1.-.32*exp(-dot(soft,soft))-.40*exp(-dot(tip,tip));
+      }
+      #include <opaque_fragment>
+    `,
+      );
+  };
   const hand = new T.Group();
   lacquer.layers.set(1);
   hand.add(finger, lacquer);
   stage.add(hand);
-  return hand;
+  return { hand, contact, sweep };
 }
 
 export function naturalNail(c: CanvasRenderingContext2D) {
@@ -133,8 +164,8 @@ export function naturalNail(c: CanvasRenderingContext2D) {
 
 export function decorate(
   c: CanvasRenderingContext2D,
-  from: Point,
-  to: Point,
+  from: StrokePoint,
+  to: StrokePoint,
   color: string,
   finish: Finish,
 ) {
@@ -166,34 +197,18 @@ export function decorate(
     c.quadraticCurveTo(300, depth - 175, 0, depth + 175);
     c.fill();
   } else {
-    const width = finish === 'liner' ? 20 : 112;
-    c.lineWidth = width;
-    c.lineCap = 'round';
-    c.strokeStyle = color;
+    const start = brushRadius(finish === 'liner', from.pressure);
+    const end = brushRadius(finish === 'liner', to.pressure);
+    const angle = Math.atan2(to.y - from.y, to.x - from.x);
+    const dx = Math.sin(angle),
+      dy = -Math.cos(angle);
+    c.fillStyle = color;
     c.beginPath();
-    c.moveTo(from.x, from.y);
-    c.lineTo(to.x, to.y);
-    c.stroke();
-    dot(c, to.x, to.y, width / 2, color);
+    c.moveTo(from.x + dx * start, from.y + dy * start);
+    c.lineTo(to.x + dx * end, to.y + dy * end);
+    c.lineTo(to.x - dx * end, to.y - dy * end);
+    c.lineTo(from.x - dx * start, from.y - dy * start);
+    c.fill();
+    dot(c, to.x, to.y, end, color);
   }
-}
-
-export function sheen() {
-  const c = surface(600, 1200);
-  c.lineCap = 'round';
-  for (const [x, y, h, width] of [
-    [155, 358, 274, 23],
-    [166, 292, 24, 18],
-    [465, 627, 144, 7],
-  ]) {
-    c.beginPath();
-    c.moveTo(x, y);
-    c.quadraticCurveTo(x - 15, y + h * 0.45, x - 8, y + h);
-    c.shadowBlur = 24;
-    c.shadowColor = '#ffffffda';
-    c.lineWidth = width;
-    c.strokeStyle = '#ffffff91';
-    c.stroke();
-  }
-  return c.canvas;
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bladeTilt,
+  brushRadius,
   bubblePosition,
   layout,
   stickerDeck,
@@ -11,6 +12,15 @@ import {
 } from './design';
 
 describe('Peach Studio', () => {
+  it('keeps touch width stable and gives the pen a bounded pressure range', () => {
+    for (const liner of [true, false]) {
+      expect(brushRadius(liner)).toBe(liner ? 10 : 56);
+      expect(brushRadius(liner, 2)).toBe(brushRadius(liner));
+      expect(brushRadius(liner, -1)).toBeGreaterThan(0);
+      expect(brushRadius(liner, 0)).toBeLessThan(brushRadius(liner, 0.25));
+      expect(brushRadius(liner, 0.25)).toBeLessThan(brushRadius(liner, 1));
+    }
+  });
   it('deals distinct designs from one pack without back-to-back repeats', () => {
     for (const pack of [0, 1, 2]) {
       const deck = stickerDeck(pack, 24);

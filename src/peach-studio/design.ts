@@ -1,4 +1,14 @@
 export type Point = { x: number; y: number };
+export type StrokePoint = Point & { pressure?: number };
+
+export function brushRadius(liner: boolean, pressure?: number) {
+  // A mouse or ordinary touch retains a predictable full-width stroke.
+  const load =
+    pressure === undefined
+      ? 1
+      : 0.28 + 0.72 * Math.sqrt(Math.min(1, Math.max(0, pressure)));
+  return (liner ? 10 : 56) * load;
+}
 export type Slot = Point & { r: number };
 
 // Deal every design before repeating, including across the refill boundary.

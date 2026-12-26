@@ -1,16 +1,12 @@
 import { Collage, type Decal, type Edit } from './collage';
 import { Workbench } from './workbench';
 import { drawPair } from './comparison';
-import {
-  manicure,
-  decorate,
-  naturalNail,
-  sheen,
-  type Finish,
-} from './manicure';
+import { manicure, decorate, naturalNail, type Finish } from './manicure';
 import { touchesNail } from './design';
 import {
   bladeTilt,
+  brushRadius,
+  type StrokePoint,
   layout,
   stickerDeck,
   onSurface,
@@ -195,8 +191,7 @@ function uploadArtwork() {
   }
   artwork.needsUpdate = true;
 }
-const hand = manicure(stage, sheet.material.map!);
-const reflection = sheen();
+const { hand, contact, sweep } = manicure(stage, artwork);
 let finish: Finish = 'gel';
 const options = document.querySelectorAll<HTMLButtonElement>(
   '#finish-tools [data-tool]',
@@ -236,7 +231,12 @@ for (let i = 0; i < 100; i++) {
 }
 brush.material.map = new T.CanvasTexture(strands.canvas);
 brush.material.map.colorSpace = T.SRGBColorSpace;
-box(tools[2], 67, 390, 60, 29, '#ffe9db', 0, 331, 0, 0.4);
+const ferrule = box(tools[2], 67, 390, 60, 29, '#ffe9db', 0, 331, 0, 0.4);
+function setBrushWidth(radius: number, fine: boolean) {
+  // Only the fibers spread under pressure. Keep the ferrule and cap rigid.
+  brush.scale.x = radius / 72;
+  ferrule.scale.x = fine ? 0.34 : 1;
+}
 box(tools[2], 168, 454, 160, 52, '#d39764', 0, 615, 0, 0.8);
 for (let i = 0; i < 44; i++) {
   const side = i % 2 ? 1 : -1,
@@ -341,7 +341,7 @@ let style = 0,
   lacquer: CanvasGradient;
 type Action = {
   coat?: boolean;
-  points: Point[];
+  points: StrokePoint[];
   finish: Finish;
   color: string;
 
@@ -499,7 +499,7 @@ function reset() {
   finished = false;
   choice = 0;
   chooseTool('gel');
-  tools[2].scale.x = 1;
+  setBrushWidth(72, false);
   tools[2].rotation.z = 0;
   applied = 0;
   painted = 0;
@@ -749,7 +749,7 @@ function autoNail(t: number) {
     base.restore();
     brushTool.visible = progress < 1;
     brushTool.rotation.z = -0.38;
-    brushTool.scale.x = 0.34;
+    setBrushWidth(24, true);
     brush.material.color.set(p[4]);
     brushTool.position.set(x - 300, 255 - 175 * ((x - 300) / 300) ** 2, 142);
     if (progress < 1) foley.rub(5, true);
@@ -887,7 +887,15 @@ function update() {
   if (mode === 2 && !manual && time >= duration) {
     for (const b of bubbles) dot(art, b.x, b.y, b.r * 0.18, '#ffedba');
   }
-  if (mode === 2) art.drawImage(reflection, 0, 0);
+  if (mode === 2) {
+    const brushTool = tools[2];
+    const { x, y, z } = brushTool.position;
+    const load = brushTool.visible
+      ? Math.max(0, 1 - Math.max(0, z - 148) / 72)
+      : 0;
+    contact.set(x, y, load * 72 * brush.scale.x, brushTool.rotation.z);
+    sweep.value = (load * x) / 940;
+  }
   art.restore();
   uploadArtwork();
 }
@@ -914,6 +922,10 @@ let elapsed = 0;
 function reveal(dt: number) {
   const complete = finished || (!manual && time >= duration);
   elapsed = complete ? elapsed + dt : 0;
+  if (mode === 2 && complete) {
+    const phase = Math.min(1, elapsed / 1.35);
+    sweep.value = Math.sin(phase * Math.PI) ** 2;
+  }
   stars.forEach((star, i) => {
     const f = elapsed * 1.7 - i * 0.16;
     star.visible = complete && f > 0 && f < 1;
@@ -972,7 +984,7 @@ function select(index: number) {
   selection = index;
   buttons.forEach((b, i) => b.classList.toggle('active', i === index));
 }
-function applyPoint(pt: Point) {
+function applyPoint(pt: StrokePoint, event: PointerEvent) {
   const action = actions.at(-1)!;
   const prev = action.points.at(-1) ?? pt;
   if (mode === 1) {
@@ -980,9 +992,11 @@ function applyPoint(pt: Point) {
     tilt = bladeTilt(tilt, front, end, pt.x);
     front = end;
   } else if (mode === 2) {
+    if (event.pointerType === 'pen') pt.pressure = event.pressure;
     foley.rub(Math.hypot(pt.x - prev.x, pt.y - prev.y), true);
     decorate(base, prev, pt, action.color, action.finish);
-    tools[2].scale.x = action.finish === 'liner' ? 0.24 : 0.8;
+    const fine = action.finish === 'liner';
+    setBrushWidth(brushRadius(fine, pt.pressure), fine);
     brush.material.color.set(action.color);
     tools[2].rotation.z = -0.29;
     tools[2].position.set(pt.x - 300, 600 - pt.y, 148);
@@ -998,7 +1012,13 @@ canvas.onpointerdown = (e) => {
   }
   if (finished || pointer !== undefined || e.button !== 0) return;
   const pt = local(e);
-  const radius = finish === 'gel' ? 56 : finish === 'liner' ? 10 : 0;
+  const radius =
+    finish === 'gel' || finish === 'liner'
+      ? brushRadius(
+          finish === 'liner',
+          e.pointerType === 'pen' ? e.pressure : undefined,
+        )
+      : 0;
   if (
     !onSurface(mode, pt) &&
     !(mode === 2 && radius && touchesNail(pt, radius))
@@ -1036,7 +1056,7 @@ canvas.onpointerdown = (e) => {
   };
   actions.push(action);
   if (mode === 2 && finish === 'pearl') foley.tap(false);
-  applyPoint(pt);
+  applyPoint(pt, e);
 };
 canvas.onpointermove = (e) => {
   if (pointer === e.pointerId && mode === 0) {
@@ -1060,7 +1080,7 @@ canvas.onpointermove = (e) => {
       pt.x = Math.min(600, Math.max(0, pt.x));
       pt.y = Math.min(1200, Math.max(0, pt.y));
     }
-    applyPoint(pt);
+    applyPoint(pt, e);
   }
 };
 canvas.onpointercancel = (e) => {
@@ -1137,6 +1157,7 @@ el('finish').onclick = () => {
 };
 function renderPhoto() {
   stars.forEach((s) => (s.visible = false));
+  sweep.value = 0;
   workbench.render();
 }
 function download(source: HTMLCanvasElement, label: string) {
