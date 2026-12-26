@@ -8,7 +8,7 @@ export async function initPhysics() {
 export function makeTray() {
   const world = new R.World({ x: 0, y: 0, z: -26 });
   world.timestep = dt;
-  world.numSolverIterations = 5;
+  world.numSolverIterations = 3;
   const fixed = (x, y, z, w, h, d) =>
     world.createCollider(
       R.ColliderDesc.cuboid(w, h, d).setTranslation(x, y, z).setFriction(0.52),
@@ -20,7 +20,9 @@ export function makeTray() {
   }
   const tips = [-1, 1].map((s) => {
     const body = world.createRigidBody(
-      R.RigidBodyDesc.kinematicPositionBased().setTranslation(s * 0.4, 0, 1),
+      R.RigidBodyDesc.kinematicPositionBased()
+        .setCcdEnabled(true)
+        .setTranslation(s * 0.4, 0, 1),
     );
     // Local -Y follows the wood from its rounded tip toward the handle.
     world.createCollider(
@@ -43,8 +45,9 @@ export function makeTray() {
         })
         .setLinearDamping(1.65)
         .setAngularDamping(4)
-        .setCcdEnabled(true),
+        .setCcdEnabled(false),
     );
+    body.userData = k;
     const r = Math.min(x, y, z) * 0.76;
     const shape =
       k === 1 || k === 2

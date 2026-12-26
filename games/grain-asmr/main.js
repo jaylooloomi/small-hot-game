@@ -1,3 +1,6 @@
+import { surface } from './surface.js';
+import { makeSounds } from './sounds.js';
+import { appendPoint, strokeTarget } from './stroke.js';
 import { initPhysics, makeTray, dt, scoreGrain } from './physics.js';
 import * as T from 'three';
 
@@ -16,7 +19,11 @@ document.body.prepend(renderer.domElement);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 function resize() {
-  const h = Math.max(10, (8.6 * innerHeight) / innerWidth);
+  const h = Math.max(
+    10,
+    (8.4 * innerHeight) / Math.max(innerHeight * 0.68, innerHeight - 144),
+    (8.6 * innerHeight) / innerWidth,
+  );
   camera.top = h / 2;
   camera.bottom = -h / 2;
   camera.right = (h * innerWidth) / innerHeight / 2;
@@ -61,11 +68,17 @@ const glow = new T.PointLight(0xffefcd, 18, 12);
 glow.position.set(-2, 2, 5);
 scene.add(glow);
 
+const wood = surface('wood');
 const sticks = [-1, 1].map(() => {
   const g = new T.Group();
   scene.add(g);
   function section(y, len, r1, r2, color) {
     const m = mesh(new T.CylinderGeometry(r1, r2, len, 24), color, g, 0.32);
+    if (len > 1) {
+      m.material.map = wood;
+      m.material.bumpMap = wood;
+      m.material.bumpScale = 0.0015;
+    }
     m.position.y = -y - len / 2;
   }
   section(0, 3.6, 0.046, 0.081, 0xc48a51);
@@ -118,6 +131,14 @@ const grains = types.map(([, color], i) => {
     new T.MeshStandardMaterial({ color, roughness: 0.39 }),
     count,
   );
+  if (i === 0 || i === 1) {
+    const detail = surface(i);
+    m.material.color.set(0xffffff);
+    m.material.map = detail;
+    m.material.bumpMap = detail;
+    m.material.bumpScale = i === 1 ? 0.003 : 0.001;
+    m.material.roughness = i === 1 ? 0.32 : 0.54;
+  }
   m.castShadow = m.receiveShadow = true;
   m.frustumCulled = false;
   scene.add(m);
@@ -192,18 +213,29 @@ const zones = [-1, 1].map((side, i) => {
   return zone;
 });
 function tally() {
+  const bins = [
+    { right: 0, wrong: 0 },
+    { right: 0, wrong: 0 },
+  ];
   let good = 0,
     bad = 0;
   for (const p of particles) {
     const { x, y } = p.body.translation();
     const value = scoreGrain(p.k, x, y);
+    if (value) bins[x < 0 ? 0 : 1][value > 0 ? 'right' : 'wrong']++;
     if (value > 0) good++;
     if (value < 0) bad++;
   }
-  return { good, bad, points: Math.max(0, good * 2 - bad) };
+  return { good, bad, bins, points: Math.max(0, good * 2 - bad) };
 }
 function report() {
-  const { good, bad, points } = tally();
+  const { good, bad, bins, points } = tally();
+  bins.forEach(({ right, wrong }, i) => {
+    const label = el(i ? 'corn' : 'rice');
+    const text =
+      (i ? '玉米' : '白米') + '  ' + right + (wrong ? '  錯' + wrong : '');
+    if (label.textContent !== text) label.textContent = text;
+  });
   scoreboard.textContent =
     Math.ceil(remaining) +
     ' 秒　✓ ' +
@@ -263,27 +295,8 @@ initPhysics().then(() => {
   renderer.setAnimationLoop(frame);
 });
 let audio,
+  sounds,
   enabled = false;
-function rustle() {
-  if (!enabled) return;
-  const n = Math.floor(audio.sampleRate * 0.53),
-    buf = audio.createBuffer(1, n, audio.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let j = 0; j < 65; j++) {
-    const start = Math.floor(rand() ** 2 * n * 0.85),
-      freq = ((j ? 3200 + rand() * 4000 : 1130) * tau) / audio.sampleRate;
-    for (let i = 0; i < n * 0.06; i++)
-      data[start + i] +=
-        (sin(freq * i) + rand() - 0.5) *
-        Math.exp(-i / (n * 0.008)) *
-        (j ? 0.019 : 0.14);
-  }
-  const source = audio.createBufferSource();
-  source.buffer = buf;
-  source.playbackRate.value = 0.89 + rand() * 0.23;
-  source.connect(audio.destination);
-  source.start();
-}
 // Plan only the chopsticks. Grains have no destination or scripted transforms.
 function chooseStroke() {
   const side = rand() < 0.5 ? -1 : 1;
@@ -322,22 +335,8 @@ function chooseStroke() {
 function advance() {
   let target;
   if (drag && !tray.returning) {
-    // Lift between strokes, then lower at the press point, even on a fast swipe.
-    const start = drag.start;
-    const reached =
-      start && Math.hypot(start.x - cursor.x, start.y - cursor.y) < 0.05;
-    if (reached && cursor.z < 0.06) drag.start = null;
-    target = {
-      ...(drag.start || drag),
-      z: drag.start && !reached ? 0.76 : 0.05,
-      gap: 0.054,
-    };
-    if (
-      drag.released &&
-      !drag.start &&
-      Math.hypot(drag.x - cursor.x, drag.y - cursor.y) < 0.06
-    )
-      drag = null;
+    target = strokeTarget(drag, cursor);
+    if (target.done) drag = null;
   } else if (mode === 'play')
     target = { x: cursor.x, y: cursor.y, z: 0.85, gap: 0.26 };
   else {
@@ -368,7 +367,7 @@ function advance() {
     }
   }
   const distance = Math.hypot(target.x - cursor.x, target.y - cursor.y);
-  const speed = cursor.z > 0.62 ? 12 : 5.4;
+  const speed = cursor.z > 0.62 ? 19 : 5.4;
   const factor = Math.min(1, (speed * dt) / (distance || 1));
   cursor.x = mix(cursor.x, target.x, factor);
   cursor.y = mix(cursor.y, target.y, factor);
@@ -386,29 +385,20 @@ function advance() {
     body.setNextKinematicRotation(g.quaternion);
   });
   tray.world.step();
-  if (enabled && audio.currentTime >= nextSound) {
-    let touching = false;
-    for (const tip of tray.tips)
-      tray.world.contactPairsWith(tip.collider(0), (other) => {
-        if (other.parent()?.isDynamic()) touching = true;
-      });
-    if (touching && distance > 0.01) {
-      rustle();
-      nextSound = audio.currentTime + 0.23;
-    }
-  }
+  if (enabled && cursor.z < 0.55) sounds.contacts(tray, cursor.x);
 }
-let nextSound = 0;
 function draw() {
   if (mode !== 'watch') {
     for (const [i, zone] of zones.entries()) {
       const label = el(i ? 'corn' : 'rice');
       label.style.left = 50 + (50 * zone.position.x) / camera.right + '%';
-      label.style.top = 50 + (50 * 0.55) / camera.top + '%';
+      label.style.top = 50 + (50 * 3.48) / camera.top + '%';
     }
   }
   tray.tips.forEach((b, i) => sticks[i].position.copy(b.translation()));
   for (const p of particles) {
+    if (p.asleep && p.body.isSleeping()) continue;
+    p.asleep = p.body.isSleeping();
     dummy.position.copy(p.body.translation());
     dummy.quaternion.copy(p.body.rotation());
     dummy.scale.set(...p.size);
@@ -423,6 +413,7 @@ if (new URLSearchParams(location.search).get('clean') === '1') clean();
 el('hide').onclick = clean;
 el('pause').onclick = () => {
   paused = !paused;
+  drag = null;
   el('pause').textContent = paused ? '繼續' : '暫停';
 };
 el('next').onclick = () => {
@@ -437,7 +428,8 @@ el('sound').onclick = () => {
   audio.resume();
   enabled = !enabled;
   el('sound').textContent = enabled ? '靜音' : '開聲音';
-  rustle();
+  sounds ??= makeSounds(audio);
+  sounds.mute(!enabled);
 };
 onkeydown = (e) => {
   if (mode === 'watch' && e.key.toLowerCase() === 'h') clean();
@@ -457,18 +449,38 @@ function point(e) {
 }
 canvas.onpointerdown = (e) => {
   if (document.body.classList.contains('clean')) clean();
-  if (paused || !tray || tray.returning || mode === 'finish') return;
+  if (
+    (drag && !drag.released) ||
+    paused ||
+    !tray ||
+    tray.returning ||
+    mode === 'finish'
+  )
+    return;
   canvas.setPointerCapture(e.pointerId);
-  drag = { ...point(e), start: point(e) };
+  const start = point(e);
+  drag = { id: e.pointerId, start, path: [start] };
   stroke = null;
 };
 canvas.onpointermove = (e) => {
-  if (drag && canvas.hasPointerCapture(e.pointerId))
-    Object.assign(drag, point(e));
+  if (drag?.id !== e.pointerId || drag.released) return;
+  for (const sample of e.getCoalescedEvents?.() || [])
+    appendPoint(drag.path, point(sample));
+  appendPoint(drag.path, point(e));
 };
-canvas.onlostpointercapture = () => {
-  if (drag) drag.released = true;
+canvas.onpointerup = (e) => {
+  if (drag?.id === e.pointerId) {
+    appendPoint(drag.path, point(e));
+    drag.released = true;
+  }
 };
+canvas.onpointercancel = (e) => {
+  if (drag?.id === e.pointerId) drag = null;
+};
+canvas.onlostpointercapture = (e) => {
+  if (drag?.id === e.pointerId) drag.released = true;
+};
+let nextReport = 0;
 let last = performance.now(),
   debt = 0;
 function frame(now) {
@@ -481,7 +493,6 @@ function frame(now) {
         draw();
         return;
       }
-      report();
     }
     debt = Math.min(
       0.075,
@@ -491,6 +502,10 @@ function frame(now) {
       advance();
       debt -= dt;
     }
+  }
+  if (mode === 'play' && !paused && now >= nextReport) {
+    report();
+    nextReport = now + 80;
   }
   last = now;
   draw();
