@@ -58,6 +58,25 @@ export class MarbleAudio {
     }
   }
 
+  /** 倒數、起跑與衝線的提示音 */
+  chime(kind: 'tick' | 'go' | 'lead' | 'win'): void {
+    if (!this.ctx || !this.master) return;
+    const notes = { tick: [440], go: [880], lead: [660, 880], win: [523, 659, 784, 1047] }[kind];
+    notes.forEach((freq, i) => {
+      const t = this.ctx!.currentTime + i * 0.11;
+      const osc = this.ctx!.createOscillator();
+      const g = this.ctx!.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(kind === 'lead' ? 0.05 : 0.14, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 'tick' ? 0.18 : 0.5));
+      osc.connect(g).connect(this.master!);
+      osc.start(t);
+      osc.stop(t + 0.55);
+    });
+  }
+
   private hit(freq: number, decay: number, gain: number, q: number): void {
     if (!this.ctx || !this.master || gain < 0.005) return;
     const t = this.ctx.currentTime;

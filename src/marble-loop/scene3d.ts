@@ -4,12 +4,34 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../engine/prng';
 import { carveRail, gearShape, lathe, linkShape, plate, roundedRect, turnBowl } from './geometry';
-import { BALL_R, BOWLS, LIFTS, Lift, RAILS, RailId, SWITCH_POS, bowlHeight } from './layout';
+import { BALL_R, BOWLS, BowlId, LIFTS, Lift, RAILS, RailId, V3, SWITCH_POS, bowlHeight } from './layout';
 import { MAX_BALLS, MarbleSimulation } from './simulation';
 import { createWood, stampWood } from './wood';
 
-export type CameraMode = 'orbit' | 'free' | 'follow';
+export type CameraMode = 'orbit' | 'free' | 'follow' | 'director';
 type Grain = 'x' | 'y' | 'z';
+
+type Shot = readonly [eye: readonly [number, number, number], look: readonly [number, number, number]];
+/** 導播機位：以射線檢測比較 39 個角度後，挑出最少被木頭擋住珠子的位置 */
+const SHOTS = {
+  funnel: [[0.2, 9.9, 5.6], [1.8, 5.0, -0.8]],
+  dish: [[-2.2, 9.2, 4.2], [-0.8, 4.9, -0.7]],
+  spiral: [[-2.0, 4.1, 3.4], [2.3, 1.9, -0.2]],
+  tower: [[-0.8, 6.2, 5.1], [-0.8, 2.5, 0.5]],
+  front: [[2.0, 5.7, 8.2], [2.0, 1.0, 2.3]],
+  mid: [[-3.6, 6.1, 6.4], [-2.9, 2.5, 1.7]],
+  upper: [[-5.2, 7.7, 2.5], [-3.2, 4.0, -1.5]],
+  top: [[0.3, 9.7, -0.1], [-1.1, 4.9, -3.1]],
+} satisfies Record<string, Shot>;
+type ShotId = keyof typeof SHOTS;
+const SHOT_OF: Record<RailId | BowlId, ShotId> = {
+  funnel: 'funnel', toFunnel: 'funnel', dish: 'dish', toDish: 'top', spiral: 'spiral', tower: 'tower',
+  front: 'front', feed: 'front', mid: 'mid', upper: 'upper', top: 'top',
+};
+const LIFT_SHOTS: readonly ShotId[] = ['mid', 'upper', 'top'];
+/** 每個鏡頭至少停留幾秒 */
+const SHOT_HOLD = 4.5;
+const CONFETTI = 220;
 
 const HOME = new THREE.Vector3(-7.6, 9.8, 13.2);
 const LOOK = new THREE.Vector3(0.1, 1.95, 0.1);
@@ -28,6 +50,7 @@ export class MarbleScene {
   private readonly shaving = createWood({ dark: '#b98a57', light: '#e7c493', rings: 5, roughness: 0.8, clearcoat: 0 });
   private readonly brass = new THREE.MeshStandardMaterial({ color: '#c39a4e', metalness: 1, roughness: 0.27 });
   private readonly steel = new THREE.MeshStandardMaterial({ color: '#dfe3e6', metalness: 1, roughness: 0.09 });
+  private readonly ballMat = this.steel.clone();
   private readonly statics = new Map<THREE.Material, THREE.BufferGeometry[]>();
   private readonly balls: THREE.InstancedMesh;
   private readonly arms: THREE.Group[] = [];
@@ -38,6 +61,17 @@ export class MarbleScene {
   private paddle!: THREE.Group;
   private paddleAngle = -0.2;
   private followId = -1;
+  /** 導播要拍的珠子 */
+  directorTarget = -1;
+  /** 衝線前後鎖定終點鏡頭 */
+  finishShot = false;
+  private shot: ShotId = 'funnel';
+  private shotAge = Infinity;
+  private colors: ReadonlyMap<number, string> | null = null;
+  private readonly tint = new THREE.Color();
+  private readonly confetti: THREE.InstancedMesh;
+  private readonly bits: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler }[] = [];
+  private confettiAge = Infinity;
   private baseDistance = 1;
   private seed = 1;
   private pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -75,11 +109,19 @@ export class MarbleScene {
     this.buildGears();
     this.flushStatics();
 
-    this.balls = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL_R, 40, 24), this.steel, MAX_BALLS);
+    this.balls = new THREE.InstancedMesh(new THREE.SphereGeometry(BALL_R, 40, 24), this.ballMat, MAX_BALLS);
     this.balls.castShadow = true;
     this.balls.receiveShadow = true;
     this.balls.frustumCulled = false;
+    for (let i = 0; i < MAX_BALLS; i++) this.balls.setColorAt(i, this.tint.set('#ffffff'));
     this.scene.add(this.balls);
+    this.confetti = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.13, 0.08), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), CONFETTI
+    );
+    this.confetti.frustumCulled = false;
+    this.confetti.visible = false;
+    for (let i = 0; i < CONFETTI; i++) this.bits.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler() });
+    this.scene.add(this.confetti);
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -99,9 +141,72 @@ export class MarbleScene {
   }
 
   setMode(mode: CameraMode): void {
-    if (this.mode === 'follow' && mode !== 'follow') this.resetView();
+    if ((this.mode === 'follow' || this.mode === 'director') && mode !== this.mode && mode !== 'director') this.resetView();
+    this.shotAge = Infinity;
     this.mode = mode;
     this.followId = -1;
+  }
+
+  /** 比賽時每顆珠子一個顏色；null 回到鋼珠 */
+  setColors(colors: ReadonlyMap<number, string> | null): void {
+    this.colors = colors;
+    this.ballMat.metalness = colors ? 0.3 : 1;
+    this.ballMat.roughness = colors ? 0.16 : 0.09;
+  }
+
+  /** 3D 位置 → 畫面像素 */
+  project(p: V3): { x: number; y: number; visible: boolean } {
+    this.v.set(p.x, p.y, p.z).project(this.camera);
+    return {
+      x: ((this.v.x + 1) / 2) * this.canvas.clientWidth,
+      y: ((1 - this.v.y) / 2) * this.canvas.clientHeight,
+      visible: this.v.z < 1 && Math.abs(this.v.x) < 1 && Math.abs(this.v.y) < 1,
+    };
+  }
+
+  /** 點到哪顆珠子（容許手指誤差） */
+  pickMarble(sim: MarbleSimulation, x: number, y: number): number | null {
+    let best: number | null = null;
+    let near = 24;
+    for (const m of sim.marbles) {
+      const p = this.project(m.pos);
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (p.visible && d < near) {
+        near = d;
+        best = m.id;
+      }
+    }
+    return best;
+  }
+
+  celebrate(at: V3, colors: readonly string[]): void {
+    this.confettiAge = 0;
+    this.confetti.visible = true;
+    this.bits.forEach((b, i) => {
+      b.p.set(at.x, at.y + 0.2, at.z);
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.8 + Math.random() * 2.2;
+      b.v.set(Math.cos(a) * s, 3 + Math.random() * 3.6, Math.sin(a) * s);
+      b.r.set(Math.random() * 6, Math.random() * 6, 0);
+      this.confetti.setColorAt(i, this.tint.set(colors[i % colors.length]));
+    });
+    if (this.confetti.instanceColor) this.confetti.instanceColor.needsUpdate = true;
+  }
+
+  private stepConfetti(dt: number): void {
+    if (!this.confetti.visible) return;
+    this.confettiAge += dt;
+    const drag = Math.exp(-dt * 1.5);
+    this.bits.forEach((b, i) => {
+      b.v.multiplyScalar(drag);
+      b.v.y -= 3.2 * dt;
+      b.p.addScaledVector(b.v, dt);
+      b.r.x += dt * 5;
+      b.r.y += dt * 3;
+      this.confetti.setMatrixAt(i, this.tmp.makeRotationFromEuler(b.r).setPosition(b.p));
+    });
+    this.confetti.instanceMatrix.needsUpdate = true;
+    if (this.confettiAge > 6) this.confetti.visible = false;
   }
 
   /** 點擊畫面是否命中漏斗碗 */
@@ -123,8 +228,11 @@ export class MarbleScene {
     this.balls.count = sim.marbles.length;
     sim.marbles.forEach((m, i) => {
       this.balls.setMatrixAt(i, this.tmp.makeTranslation(m.pos.x, m.pos.y, m.pos.z));
+      this.balls.setColorAt(i, this.tint.set(this.colors?.get(m.id) ?? '#ffffff'));
     });
     this.balls.instanceMatrix.needsUpdate = true;
+    if (this.balls.instanceColor) this.balls.instanceColor.needsUpdate = true;
+    this.stepConfetti(dt);
     this.updateCamera(sim, dt);
     this.adaptResolution(dt);
     this.renderer.render(this.scene, this.camera);
@@ -156,6 +264,10 @@ export class MarbleScene {
 
   private updateCamera(sim: MarbleSimulation, dt: number): void {
     this.controls.autoRotate = this.mode === 'orbit';
+    if (this.mode === 'director') {
+      this.direct(sim, dt);
+      return;
+    }
     if (this.mode === 'follow') {
       let m = sim.marbles.find((o) => o.id === this.followId);
       if (!m) {
@@ -182,6 +294,27 @@ export class MarbleScene {
     this.controls.update(dt);
   }
 
+  /** 像轉播一樣切鏡頭：跟著目標換機位，每個鏡頭緩慢推近 */
+  private direct(sim: MarbleSimulation, dt: number): void {
+    const m = sim.marbles.find((o) => o.id === this.directorTarget) ?? sim.marbles[0];
+    const q = m.motion;
+    let want: ShotId = this.shot;
+    if (q.mode === 'rail') want = SHOT_OF[q.rail];
+    else if (q.mode === 'bowl') want = SHOT_OF[q.bowl];
+    else if (q.mode === 'cup') want = LIFT_SHOTS[q.index] ?? this.shot;
+    if (this.finishShot) want = 'top';
+    this.shotAge += dt;
+    if ((this.finishShot && this.shot !== 'top') || this.shotAge === Infinity || (want !== this.shot && this.shotAge > SHOT_HOLD)) {
+      this.shot = want;
+      this.shotAge = 0;
+    }
+    const [eye, look] = SHOTS[this.shot];
+    const wide = Math.max(1, 1.05 / this.camera.aspect) * (1 - 0.1 * Math.min(1, this.shotAge / 14));
+    this.controls.target.set(...look);
+    this.camera.position.set(...eye).sub(this.controls.target).multiplyScalar(wide).add(this.controls.target);
+    this.camera.lookAt(this.controls.target);
+  }
+
   private resetView(): void {
     this.controls.target.copy(LOOK);
     this.camera.position.copy(HOME).sub(LOOK).multiplyScalar(this.baseDistance).add(LOOK);
@@ -197,7 +330,7 @@ export class MarbleScene {
     const next = Math.max(1, 1.25 / (w / h));
     if (next !== this.baseDistance) {
       this.baseDistance = next;
-      if (this.mode !== 'follow') this.resetView();
+      if (this.mode !== 'follow' && this.mode !== 'director') this.resetView();
     }
   }
 

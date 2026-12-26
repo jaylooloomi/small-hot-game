@@ -8,7 +8,12 @@ export const MAX_BALLS = 14;
 export const DEFAULT_BALLS = 9;
 export const DEFAULT_RANDOMNESS = 0.35;
 
+/** 1× 時的整體節奏：珠子與搖臂等比例放慢，物理行為不變 */
+export const PACE = 0.65;
 const DT = 1 / 240;
+export const BOOST_SECONDS = 2.5;
+/** 推力大小：以各 60 場模擬調到「任何時機都有幫助，但沒有必勝時機」 */
+export const BOOST = { rail: 22, pull: 1, drag: 0.2 };
 const G = 30;
 /** 實心球純滾動時，重力只有 5/7 轉成平移 */
 const ROLL = 5 / 7;
@@ -48,6 +53,10 @@ export interface Marble {
   lapStart: number;
   /** 是否已從頂端起跑；半路出發的第一圈不列入統計 */
   lapping: boolean;
+  /** 本顆珠子通過頂端起跑線的次數 */
+  laps: number;
+  /** 推力持續到哪個模擬時間 */
+  boostUntil: number;
 }
 
 export interface SimEvent {
@@ -75,6 +84,8 @@ export class MarbleSimulation {
   private readonly rng: SeededRng;
   private readonly cups: (Marble | null)[] = LIFTS.map(() => null);
   private events: SimEvent[] = [];
+  /** 比賽用：指定某顆珠子走小碟捷徑的機率；null 表示一般撥片規則 */
+  shortcutOdds: ((marbleId: number) => number) | null = null;
   private switchOwner = -1;
   private nextId = 1;
   private acc = 0;
@@ -118,6 +129,48 @@ export class MarbleSimulation {
     return true;
   }
 
+  /**
+   * 比賽起跑：清空機台，把 count 顆珠子懸在漏斗碗上方圍成一圈，delay 秒後同時落下。
+   * 起點順位隨機，避免固定某一格佔便宜。
+   */
+  startGrid(count: number, delay: number): readonly Marble[] {
+    this.marbles.length = 0;
+    this.cups.fill(null);
+    this.switchOwner = -1;
+    const b = BOWLS.funnel;
+    const n = Math.max(2, Math.min(MAX_BALLS, count));
+    const slots = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = this.rng.int(0, i);
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+    for (const slot of slots) {
+      const a = ((slot + this.rng.range(-0.08, 0.08)) / n) * Math.PI * 2;
+      const r = 1.55;
+      const x = b.x + Math.cos(a) * r;
+      const z = b.z + Math.sin(a) * r;
+      const from = { x, y: bowlHeight(b, r) + 1.3, z };
+      const m = this.create(from);
+      const spin = this.rng.range(1.9, 2.7);
+      this.hop(m, from, { kind: 'bowl', id: 'funnel', x, z, vx: -Math.sin(a) * spin, vz: Math.cos(a) * spin });
+      if (m.motion.mode === 'hop') m.motion.t = -delay;
+      m.lapping = true;
+      m.lapStart = this.time + delay;
+    }
+    return this.marbles;
+  }
+
+  /** 推一把：在溝槽裡持續加速，在碟裡則被推向洞口。珠子在半空或杯中時無法施力。 */
+  boost(id: number): boolean {
+    const m = this.marbles.find((o) => o.id === id);
+    if (!m) return false;
+    const q = m.motion;
+    if (q.mode !== 'rail' && q.mode !== 'bowl') return false;
+    m.boostUntil = this.time + BOOST_SECONDS;
+    this.emit('click', m.pos, 0.9);
+    return true;
+  }
+
   removeMarble(): boolean {
     if (this.marbles.length <= MIN_BALLS) return false;
     const m = this.marbles.pop()!;
@@ -130,7 +183,7 @@ export class MarbleSimulation {
 
   private create(p: V3): Marble {
     const m: Marble = {
-      id: this.nextId++, pos: { ...p }, prev: { ...p }, speed: 0, lapStart: this.time, lapping: false,
+      id: this.nextId++, pos: { ...p }, prev: { ...p }, speed: 0, lapStart: this.time, lapping: false, laps: 0, boostUntil: -1,
       motion: { mode: 'cup', index: -1 },
     };
     this.marbles.push(m);
@@ -232,6 +285,7 @@ export class MarbleSimulation {
           this.totalLaps += 1;
         }
         m.lapping = true;
+        m.laps += 1;
         m.lapStart = this.time;
       }
     });
@@ -240,7 +294,7 @@ export class MarbleSimulation {
   private stepRail(m: Marble, q: Extract<Motion, { mode: 'rail' }>): void {
     const rail = RAILS[q.rail];
     const slope = rail.slope(q.s);
-    const accel = -ROLL * G * slope - q.drag * (0.42 * q.v + 0.22 * q.v * q.v);
+    const accel = -ROLL * G * slope - q.drag * (0.42 * q.v + 0.22 * q.v * q.v) + (m.boostUntil > this.time ? BOOST.rail : 0);
     q.v = Math.max(q.v + accel * DT, Math.min(MIN_CREEP, q.v + 2 * DT));
     const before = q.s;
     q.s += q.v * DT;
@@ -267,6 +321,10 @@ export class MarbleSimulation {
   /** 撥片：亂數 0 時嚴格左右交替，越高越接近擲硬幣 */
   private chooseRoute(m: Marble): void {
     this.switchOwner = m.id;
+    if (this.shortcutOdds) {
+      this.route = this.rng.next() < this.shortcutOdds(m.id) ? 'dish' : 'funnel';
+      return;
+    }
     const alternate: BowlId = this.route === 'funnel' ? 'dish' : 'funnel';
     const stay = this.rng.next() < 0.5 * this.randomness;
     this.route = stay ? this.route : alternate;
@@ -319,9 +377,10 @@ export class MarbleSimulation {
     let dx = q.x - b.x;
     let dz = q.z - b.z;
     let r = Math.max(1e-4, Math.hypot(dx, dz));
-    const pull = -ROLL * G * bowlSlope(b, r);
+    const boosted = m.boostUntil > this.time;
+    const pull = -ROLL * G * bowlSlope(b, r) - (boosted ? BOOST.pull : 0);
     const speed = Math.hypot(q.vx, q.vz);
-    const drag = q.drag * (0.24 + 0.05 * speed);
+    const drag = q.drag * (0.24 + 0.05 * speed) + (boosted ? BOOST.drag : 0);
     q.vx += ((pull * dx) / r - drag * q.vx) * DT;
     q.vz += ((pull * dz) / r - drag * q.vz) * DT;
     q.x += q.vx * DT;
@@ -466,7 +525,7 @@ export class MarbleSimulation {
       m.pos.y = bowlHeight(b, Math.hypot(q.x - b.x, q.z - b.z));
     } else {
       const to = this.targetPoint(q.target);
-      const u = Math.min(1, q.t / q.dur);
+      const u = Math.max(0, Math.min(1, q.t / q.dur));
       m.pos.x = q.from.x + (to.x - q.from.x) * u;
       m.pos.z = q.from.z + (to.z - q.from.z) * u;
       // 進出杯子時要翻過杯緣，加一點拋物線高度

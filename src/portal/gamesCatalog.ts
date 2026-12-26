@@ -507,7 +507,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '點一下大漏斗碗（或按＋）就會從空中投入一顆鋼珠，最多 14 顆。',
           '「亂數」越高，每圈的速度、路線和碰撞差異越大；「跟拍」會追著一顆鋼珠走。',
         ],
-        tip: '直播當背景：網址後面加上 ?clean=1 就會隱藏所有按鈕，平常按 H 也可以。',
+        tip: '想比輸贏就按「彈珠大賽」：押一顆珠子，比賽中推它一把。直播可讓 Twitch 觀眾打 !join 參賽；只當背景就在網址後面加 ?clean=1。',
       },
       en: {
         title: 'Marble Loop',
@@ -520,7 +520,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           'Tap the big funnel (or press +) to drop in another marble, up to 14.',
           'Raise the randomness slider for more varied speeds, routes, and collisions, or use the follow camera to chase one marble.',
         ],
-        tip: 'For a stream background, add ?clean=1 to the URL to hide all controls. The H key does the same.',
+        tip: 'Open the marble race (彈珠大賽) to back a marble and give it one push. Twitch viewers can enter with !join. For a plain stream background, add ?clean=1 to the URL.',
       },
       ja: {
         title: '木のビー玉マシン',
@@ -533,7 +533,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '大きなじょうご皿をタップ（または＋）すると、鉄球を最大14個まで追加できます。',
           '「亂數」（ランダム度）を上げると速さ・ルート・衝突の差が大きくなり、「跟拍」（追尾）で1個を追いかけます。',
         ],
-        tip: '配信の背景には、URLの末尾に ?clean=1 を付けるとボタンが消えます。Hキーでも切り替えられます。',
+        tip: '「彈珠大賽」でビー玉レースが始まります。Twitchの視聴者は !join で参加できます。配信の背景だけにするなら、URLの末尾に ?clean=1 を付けてください。',
       },
       ko: {
         title: '나무 구슬 머신',

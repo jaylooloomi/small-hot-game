@@ -1,8 +1,10 @@
 import './marbleLoop.css';
 import { generateSeed } from '../engine/prng';
 import { MarbleAudio } from './audio';
+import { RaceUi } from './raceUi';
 import { CameraMode, MarbleScene } from './scene3d';
-import { DEFAULT_BALLS, DEFAULT_RANDOMNESS, MAX_BALLS, MIN_BALLS, MarbleSimulation } from './simulation';
+import { DEFAULT_BALLS, DEFAULT_RANDOMNESS, MAX_BALLS, MIN_BALLS, MarbleSimulation, PACE } from './simulation';
+import { channelId } from './twitch';
 
 const params = new URLSearchParams(location.search);
 const base = import.meta.env.BASE_URL;
@@ -17,10 +19,8 @@ const ICON = {
   sound: icon('<path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'),
   mute: icon('<path d="M11 5 6 9H3v6h3l5 4zM16 9.5l5 5M21 9.5l-5 5"/>'),
 };
-const CAMERAS: readonly [CameraMode, string][] = [['orbit', '環繞'], ['follow', '跟拍'], ['free', '自由']];
+const CAMERAS: readonly [CameraMode, string][] = [['orbit', '環繞'], ['follow', '跟拍'], ['director', '導播'], ['free', '自由']];
 const SPEEDS = [0.5, 1, 2] as const;
-/** 1× 時的整體節奏：珠子與搖臂等比例放慢，物理行為不變 */
-const PACE = 0.65;
 
 function numberParam(name: string, fallback: number, min: number, max: number): number {
   const raw = params.get(name);
@@ -50,6 +50,7 @@ ui.innerHTML = `
     <div class="ml-group" role="group" aria-label="鏡頭">
       ${CAMERAS.map(([m, t]) => `<button data-camera="${m}">${t}</button>`).join('')}
     </div>
+    <button id="ml-race" class="ml-cta">彈珠大賽</button>
     <div class="ml-group">
       <button id="ml-speed" aria-label="切換速度"></button>
       <button id="ml-pause"></button>
@@ -97,6 +98,19 @@ function start(scene: MarbleScene): void {
     if (document.body.classList.toggle('ml-clean')) toast('介面已隱藏，按 H 或點一下畫面叫回');
   };
 
+  const race = new RaceUi(
+    ui, scene, sim, audio,
+    {
+      auto: params.has('auto'),
+      channel: channelId(params.get('twitch') ?? ''),
+      laps: numberParam('laps', 2, 2, 3) >= 2.5 ? 3 : 2,
+    },
+    () => {
+      document.body.classList.toggle('ml-racing', race.active);
+      refresh();
+    }
+  );
+  $('ml-race').onclick = () => race.open();
   $('ml-plus').onclick = add;
   $('ml-minus').onclick = () => {
     sim.removeMarble();
@@ -126,6 +140,8 @@ function start(scene: MarbleScene): void {
   addEventListener('keydown', (e) => {
     audio.unlock();
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement && e.target.type !== 'range') return;
+    if (e.target instanceof HTMLTextAreaElement) return;
     if (e.key === 'h' || e.key === 'H') toggleUi();
     // 焦點在按鈕上時，空白鍵交給按鈕本身
     else if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) {
@@ -142,21 +158,26 @@ function start(scene: MarbleScene): void {
     down = null;
     if (moved) {
       // 使用者自己轉了鏡頭，就不再自動環繞
-      if (scene.mode === 'orbit') {
+      if (scene.mode === 'orbit' || scene.mode === 'director') {
         scene.setMode('free');
         refresh();
       }
       return;
     }
     if (document.body.classList.contains('ml-clean') && !params.has('clean')) toggleUi();
-    else if (scene.hitsFunnel(e.clientX, e.clientY)) add();
+    else if (!race.active) {
+      const hit = scene.pickMarble(sim, e.clientX, e.clientY);
+      if (hit !== null) sim.boost(hit);
+      else if (scene.hitsFunnel(e.clientX, e.clientY)) add();
+    }
   });
 
   if (params.has('clean')) document.body.classList.add('ml-clean');
   refresh();
   document.body.classList.add('ml-ready');
+  if (params.has('race') || params.has('auto')) race.open();
 
-  if (import.meta.env.DEV) Object.assign(window, { marbleDebug: { scene, sim } });
+  if (import.meta.env.DEV) Object.assign(window, { marbleDebug: { scene, sim, race } });
 
   let last = performance.now();
   let shownLaps = -1;
@@ -164,7 +185,7 @@ function start(scene: MarbleScene): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!paused) sim.advance(Math.min(dt, 0.1) * speed * PACE);
+    if (!paused) sim.advance(Math.min(dt, 0.1) * speed * PACE * race.timeScale);
     audio.update(sim.marbles.map((m) => m.speed * speed * PACE), sim.drainEvents(), paused);
     if (sim.totalLaps !== shownLaps) {
       shownLaps = sim.totalLaps;
@@ -173,6 +194,7 @@ function start(scene: MarbleScene): void {
       if (lap) $('ml-last').textContent = `${(lap.seconds / PACE).toFixed(1)} 秒`;
     }
     scene.render(sim, dt);
+    race.frame();
   };
   requestAnimationFrame(frame);
 }
