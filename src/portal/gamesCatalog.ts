@@ -23,7 +23,7 @@ export interface PortalPlayableGame extends PortalGameBase {
   coverImageTall?: string;
   /** Optional localStorage personal best key */
   bestStorageKey?: string;
-  scoreUnit?: 'twd' | 'bites' | 'seconds' | 'levels';
+  scoreUnit?: 'twd' | 'bites' | 'seconds' | 'levels' | 'points';
   copy: Record<
     PortalLocale,
     {
@@ -491,11 +491,12 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   },
   {
     id: 'bead-pen', status: 'playable', size: 'half', route: 'games/bead-pen/', coverImage: 'portal/thumb-bead.jpg',
+    bestStorageKey: 'bead-pen:best', scoreUnit: 'points',
     copy: {
       'zh-TW': {
         title: '磁力排珠筆', description: '鋼珠一顆顆跳起來。跟著磁筆猜圖，或畫一幅自己的作品讓它循環重播。',
         playLabel: '開始玩', howToLabel: '玩法說明',
-        howToSteps: ['按「猜圖」挑戰五題，畫得越少就猜中，分數越高。','輸入文字按「寫字」，或手繪後按「重播」讓磁筆反覆描畫。'],
+        howToSteps: ['按「猜圖」挑戰五題，越早猜中分數越高。結算後可複製同題連結。','輸入文字按「寫字」，或手繪後按「重播」讓磁筆反覆描畫。'],
         tip: '從凸起的珠子開始拖曳就能擦除。按 H 可隱藏控制列。',
       },
       en: {

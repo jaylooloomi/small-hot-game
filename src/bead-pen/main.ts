@@ -1,10 +1,16 @@
+import {
+  nextChallenge,
+  packQuiz,
+  unpackQuiz,
+  validBest,
+  type Question,
+} from './challenge';
 import { contactPose } from './motion';
 import { socketPanel, caseShadow, chromeStudio } from './materials';
 import { BeadSound } from './sound';
 import { encodeDrawing, decodeDrawing } from './drawing';
 import {
   shuffle,
-  rounds,
   award,
   liveSeconds,
   holdAt,
@@ -253,7 +259,7 @@ const buttons = Array.from(
   document.querySelectorAll<HTMLButtonElement>('#answers button'),
 );
 const progress = document.querySelector('progress')!;
-let questions = rounds(names.length),
+let questions: Question[] = [],
   round = 0,
   score = 0,
   hits = 0,
@@ -315,7 +321,16 @@ function ask() {
   }
   begin(answer);
 }
-function quiz(active: boolean, audience = false) {
+let lastDeck: Question[] = [];
+const bestKey = 'bead-pen:best';
+let best = 0;
+try {
+  best = validBest(localStorage.getItem(bestKey));
+} catch {
+  /* Local storage may be disabled. */
+}
+function quiz(active: boolean, audience = false, shared?: Question[]) {
+  quizPreview = false;
   live = active && audience;
   liveNumber = 0;
   host.hidden = !live;
@@ -330,7 +345,14 @@ function quiz(active: boolean, audience = false) {
   progress.hidden = false;
   mode(false);
   if (active) {
-    questions = live ? liveDeck(names.length) : rounds(names.length);
+    questions = live
+      ? liveDeck(names.length)
+      : (shared ?? nextChallenge(lastDeck));
+    if (!live) lastDeck = questions;
+    $('recap').replaceChildren();
+    $('invite').textContent = '複製同題連結';
+    $('start').hidden = true;
+    $('invite').hidden = $('again').hidden = false;
     round = score = hits = 0;
     ask();
   } else begin();
@@ -338,6 +360,17 @@ function quiz(active: boolean, audience = false) {
 }
 function reveal() {
   const { answer, choices } = questions[round];
+  if (!live) {
+    const chip = document.createElement('span');
+    chip.className = bonus ? 'hit' : '';
+    chip.textContent = (bonus ? '✓ ' : pick < 0 ? '– ' : '× ') + names[answer];
+    chip.title = bonus
+      ? bonus + ' 分'
+      : pick < 0
+        ? '未作答'
+        : '選了' + names[pick];
+    $('recap').append(chip);
+  }
   if (bonus) hits++;
   score += bonus;
   buttons.forEach((button, i) => {
@@ -355,7 +388,7 @@ function reveal() {
     host.disabled = false;
     host.textContent = '下一題';
   }
-  wait = 2.6;
+  wait = live ? 2.6 : 1.8;
 }
 function finishRound() {
   if (++round < questions.length) {
@@ -368,8 +401,47 @@ function finishRound() {
   progress.hidden = true;
   $('results').hidden = false;
   $('message').textContent = hits === 5 ? '全對！排珠達人' : '本輪成績';
-  $('summary').textContent = `答對 ${hits}/5 題 · ${score} 分`;
+  const record = score > best;
+  if (record) {
+    best = score;
+    try {
+      localStorage.setItem(bestKey, String(best));
+    } catch {
+      /* Keep this session's best. */
+    }
+  }
+  $('summary').textContent =
+    `答對 ${hits}/5 題 · ${score} 分 · ${record ? '新紀錄！' : '個人最佳 ' + best + ' 分'}`;
+  resize();
 }
+$('invite').onclick = async () => {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = 'quiz=' + packQuiz(questions);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('invite').textContent = '已複製同題連結';
+  } catch {
+    window.prompt('複製同題連結', url.href);
+  }
+};
+function previewChallenge(deck: Question[]) {
+  $('quiz').hidden = false;
+  $('hide').hidden =
+    $('tools').hidden =
+    $('answers').hidden =
+    progress.hidden =
+      true;
+  $('results').hidden = $('start').hidden = false;
+  $('invite').hidden = $('again').hidden = true;
+  $('message').textContent = '好友猜圖挑戰';
+  $('summary').textContent = '共五題，每題七秒。越早猜中，得分越高。';
+  $('start').onclick = () => quiz(true, false, deck);
+  quizPreview = true;
+  begin('GO');
+  resize();
+}
+let quizPreview = false;
 $('guess').onclick = $('again').onclick = () => quiz(true);
 $('live').onclick = () => quiz(true, true);
 $('exit').onclick = () => quiz(false);
@@ -391,6 +463,7 @@ function advance(dt: number) {
     }
     return;
   }
+  if (quizPreview && !queue.length) return;
   if (!queue.length) {
     if (up) {
       up = false;
@@ -405,6 +478,7 @@ function advance(dt: number) {
       $('message').textContent = '第 ' + liveNumber + ' 題 · 留言猜 1、2、3';
     }
   } else if (live && hostStage === 'revealing') dt *= 4;
+  else if (playing && !live && pick !== -1) dt *= 3;
   if (playing) {
     questionTime += dt;
     progress.value = Math.min(1, questionTime / seconds);
@@ -446,6 +520,24 @@ function advance(dt: number) {
   }
 }
 const historyStack: number[][] = [];
+const draftKey = 'bead-pen:draft';
+let draft: number[] | undefined;
+try {
+  draft = decodeDrawing(sessionStorage.getItem(draftKey) ?? '');
+} catch {
+  /* Session-only memory fallback. */
+}
+function keepDraft() {
+  if (!manual) return;
+  draft = raised.size ? [...raised] : undefined;
+  try {
+    if (draft) sessionStorage.setItem(draftKey, encodeDrawing(draft));
+    else sessionStorage.removeItem(draftKey);
+  } catch {
+    /* Drawing stays available in this tab. */
+  }
+}
+
 function saveStroke() {
   historyStack.push([...raised]);
   if (historyStack.length > 40) historyStack.shift();
@@ -458,6 +550,7 @@ $('undo').onclick = () => {
   }
   raised.clear();
   previous.forEach((id) => raised.add(id));
+  keepDraft();
   $('hint').textContent = '已復原上一筆';
 };
 $('share').onclick = async () => {
@@ -481,6 +574,7 @@ function mode(hand: boolean, pause = false) {
   paused = pause;
   pen.visible = !hand;
   $('draw').hidden = hand;
+  $('draw').textContent = draft && !drawing ? '續畫' : '手繪';
   $('share').hidden = $('undo').hidden = !hand;
   if (!hand) historyStack.length = 0;
   $('hint').hidden = $('replay').hidden = !hand;
@@ -490,6 +584,7 @@ function mode(hand: boolean, pause = false) {
 }
 $('play').onclick = () => {
   if (manual) {
+    keepDraft();
     drawing = undefined;
     begin();
     mode(false);
@@ -513,29 +608,40 @@ input.onkeydown = (e) => {
   if (e.key === 'Enter' && !e.isComposing) $('write').click();
 };
 $('draw').onclick = () => {
-  if (drawing) {
+  const source = drawing ?? draft;
+  if (source) {
     raised.clear();
-    drawing.forEach((id) => raised.add(id));
+    source.forEach((id) => raised.add(id));
   }
+  $('hint').textContent = source
+    ? '接著畫，或按清空重新開始'
+    : '從凸珠起筆可擦除';
   mode(true);
 };
 $('clear').onclick = () => {
+  if (!manual && (drawing || draft)) {
+    raised.clear();
+    (drawing ?? draft)?.forEach((id) => raised.add(id));
+  }
   mode(true);
   saveStroke();
   raised.clear();
+  keepDraft();
+  $('hint').textContent = '在板上拖曳畫圖，按復原可還原';
 };
 $('replay').onclick = () => {
   if (!raised.size) {
     $('hint').textContent = '先在板上畫幾筆，再按重播';
     return;
   }
+  keepDraft();
   drawing = [...raised];
   custom = input.value = '';
   begin('');
   mode(false);
 };
 const hide = () => {
-  if (!playing) {
+  if (!playing && !quizPreview) {
     document.body.classList.toggle('clean');
     resize();
   }
@@ -604,10 +710,19 @@ canvas.onpointerdown = (e) => {
   }
 };
 canvas.onpointermove = drag;
+canvas.onlostpointercapture = () => {
+  if (last) keepDraft();
+};
+window.addEventListener('pagehide', keepDraft);
 drawing = decodeDrawing(
   new URLSearchParams(location.hash.slice(1)).get('art') ?? '',
 );
+if (draft && !drawing) $('draw').textContent = '續畫';
+const sharedQuiz = unpackQuiz(
+  new URLSearchParams(location.hash.slice(1)).get('quiz') ?? '',
+);
 if (params.get('live') === '1') quiz(true, true);
+else if (sharedQuiz) previewChallenge(sharedQuiz);
 else {
   begin('73');
   if (params.get('clean') === '1') hide();
@@ -620,6 +735,7 @@ renderer.setAnimationLoop(() => {
     !manual &&
     !paused &&
     !finished &&
+    !(quizPreview && !queue.length && !wait) &&
     !(live && (hostStage === 'holding' || (hostStage === 'answer' && !wait)));
   if (
     !moving &&

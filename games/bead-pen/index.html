@@ -325,6 +325,62 @@
     .audience #answers button.right {
       background: #65e8ac;
     }
+
+    #recap {
+      display: flex;
+      gap: 5px;
+      justify-content: center;
+      margin: 7px 0;
+    }
+    #recap span {
+      border-radius: 10px;
+      font-size: 13px;
+      padding: 5px 7px;
+      background: #f5dfc9;
+    }
+    #recap .hit {
+      background: #b7edd6;
+      color: #144e39;
+    }
+    #results {
+      padding: 0;
+    }
+    #results button {
+      margin: 4px 3px;
+      font-size: 14px;
+      padding: 9px 13px;
+    }
+    #summary {
+      display: block;
+      font-size: 15px;
+    }
+    #start {
+      background: #ffbc32;
+    }
+    #results em {
+      font-style: normal;
+      color: #ac4321;
+    }
+    @media (max-width: 390px) {
+      #recap span {
+        font-size: 12px;
+        padding: 5px 4px;
+      }
+      #results button {
+        padding: 8px;
+      }
+      #summary {
+        font-size: 13px;
+      }
+    }
+    @media (max-height: 440px) {
+      #recap {
+        display: none;
+      }
+      #results button {
+        padding: 6px;
+      }
+    }
   </style>
   <header>
     <strong><b>●</b> DOT CLUB　<small>磁力排珠筆</small></strong
@@ -348,7 +404,11 @@
     <progress max="1" value="0" aria-label="猜圖進度"></progress>
     <div id="answers"><button></button><button></button><button></button></div>
     <div id="results" hidden>
-      <span id="summary"></span><button id="again">再玩一次</button>
+      <span id="summary"></span>
+      <div id="recap"></div>
+      <button id="start" hidden>開始挑戰</button>
+      <button id="invite">複製同題連結</button>
+      <button id="again">換五題</button>
     </div>
   </aside>
   <footer id="tools">

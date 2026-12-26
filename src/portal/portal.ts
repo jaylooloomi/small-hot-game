@@ -134,8 +134,17 @@ function resolveBaseUrl(relPath: string): string {
 
 function readBestScore(game: PortalPlayableGame, locale: PortalLocale): string | null {
   if (!game.bestStorageKey || typeof window === 'undefined') return null;
-  const raw = Number(window.localStorage.getItem(game.bestStorageKey) || '0');
+  let raw: number;
+  try {
+    raw = Number(window.localStorage.getItem(game.bestStorageKey) || '0');
+  } catch {
+    return null;
+  }
   if (!Number.isFinite(raw) || raw <= 0) return null;
+  if (game.scoreUnit === 'points') {
+    const unit = { 'zh-TW': '分', en: 'pts', ja: '点', ko: '점' }[locale];
+    return `${raw} ${unit}`;
+  }
   if (game.scoreUnit === 'seconds') {
     const sec = raw.toFixed(1);
     if (locale === 'zh-TW') return `${sec} 秒`;

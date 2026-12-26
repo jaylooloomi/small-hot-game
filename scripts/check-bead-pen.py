@@ -1,0 +1,79 @@
+﻿"""Run against the Vite server with Python Playwright and its Chromium browser."""
+
+import argparse
+from urllib.parse import urljoin
+
+from playwright.sync_api import sync_playwright
+
+
+def verify(origin):
+    base = urljoin(origin.rstrip("/") + "/", "games/bead-pen/")
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(
+            executable_path=playwright.chromium.executable_path,
+            args=["--enable-unsafe-swiftshader"],
+        )
+        context = browser.new_context(
+            viewport={"width": 375, "height": 680}, has_touch=True
+        )
+        # Capture share actions without replacing the tester's clipboard.
+        context.add_init_script("""
+          Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: async text => { window.lastShare = text } }
+          })
+        """)
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.set_default_timeout(20000)
+        # Correct answer is first for all five questions in this fixture.
+        link = base + "#quiz=06n0dr0kv0rz0z3"
+        page.goto(link)
+        page.click("#start")
+        for i in range(5):
+            page.wait_for_selector("#answers button:enabled")
+            if i < 4:
+                page.keyboard.press("2" if i == 2 else "1")
+            page.wait_for_selector("#answers button:first-child.right")
+        page.wait_for_selector("#invite")
+        assert page.locator("#recap .hit").count() == 3
+        page.click("#invite")
+        assert page.evaluate("window.lastShare") == link
+        points = page.evaluate("localStorage.getItem('bead-pen:best')")
+        assert 300 <= int(points) <= 600
+
+        page.click("#again")
+        page.click("#exit")
+        page.click("#clear")
+        for i in range(5):
+            page.touchscreen.tap(146 + i * 10, 310)
+        page.click("#play")
+        page.click("#draw")
+        page.click("#share")
+        drawing = page.evaluate("window.lastShare")
+        assert len(drawing.split("#art=")[1]) == 10
+        page.goto(base + "?reload")
+        page.click("#draw")
+        page.click("#share")
+        assert page.evaluate("window.lastShare") == drawing
+
+        page.goto(base + "?live=1")
+        page.wait_for_function("document.querySelector('progress')?.value >= .55")
+        page.wait_for_timeout(500)
+        assert page.locator("progress").evaluate("p => p.value") == .55
+        page.keyboard.press("Space")
+        page.wait_for_selector(".right")
+        page.click("#host")
+        assert page.locator("progress").evaluate("p => p.value") < .2
+        page.goto(origin)
+        best = page.locator('[data-game-id="bead-pen"] .card-best').first
+        assert points in best.text_content()
+        assert not errors, errors
+        browser.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("origin", help="Local Vite root, including any base path")
+    verify(parser.parse_args().origin)
+    print("Bead Pen browser checks passed")
