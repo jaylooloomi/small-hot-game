@@ -1,4 +1,8 @@
-﻿import * as T from 'three';
+import { BeadSound } from './sound';
+import { encodeDrawing, decodeDrawing } from './drawing';
+import { shuffle, rounds, award } from './quiz';
+import { columns, rows, cell, names, pattern } from './art';
+import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -8,6 +12,9 @@ document.body.append(canvas);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
+canvas.addEventListener('webglcontextrestored', () => {
+  needsRender = true;
+});
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
 scene.environment = new T.PMREMGenerator(renderer).fromScene(
@@ -16,11 +23,23 @@ scene.environment = new T.PMREMGenerator(renderer).fromScene(
 scene.environmentIntensity = 0.78;
 camera.position.set(0, -18, 70);
 camera.lookAt(0, 0, 0);
+let needsRender = true;
 function resize() {
+  needsRender = true;
   renderer.setSize(innerWidth, innerHeight);
+  const header = document.querySelector('header')!;
+  const bar = document.querySelector('aside')!.hidden
+    ? document.querySelector('footer')!
+    : document.querySelector('aside')!;
+  const top = header.getBoundingClientRect().bottom;
+  const bottom = bar.offsetHeight
+    ? innerHeight -
+      bar.getBoundingClientRect().top +
+      (document.getElementById('hint')!.offsetHeight ? 34 : 0)
+    : 0;
   const scale = Math.max(
-    40 / innerWidth,
-    27 / Math.max(innerHeight * 0.7, innerHeight - 200),
+    39 / innerWidth,
+    25 / Math.max(100, innerHeight - top - bottom),
   );
   camera.right = (innerWidth * scale) / 2;
   camera.left = -camera.right;
@@ -30,7 +49,7 @@ function resize() {
     innerWidth,
     innerHeight,
     0,
-    innerWidth <= 690 ? 24 : 0,
+    (bottom - top) / 2,
     innerWidth,
     innerHeight,
   );
@@ -42,8 +61,8 @@ const key = new T.DirectionalLight(0xfff3df, 2.2);
 key.position.set(-15, 22, 40);
 key.castShadow = true;
 Object.assign(key.shadow.camera, {
-  left: -26,
-  right: 26,
+  left: -38,
+  right: 38,
   top: 26,
   bottom: -26,
 });
@@ -79,10 +98,31 @@ floor.position.z = -1.6;
 floor.receiveShadow = true;
 scene.add(floor);
 mesh(new RoundedBoxGeometry(35.5, 23.5, 1.55, 6, 0.77), 0xe84c20, -0.82);
-mesh(new RoundedBoxGeometry(35.25, 23.25, 1.2, 6, 0.58), 0x202536, -0.6);
+mesh(
+  new RoundedBoxGeometry(35.25, 23.25, 1.2, 6, 0.58),
+  0x202536,
+  -0.6,
+).material.roughness = 0.82;
+// Corner fasteners and the inset edge give the panel a visible thickness.
+for (const x of [-16.35, 16.35]) {
+  for (const y of [-10.4, 10.4]) {
+    const head = mesh(
+      new T.CylinderGeometry(0.235, 0.25, 0.11, 24),
+      0x8791a2,
+      0.025,
+      scene,
+      0.8,
+    );
+    head.rotation.x = Math.PI / 2;
+    head.position.set(x, y, 0.025);
+    const slot = mesh(new T.BoxGeometry(0.295, 0.054, 0.012), 0x141923, 0.084);
+    slot.position.set(x, y, 0.084);
+    slot.rotation.z = x * y * 0.004;
+  }
+}
 const points = Array.from(
-  { length: 589 },
-  (_, i) => new T.Vector3((i % 31) - 15, 9 - Math.floor(i / 31), 0),
+  { length: columns * rows },
+  (_, i) => new T.Vector3((i % columns) - 15, 9 - Math.floor(i / columns), 0),
 );
 function batch(geo: T.BufferGeometry, mat: T.Material, z: number) {
   const obj = new T.InstancedMesh(geo, mat, points.length);
@@ -103,7 +143,7 @@ batch(
   0.012,
 );
 const beads = batch(
-  new T.SphereGeometry(0.437, 24, 16),
+  new T.SphereGeometry(0.437, 18, 12),
   new T.MeshStandardMaterial({
     color: 0xffffff,
     metalness: 0.96,
@@ -113,6 +153,8 @@ const beads = batch(
   -0.5,
 );
 beads.castShadow = true;
+beads.count = 0;
+beads.frustumCulled = false;
 const pen = new T.Group();
 scene.add(pen);
 function tube(
@@ -142,81 +184,10 @@ const $ = (id: string) => document.getElementById(id)!;
 const input = document.querySelector('input')!,
   speed = document.querySelector('select')!;
 const random = Math.random;
-const digits = [
-  'M4 0C-1 0 -1 12 4 12S9 0 4 0',
-  'M1 3L4 0V12M1 12H7',
-  'M0 3C0 -2 9 -1 8 3Q8 5 0 12H8',
-  'M0 1Q8 -2 8 3Q8 6 3 6Q8 6 8 9Q8 14 0 11',
-  'M6 12V0L0 8H8',
-  'M8 0H1L0 6C10 2 11 15 0 11',
-  'M7 0Q0 1 0 8C0 14 8 13 8 8Q8 3 0 6',
-  'M0 0H8L2 12',
-  'M4 6C-1 5 -1 0 4 0S9 5 4 6C-1 7 -1 12 4 12S9 7 4 6',
-  'M1 12Q8 11 8 4C8 -2 0 -1 0 4Q0 9 8 6',
-];
-const shapes = [
-  'M0 8C-24 -6 -6 -12 0 -5C6 -12 24 -6 0 8Z',
-  'M-10 -2L-10 -8L-5 -5Q0 -6 5 -5L10 -8V1C10 11 -10 11 -10 1ZM-5 0V1M5 0V1M-2 3Q0 5 2 3M-7 3L-13 2M7 3L13 2',
-  'M0 -8L3 -2H10L5 2L7 8L0 5L-7 8L-5 2L-10 -2H-3Z',
-  'M0 0C-17 -21 -17 21 0 0S17 21 0 0',
-  'M-12 5Q0 -20 12 5M-9 5Q0 -13 9 5M-6 5Q0 -6 6 5',
-  'M-12 0H-7L-4 -5L0 8L4 -8L7 0H12',
-];
-function pattern(label: string) {
-  const ids = new Set<number>(),
-    dx = Math.floor(random() * 3) - 1,
-    dy = Math.floor(random() * 3) - 1;
-  function add(x: number, y: number) {
-    const a = Math.round(x) + 15 + dx,
-      b = Math.round(y) + 9 + dy;
-    if (a >= 0 && a < 31 && b >= 0 && b < 19) ids.add(b * 31 + a);
-  }
-  function trace(d: string, x = 0) {
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', d);
-    const length = path.getTotalLength();
-    for (let t = 0; t <= length + 0.08; t += 0.08) {
-      const p = path.getPointAtLength(t);
-      add(x + p.x, p.y - (/^\d{1,3}$/.test(label) ? 6 : 0));
-    }
-  }
-  if (!custom && label.startsWith('@')) trace(shapes[Number(label.slice(1))]);
-  else if (/^\d{1,3}$/.test(label)) {
-    Array.from(label).forEach((ch, i) =>
-      trace(digits[+ch], (i - (label.length - 1) / 2) * 10 - 4),
-    );
-    return Array.from(ids);
-  } else {
-    const c = document.createElement('canvas');
-    c.width = 29;
-    c.height = 17;
-    const ctx = c.getContext('2d')!;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font =
-      'bold ' +
-      Math.min(
-        15,
-        Math.floor(
-          (28 / [...label].length) * (/^[a-z]+$/i.test(label) ? 1.5 : 1),
-        ),
-      ) +
-      'px sans-serif';
-    ctx.fillText(label, 14.5, 8.5, 28);
-    const pixels = ctx.getImageData(0, 0, 29, 17).data;
-    for (let x = 0; x < 29; x++)
-      for (let j = 0; j < 17; j++) {
-        const y = x % 2 ? 16 - j : j;
-        if (pixels[(y * 29 + x) * 4 + 3] > 85) add(x - 14, y - 8);
-      }
-  }
-  return [...ids];
-}
-
-let audio: AudioContext | undefined,
+let audio: BeadSound | undefined,
   audible = false;
 $('sound').onclick = () => {
-  audio ??= new AudioContext();
+  audio ??= new BeadSound();
   void audio.resume();
   audible = !audible;
   $('sound').textContent = audible ? '聲音 開' : '聲音 關';
@@ -228,63 +199,138 @@ function toggle(i: number, up: boolean) {
   if (raised.has(i) === up) return;
   if (up) raised.add(i);
   else raised.delete(i);
-  if (audio && audible) {
-    const osc = audio.createOscillator(),
-      gain = audio.createGain(),
-      t = audio.currentTime;
-    osc.type = 'triangle';
-    osc.frequency.value = (up ? 1800 : 950) + random() * 300;
-    osc.frequency.exponentialRampToValueAtTime(450, t + 0.03);
-    gain.gain.setValueAtTime(0.09, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
-    osc.connect(gain).connect(audio.destination);
-    osc.start();
-    osc.stop(t + 0.06);
-  }
+  if (audible) audio?.click(up, points[i].x);
 }
 let queue: number[] = [],
   up = true,
   paused = false,
   manual = false,
   custom = '',
-  bag: string[] = [],
+  bag: (string | number)[] = [],
   wait = 0;
-let start = new T.Vector3(),
-  duration = 0,
+let drawing: number[] | undefined;
+const start = new T.Vector3(),
+  rest = new T.Vector3(16.45, -6, 0.65);
+let duration = 0,
   elapsed = 0,
   tilt = 0.8;
 function nextLabel() {
-  if (!bag.length) {
-    bag = [
-      ...shapes.map((_, i) => '@' + i),
+  if (!bag.length)
+    bag = shuffle<number | string>([
+      ...names.map((_, i) => i),
       'HI',
       'LOVE',
       '星',
       '福',
       'GO',
-      '好運',
       ...Array.from({ length: 10 }, () =>
         String(Math.floor(random() * 990) + 10),
       ),
-    ];
-    for (let i = bag.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [bag[i], bag[j]] = [bag[j], bag[i]];
-    }
-  }
+    ]);
   return bag.pop()!;
 }
-function begin(label = custom || nextLabel()) {
+function begin(label = custom || (drawing ? '' : nextLabel())) {
   raised.clear();
   up = true;
-  queue = pattern(label);
+  queue = !playing && drawing ? drawing.slice() : pattern(label);
   if (!queue.length) queue = pattern('73');
   tilt = 0.72 + random() * 0.27;
   duration = wait = 0;
 }
+const buttons = Array.from(
+  document.querySelectorAll<HTMLButtonElement>('#answers button'),
+);
+const progress = document.querySelector('progress')!;
+let questions = rounds(names.length),
+  round = 0,
+  score = 0,
+  hits = 0,
+  pick = -1,
+  bonus = 0;
+let playing = false,
+  finished = false,
+  questionTime = 0;
+const seconds = 7;
+function ask() {
+  const { answer, choices } = questions[round];
+  pick = -1;
+  bonus = questionTime = 0;
+  progress.value = 0;
+  $('message').textContent =
+    `第 ${round + 1}/5 題 · 越早猜中分數越高 · ${score} 分`;
+  buttons.forEach((button, i) => {
+    button.className = '';
+    button.disabled = false;
+    button.textContent = i + 1 + '  ' + names[choices[i]];
+    button.onclick = () => {
+      if (pick !== -1 || wait > 0) return;
+      pick = choices[i];
+      bonus = pick === answer ? award(progress.value) : 0;
+      button.className = 'active';
+      buttons.forEach((b) => (b.disabled = true));
+      $('message').textContent = `已選「${names[pick]}」 · 看看猜對了嗎？`;
+    };
+  });
+  begin(answer);
+}
+function quiz(active: boolean) {
+  playing = active;
+  finished = false;
+  $('hide').hidden = active;
+  $('quiz').hidden = !active;
+  $('tools').hidden = active;
+  $('answers').hidden = false;
+  $('results').hidden = true;
+  progress.hidden = false;
+  mode(false);
+  if (active) {
+    questions = rounds(names.length);
+    round = score = hits = 0;
+    ask();
+  } else begin();
+  resize();
+}
+function reveal() {
+  const { answer, choices } = questions[round];
+  if (bonus) hits++;
+  score += bonus;
+  buttons.forEach((button, i) => {
+    button.disabled = true;
+    button.className =
+      choices[i] === answer ? 'right' : choices[i] === pick ? 'wrong' : '';
+  });
+  $('message').textContent =
+    `${bonus ? '猜對了 +' + bonus : pick < 0 ? '時間到' : '差一點'} · ${names[answer]} · 共 ${score} 分`;
+  progress.value = 1;
+  wait = 2.6;
+}
+function finishRound() {
+  if (++round < questions.length) {
+    ask();
+    return;
+  }
+  finished = true;
+  needsRender = true;
+  $('answers').hidden = true;
+  progress.hidden = true;
+  $('results').hidden = false;
+  $('message').textContent = hits === 5 ? '全對！排珠達人' : '本輪成績';
+  $('summary').textContent = `答對 ${hits}/5 題 · ${score} 分`;
+}
+$('guess').onclick = $('again').onclick = () => quiz(true);
+$('exit').onclick = () => quiz(false);
+
 function advance(dt: number) {
+  if (finished) return;
   if (wait > 0) {
-    wait -= dt;
+    wait = Math.max(0, wait - dt);
+    if (up) {
+      const ease = 1 - Math.exp(-6 * dt);
+      pen.position.lerp(rest, ease);
+      pen.rotation.x += (-1.48 - pen.rotation.x) * ease;
+      pen.rotation.y *= 1 - ease;
+      if (playing && wait === 0) finishRound();
+    }
     return;
   }
   if (!queue.length) {
@@ -293,49 +339,105 @@ function advance(dt: number) {
       queue = [...raised].reverse();
     } else begin();
   }
-  const target = points[queue[0]];
-  if (!duration) {
-    start.copy(pen.position);
-    elapsed = 0;
-    duration =
-      (0.056 + 0.028 * random()) * Math.sqrt(1 + start.distanceTo(target));
+  if (playing) {
+    questionTime += dt;
+    progress.value = Math.min(1, questionTime / seconds);
   }
-  elapsed += dt;
-  const f = Math.min(1, elapsed / duration);
-  pen.position.lerpVectors(start, target, f);
-  pen.position.z =
-    0.83 + Math.sin(f * Math.PI) * Math.min(3, start.distanceTo(target) * 0.15);
-  pen.rotation.set(
-    -0.36,
-    tilt + 0.045 * Math.sin(target.x * 0.25 + f * 0.1),
-    0,
-  );
-  if (f === 1) {
-    toggle(queue.shift()!, up);
-    duration = 0;
-    if (!queue.length) wait = up ? 2.2 : 0.45;
+  // Spend remaining frame time on the next bead at high playback speeds.
+  while (dt > 0 && queue.length) {
+    const target = points[queue[0]];
+    if (!duration) {
+      start.copy(pen.position);
+      elapsed = 0;
+      duration = playing
+        ? (seconds - questionTime + dt) / queue.length
+        : (0.056 + 0.028 * random()) * Math.sqrt(1 + start.distanceTo(target));
+      duration = Math.max(0.001, duration);
+    }
+    const step = Math.min(duration - elapsed, dt);
+    dt -= step;
+    elapsed += step;
+    const f = Math.min(1, elapsed / duration);
+    const smooth = f * f * (3 - 2 * f);
+    pen.position.lerpVectors(start, target, smooth);
+    const contact = up ? 0.82 : 0.13;
+    pen.position.z =
+      start.z +
+      (contact - start.z) * smooth +
+      Math.sin(f * Math.PI) *
+        Math.min(3, start.distanceTo(target) * 0.21 + (up ? 0 : 0.82));
+    const ease = 1 - Math.exp(-16 * step);
+    pen.rotation.x += (-0.36 - pen.rotation.x) * ease;
+    pen.rotation.y +=
+      (tilt + 0.045 * Math.sin(pen.position.x * 0.25) - pen.rotation.y) * ease;
+    if (f >= 1 - 1e-8) {
+      toggle(queue.shift()!, up);
+      duration = 0;
+      if (!queue.length) {
+        if (playing) reveal();
+        else wait = up ? 2.2 : 0.45;
+      }
+    }
   }
 }
+const historyStack: number[][] = [];
+function saveStroke() {
+  historyStack.push([...raised]);
+  if (historyStack.length > 40) historyStack.shift();
+}
+$('undo').onclick = () => {
+  const previous = historyStack.pop();
+  if (!previous) {
+    $('hint').textContent = '沒有更早的筆畫';
+    return;
+  }
+  raised.clear();
+  previous.forEach((id) => raised.add(id));
+  $('hint').textContent = '已復原上一筆';
+};
+$('share').onclick = async () => {
+  if (!raised.size) {
+    $('hint').textContent = '先畫一幅作品再複製';
+    return;
+  }
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = 'art=' + encodeDrawing([...raised]);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('hint').textContent = '已複製作品連結，開啟就會重播';
+  } catch {
+    window.prompt('複製作品連結', url.href);
+  }
+};
 function mode(hand: boolean, pause = false) {
   manual = hand;
   paused = pause;
   pen.visible = !hand;
-  $('draw').classList.toggle('active', hand);
+  $('draw').hidden = hand;
+  $('share').hidden = $('undo').hidden = !hand;
+  if (!hand) historyStack.length = 0;
+  $('hint').hidden = $('replay').hidden = !hand;
+  input.hidden = $('write').hidden = hand;
   $('play').textContent = hand ? '▶ 自動' : pause ? '▶ 繼續' : 'Ⅱ 暫停';
+  resize();
 }
 $('play').onclick = () => {
   if (manual) {
+    drawing = undefined;
     begin();
     mode(false);
   } else mode(false, !paused);
 };
 $('next').onclick = () => {
+  drawing = undefined;
   custom = '';
   input.value = '';
   begin();
   mode(false);
 };
 $('write').onclick = () => {
+  drawing = undefined;
   custom = input.value.trim();
   begin();
   mode(false);
@@ -343,21 +445,45 @@ $('write').onclick = () => {
 input.onkeydown = (e) => {
   if (e.key === 'Enter' && !e.isComposing) $('write').click();
 };
-$('draw').onclick = () => mode(true);
+$('draw').onclick = () => {
+  if (drawing) {
+    raised.clear();
+    drawing.forEach((id) => raised.add(id));
+  }
+  mode(true);
+};
 $('clear').onclick = () => {
   mode(true);
+  saveStroke();
   raised.clear();
 };
-const hide = () => document.body.classList.toggle('clean');
+$('replay').onclick = () => {
+  if (!raised.size) {
+    $('hint').textContent = '先在板上畫幾筆，再按重播';
+    return;
+  }
+  drawing = [...raised];
+  custom = input.value = '';
+  begin('');
+  mode(false);
+};
+const hide = () => {
+  if (!playing) {
+    document.body.classList.toggle('clean');
+    resize();
+  }
+};
 $('hide').onclick = hide;
 if (new URLSearchParams(location.search).get('clean') === '1') hide();
 onkeydown = (e) => {
-  if (e.target !== input && e.key.toLowerCase() === 'h') hide();
+  if (e.target === input || e.repeat) return;
+  if (playing && /^[123]$/.test(e.key)) buttons[Number(e.key) - 1].click();
+  if (e.key.toLowerCase() === 'h') hide();
 };
 let paint = true,
   last: T.Vector3 | undefined;
 function drag(e: PointerEvent) {
-  if (!canvas.hasPointerCapture(e.pointerId)) return;
+  if (!manual || !canvas.hasPointerCapture(e.pointerId)) return;
   const ray = new T.Raycaster();
   ray.setFromCamera(
     new T.Vector2(
@@ -371,14 +497,18 @@ function drag(e: PointerEvent) {
     new T.Vector3(),
   );
   if (!p) return;
+  if (!last) {
+    if (cell(Math.round(p.x), Math.round(p.y)) < 0) return;
+    saveStroke();
+  }
   const from = last || p,
     n = Math.ceil(from.distanceTo(p) * 2) || 1;
   for (let j = 1; j <= n; j++) {
     const v = from.clone().lerp(p, j / n),
       x = Math.round(v.x),
       y = Math.round(v.y);
-    if (Math.abs(x) > 15 || Math.abs(y) > 9) continue;
-    const i = (9 - y) * 31 + x + 15;
+    const i = cell(x, y);
+    if (i < 0) continue;
     if (!last) paint = !raised.has(i);
     toggle(i, paint);
   }
@@ -389,34 +519,48 @@ canvas.onpointerdown = (e) => {
     hide();
     return;
   }
-  if (manual) {
+  if (manual && e.isPrimary) {
+    $('hint').textContent = '從凸珠起筆可擦除';
     last = undefined;
     canvas.setPointerCapture(e.pointerId);
     drag(e);
   }
 };
 canvas.onpointermove = drag;
+drawing = decodeDrawing(
+  new URLSearchParams(location.hash.slice(1)).get('art') ?? '',
+);
 begin('73');
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.1, clock.getDelta());
-  if (!manual && !paused) advance(dt * parseFloat(speed.value));
+  if (!manual && !paused) advance(playing ? dt : dt * parseFloat(speed.value));
+  const moving = !manual && !paused && !finished;
+  if (
+    !moving &&
+    !needsRender &&
+    !heights.some((h, i) => h !== Number(raised.has(i)))
+  )
+    return;
+  needsRender = false;
+  let count = 0;
   points.forEach(({ x, y }, i) => {
     const goal = raised.has(i) ? 1 : 0;
-    if (heights[i] === goal) return;
+    if (!goal && !heights[i]) return;
     heights[i] +=
       Math.sign(goal - heights[i]) *
       Math.min(Math.abs(goal - heights[i]), dt * 12);
     const h = heights[i];
     beads.setMatrixAt(
-      i,
+      count++,
       matrix.makeTranslation(
         x,
         y,
         -0.5 + 0.89 * h + 0.15 * Math.sin(Math.PI * h),
       ),
     );
-    beads.instanceMatrix.needsUpdate = true;
   });
+  beads.count = count;
+  if (count) beads.instanceMatrix.needsUpdate = true;
   renderer.render(scene, camera);
 });

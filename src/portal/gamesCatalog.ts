@@ -492,10 +492,30 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
     id: 'bead-pen', status: 'playable', size: 'half', route: 'games/bead-pen/', coverImage: 'portal/thumb-bead.jpg',
     copy: {
-      'zh-TW': { title: '?????', description: '????????????????????????', playLabel: '???', howToLabel: '????', howToSteps: ['??????????????'], tip: '??????????????????' },
-      'en': { title: 'Magnetic Pen', description: 'Watch steel beads snap into letters and shapes.', playLabel: 'Play', howToLabel: 'How to play', howToSteps: ['Enter text and press ?? to loop it.'], tip: 'Select ?? and drag from a raised bead to erase.' },
-      'ja': { title: '???????', description: '??????????????????', playLabel: '??', howToLabel: '???', howToSteps: ['???????????????????'], tip: '????????????????????' },
-      'ko': { title: '?? ?', description: '???? ??? ??? ????.', playLabel: '??', howToLabel: '?? ??', howToSteps: ['??? ???? ??? ??? ?????.'], tip: '???? ??? ???? ????? ?????.' },
+      'zh-TW': {
+        title: '磁力排珠筆', description: '鋼珠一顆顆跳起來。跟著磁筆猜圖，或畫一幅自己的作品讓它循環重播。',
+        playLabel: '開始玩', howToLabel: '玩法說明',
+        howToSteps: ['按「猜圖」挑戰五題，畫得越少就猜中，分數越高。','輸入文字按「寫字」，或手繪後按「重播」讓磁筆反覆描畫。'],
+        tip: '從凸起的珠子開始拖曳就能擦除。按 H 可隱藏控制列。',
+      },
+      en: {
+        title: 'Magnetic Pen', description: 'Guess the picture as the steel beads pop up or loop your own drawing.',
+        playLabel: 'Play', howToLabel: 'How to play',
+        howToSteps: ['Choose 猜圖 for five rounds. Guess early for more points.', 'Press 寫字 for text or 手繪 to draw and 重播 to replay.'],
+        tip: 'Drag from a raised bead to erase. H hides the controls.',
+      },
+      ja: {
+        title: 'マグネットペン', description: '飛び出す鉄球で絵当てに挑戦。自分の絵も繰り返し再生できます。',
+        playLabel: '遊ぶ', howToLabel: '遊び方',
+        howToSteps: ['「猜圖」で全5問の絵当てに挑戦。早く当てるほど高得点。','「手繪」で描いて「重播」で再生します。'],
+        tip: '浮いた玉からなぞると消せます。Hで操作パネルを隠せます。',
+      },
+      ko: {
+        title: '자석 펜', description: '쇠구슬로 그리는 그림을 맞히거나 직접 그려서 반복 재생하세요.',
+        playLabel: '시작', howToLabel: '게임 방법',
+        howToSteps: ['猜圖를 누르면 다섯 문제가 나옵니다. 빨리 맞힐수록 점수가 높아요.', '手繪로 그리고 重播로 재생하세요.'],
+        tip: '올라온 구슬부터 드래그하면 지워집니다. H로 메뉴를 숨기세요.',
+      },
     },
   },
   {
