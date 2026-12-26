@@ -112,12 +112,41 @@
       font-size: 12px;
       margin-left: 0;
     }
+    #quest {
+      color: #ffda87;
+      font-size: 12px;
+      padding: 4px 10px;
+    }
+    #chart {
+      max-width: 230px;
+      border-radius: 16px;
+      padding: 8px;
+      background: #081428ee;
+      pointer-events: auto;
+    }
+    #chart:not([hidden]) {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    #chart button {
+      font-size: 13px;
+    }
+    #clue {
+      font-size: 13px;
+      color: #ffda87;
+      text-shadow: 1px 1px 4px black;
+      margin: 6px 0;
+    }
   </style>
   <header>
     <aside id="score"></aside>
     <b>字海夜航</b> <small>GLYPH HARBOR</small>
     <div id="journal"></div>
     <button id="share" title="複製本夜地圖連結，H 隱藏介面">複製地圖</button>
+    <button id="quest">尋貓</button>
+    <div id="clue"></div>
+    <nav hidden id="chart" aria-label="選擇前往的地標"></nav>
   </header>
   <footer>
     <p id="hint"></p>

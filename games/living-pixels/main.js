@@ -1,4 +1,6 @@
-﻿import * as T from "three";
+import { bridge, bridges, sites, waypoint } from "./routes.js";
+import { landmarks, makeRescue } from "./rescue.js";
+import * as T from "three";
 import { blooms, createFestival } from "./festival.js";
 const $ = (id) => document.getElementById(id);
 const r = new T.WebGLRenderer(),
@@ -140,6 +142,22 @@ function batchScenery() {
     world.add(batch);
   }
 }
+const rescue = makeRescue(scene, mesh, leaf, round);
+const chart = $("chart");
+$("quest").onclick = () => {
+  if (chart.hidden) toggle(false);
+  chart.hidden = !chart.hidden;
+};
+sites.forEach((site) => {
+  const b = document.createElement("button");
+  b.textContent = site.name;
+  b.onclick = () => {
+    toggle(false);
+    goal = new V(site.x, 0, site.z);
+    chart.hidden = true;
+  };
+  chart.append(b);
+});
 function reset() {
   world.traverse((o) => {
     if (o.isInstancedMesh) o.dispose();
@@ -154,12 +172,14 @@ function reset() {
   if (night) seed = nextSeed(seed);
   rand = makeRandom(seed);
   night++;
+  rescue.reset(seed);
+  chart.hidden = true;
   weather = climates[seed & 3];
   sun.color.set(weather.sky);
   pos.set(-4, 0, -4);
   const box = (...a) => mesh(world, ...a);
   for (const side of [-1, 1]) {
-    box(0, -0.5, side * 9, 48, 1, 14, 0x566078);
+    box(0, -0.5, side * 9, 72, 1, 14, 0x566078);
     for (let x = -22; x <= 22; x += 4) {
       if (side > 0) {
         // Cargo piers, mooring lamps and skiffs along the south bank.
@@ -219,7 +239,7 @@ function reset() {
         }
       if (rand() < 0.68) tree(x, side * 8.4);
     }
-    for (let x = -23; x <= 23; x++)
+    for (let x = -35; x <= 35; x++)
       if (Math.abs(x) % 14 > 2 && Math.abs(x) % 14 < 12) {
         box(x, 0.42, side * 2, 0.12, 0.84, 0.12, 0x997254);
         box(x, 0.8, side * 2, 1, 0.09, 0.1, 0xc39b76);
@@ -236,13 +256,14 @@ function reset() {
   // Vary which bridge the tour crosses without changing the two banks.
   if (rand() < 0.5) lights.splice(0, 3, ...lights.slice(0, 3).reverse());
   if (rand() < 0.5) lights.splice(3, 3, ...lights.slice(3).reverse());
-  for (const x of [-14, 0, 14])
+  landmarks(box, round, leaf);
+  for (const x of bridges)
     for (let i = -8; i <= 8; i++)
       box(x, -0.09, i * 0.25, 4, 0.2, 0.235, i % 2 ? 0x98675a : 0xad8063);
   for (let i = 0; i < 100; i++)
     ripples.push(
       box(
-        rand() * 54 - 27,
+        rand() * 74 - 37,
         -0.26,
         rand() * 3.8 - 1.9,
         rand() * 1.6,
@@ -263,12 +284,13 @@ const particles = new T.Points(
 );
 scene.add(particles);
 for (let i = 0; i < 900; i += 3) {
-  coords[i] = rand() * 50 - 25;
+  coords[i] = rand() * 74 - 37;
   coords[i + 1] = rand() * 10;
   coords[i + 2] = rand() * 20 - 10;
 }
 function toggle(v) {
   auto = v;
+  if (v) chart.hidden = true;
   goal = null;
   $("auto").textContent = v ? "自由探索" : "自動巡遊";
 }
@@ -322,9 +344,6 @@ r.domElement.onpointerdown = point;
 r.domElement.onpointermove = (e) => {
   if (e.buttons) point(e);
 };
-function bridge(x) {
-  return Math.round(x / 14) * 14;
-}
 function walk(dt) {
   const left = lights.filter((l) => !l.on);
   if (auto && left.length) goal = new V(left[0].x, 0, left[0].z);
@@ -335,37 +354,19 @@ function walk(dt) {
     down("s", "arrowdown") - down("w", "arrowup"),
   );
   if (goal) {
-    const target = goal.clone();
-    target.clamp(new V(-22, 0, -7), new V(22, 0, 7));
-    if (Math.abs(target.z) < 2) {
-      target.x = bridge(target.x);
-      target.z = Math.sign(pos.z || 1) * 2.1;
-    }
-    if (target.distanceTo(pos) < 0.32) {
-      goal = null;
-      return;
-    }
-    if (Math.abs(pos.z) < 2)
-      target.set(bridge(pos.x), 0, Math.sign(target.z || 1) * 2.2);
-    else if (pos.z * target.z <= 0 || Math.abs(target.z) < 2) {
-      const x = bridge(pos.x);
-      if (Math.abs(pos.x - x) > 0.34) target.set(x, 0, pos.z);
-      else target.x = x;
-    }
+    const target = waypoint(pos, goal);
     dir.subVectors(target, pos);
-    if (dir.length() < 0.13) {
-      goal = null;
-      dir.setScalar(0);
-    }
+    if (dir.length() < 0.001) goal = null;
   }
   if (dir.length()) {
     hero.rotation.y = Math.atan2(dir.x, dir.z);
-    const next = pos.clone().addScaledVector(dir.normalize(), dt * 4);
+    const step = goal ? Math.min(dir.length(), dt * 4) : dt * 4;
+    const next = pos.clone().addScaledVector(dir.normalize(), step);
     if (Math.abs(next.z) < 2 && Math.abs(next.x - bridge(next.x)) > 1.85) {
       if (Math.abs(pos.z) < 2) next.x = pos.x;
       else next.z = pos.z;
     }
-    pos.copy(next).clamp(new V(-22, 0, -7), new V(22, 0, 7));
+    pos.copy(next).clamp(new V(-34, 0, -7), new V(34, 0, 7));
   }
   legs.forEach(
     (o, i) =>
@@ -373,6 +374,7 @@ function walk(dt) {
         ? Math.sin(clock * 11 + i * Math.PI) * 0.55
         : 0),
   );
+  rescue.update(pos, clock, dt, auto);
   for (const l of left)
     if (Math.hypot(l.x - pos.x, l.z - pos.z) < 1.2) {
       l.on = true;
@@ -389,7 +391,12 @@ function walk(dt) {
         }
       }
     }
-  if (win && clock - win > 5) reset();
+  if (
+    win &&
+    clock - win > 5 &&
+    (auto || (!rescue.following && !rescue.celebrating))
+  )
+    reset();
 }
 const atlas = document.createElement("canvas");
 atlas.width = 256;
@@ -484,7 +491,7 @@ r.setAnimationLoop((ms) => {
       : "種樹";
   ripples.forEach((o, i) => {
     o.position.x += dt * (0.4 + (i % 4) * 0.3);
-    if (o.position.x > 27) o.position.x = -27;
+    if (o.position.x > 37) o.position.x = -37;
   });
   for (let i = 0; i < 900; i += 3) {
     coords[i + 1] = (coords[i + 1] + 10 - (win ? -4 : 1) * dt) % 10;
@@ -498,6 +505,9 @@ r.setAnimationLoop((ms) => {
       (l.bulb.scale.x = l.bulb.scale.z =
         l.on ? 0.42 : 0.49 + 0.09 * Math.sin(clock * 5)),
   );
+  const zoomTarget = rescue.celebrating && !near ? 1.75 : 1;
+  cam.zoom = T.MathUtils.damp(cam.zoom, zoomTarget, 4, dt);
+  cam.updateProjectionMatrix();
   cam.position.copy(pos).add(new V(6, 21, 26));
   cam.lookAt(pos);
   $("score").textContent =
@@ -520,6 +530,8 @@ r.setAnimationLoop((ms) => {
       (trees.length
         ? "今夜 " + blooms[trees.at(-1).userData.kind].event
         : "種樹決定結局");
+  if (win && rescue.following && !auto)
+    $("hint").textContent = "六燈齊明　送小橘回家後換夜";
   r.setRenderTarget(rt);
   r.render(scene, cam);
   r.setRenderTarget(null);
