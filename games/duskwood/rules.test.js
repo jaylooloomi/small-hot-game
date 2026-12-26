@@ -38,3 +38,25 @@ it('allows exploration after guards fall and requires all shards', () => {
   resolve(s);
   expect(s.win).toBe('探索成功');
 });
+it('protects each second-player piece exactly once and advances after both turns', () => {
+  const starters = new Set();
+  for (let i = 0; i < 20; i++) {
+    const s = create(i * 50001, false);
+    starters.add(s.first);
+    const u = s.units.find((v) => v.team === s.first && v.mage);
+    const v = s.units.find((v) => v.team !== s.first);
+    expect(u.shield).toBe(false);
+    expect(v.shield).toBe(true);
+    const hp = v.hp;
+    apply(s, { u, v });
+    expect(v.hp).toBe(hp);
+    apply(s, { u, v });
+    expect(v.hp).toBe(hp - 2);
+    next(s);
+    expect(s.round).toBe(1);
+    next(s);
+    expect(s.round).toBe(2);
+  }
+  expect(starters.size).toBe(2);
+  expect(create(71, true).units.every((u) => !u.shield)).toBe(true);
+});

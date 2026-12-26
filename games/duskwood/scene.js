@@ -586,3 +586,13 @@ export function picking(callback) {
     );
   };
 }
+
+// Project a board position into CSS pixels after camera movement.
+const labelAnchor = new T.Vector3();
+export function anchor(node, cell, height) {
+  labelAnchor.copy(tiles[cell].position);
+  labelAnchor.y = height;
+  labelAnchor.project(camera);
+  node.style.left = ((labelAnchor.x + 1) * innerWidth) / 2 + 'px';
+  node.style.top = ((1 - labelAnchor.y) * innerHeight) / 2 + 'px';
+}

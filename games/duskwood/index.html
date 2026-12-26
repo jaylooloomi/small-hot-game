@@ -144,6 +144,88 @@
         letter-spacing: 2px;
       }
     }
+
+    #pick button {
+      padding: 5px 9px;
+      margin: 3px 1px;
+      font-size: 13px;
+    }
+    #blue {
+      color: #76dfff;
+    }
+    #red {
+      color: #ff9479;
+    }
+    #pick button:hover {
+      background: #443230;
+    }
+    #pick {
+      font-size: 13px;
+    }
+    #result {
+      position: fixed;
+      z-index: 2;
+      top: 28%;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 14px 24px;
+      background: #170e15ed;
+      border: 1px solid #d3ae62;
+      text-align: center;
+      pointer-events: none;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    #result span {
+      display: block;
+      margin-top: 6px;
+    }
+    .token,
+    .hit {
+      pointer-events: none;
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 1;
+      font: bold 12px system-ui;
+      white-space: nowrap;
+      transform: translate(-50%, -100%);
+      background: #090a12de;
+      border-radius: 7px;
+      padding: 1px 6px;
+    }
+    .hit {
+      font-size: 21px;
+      text-shadow: 0 2px 4px black;
+      background: none;
+      animation: rise 0.95s ease-out forwards;
+    }
+    @keyframes rise {
+      to {
+        opacity: 0;
+        transform: translate(-50%, -310%);
+      }
+    }
+    .clean :is(.token, .hit, #result) {
+      display: none;
+    }
+    @media (max-width: 960px) {
+      #pick:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .token {
+        font-size: 10px;
+        padding: 0 3px;
+      }
+    }
+    @media (max-width: 400px) {
+      footer button,
+      footer select {
+        padding: 6px 4px;
+      }
+    }
   </style>
   <header>
     <strong>暮森棋譚<small>DUSKWOOD</small></strong>
@@ -159,7 +241,16 @@
   <aside>
     <span id="world"></span><b id="hp"></b><span id="turn"></span
     ><span id="note"></span>
+    <div id="pick">
+      <span id="prompt"></span>
+      <div id="choices">
+        <button id="blue">霜月</button><button id="red">赤焰</button>
+      </div>
+    </div>
   </aside>
+  <div hidden id="result" role="status">
+    <strong id="winner"></strong><span id="summary"></span>
+  </div>
   <footer>
     <button id="step"></button
     ><select id="brush" aria-label="沙盒工具">
@@ -176,8 +267,9 @@
   <dialog>
     <strong>暮森棋譚</strong>
     <p>
-      沙盒會自動循環。選擇工具後點棋格改造戰場。水晶回復 2 點，營火回復 4
-      點，雷擊造成 2 點傷害。保留連通的道路才能造牆或種樹。
+      沙盒會自動循環。前兩輪可猜勝方，改造棋盤或重演不計連中。對戰與沙盒隨機決定先手，後手每枚棋子的護盾
+      ◈ 可抵消首次攻擊的 2 點傷害。選擇工具後點棋格改造戰場。水晶回復 2
+      點，營火回復 4 點，雷擊造成 2 點傷害。保留連通的道路才能造牆或種樹。
     </p>
     <p>
       雙人共用裝置。點己方棋子，再點亮格移動或紅框攻擊。共享 3

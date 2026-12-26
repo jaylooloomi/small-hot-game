@@ -49,13 +49,16 @@ export function create(seed, solo) {
   for (const type of [3, 3, 4, 4, ...(solo ? [7, 7, 7] : [])])
     terrain.set(take(), type);
   if (solo) terrain.set(8, 8);
+  const first = solo ? 0 : Math.floor(random(seed ^ 0x134a5167)() * 2);
+  for (const u of units) u.shield = !solo && u.team !== first;
   return {
     units,
     terrain,
     walls,
     rng,
     solo,
-    side: 0,
+    first,
+    side: first,
     round: 1,
     ap: 3,
     count: 0,
@@ -117,7 +120,7 @@ export function next(s) {
   do {
     s.side = 1 - s.side;
     s.ap = 3;
-    if (!s.side) {
+    if (s.side === s.first) {
       for (const u of s.units) if (s.danger.includes(u.p)) u.hp -= 2;
       resolve(s);
       s.round++;
@@ -132,8 +135,10 @@ export function next(s) {
   } while (!s.win && s.side && !s.units.some((u) => u.team));
 }
 export function apply(s, { u, v, p }) {
-  if (v) v.hp -= u.mage ? 2 : 3;
-  else {
+  if (v) {
+    v.hp -= (u.mage ? 2 : 3) - (v.shield ? 2 : 0);
+    v.shield = false;
+  } else {
     u.p = p;
     const item = s.terrain.get(p);
     if (item === 3 || item === 4) {
