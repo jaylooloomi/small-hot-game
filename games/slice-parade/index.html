@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>切片日和 · Slice Parade</title>
+    <style>
+      body {
+        margin: 0;
+        background: #ffdfab;
+        color: #173c37;
+        font: 600 16px system-ui;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+      }
+      header,
+      nav {
+        position: fixed;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        left: 4vw;
+      }
+      header {
+        padding: 12px 18px;
+        border-radius: 16px;
+        background: #fffbeeeb;
+        top: 4vh;
+        flex-direction: column;
+        align-items: start;
+      }
+      strong {
+        font-size: clamp(26px, 4vw, 54px);
+        letter-spacing: 0.06em;
+      }
+      small {
+        letter-spacing: 0.25em;
+        font-size: 11px;
+      }
+      nav {
+        bottom: 5vh;
+        background: #fffbee;
+        padding: 6px;
+        border-radius: 32px;
+        box-shadow: 0 6px 24px #6c311525;
+      }
+      button {
+        background: transparent;
+        color: inherit;
+        border: 0;
+        border-radius: 25px;
+        padding: 12px;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:first-child,
+      button:hover {
+        background: #145850;
+        color: white;
+      }
+      output {
+        position: fixed;
+        bottom: 6vh;
+        right: 4vw;
+        background: #fffbee;
+        padding: 10px 20px;
+        border-radius: 24px;
+      }
+      .clean :is(header, nav, output) {
+        display: none;
+      }
+      @media (max-width: 650px) {
+        output {
+          bottom: auto;
+          top: 18vh;
+        }
+        button {
+          font-size: 14px;
+          padding: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header><small>SLICE PARADE</small><strong>切片日和</strong></header>
+    <nav>
+      <button id="play">Ⅱ 暫停</button><button id="speed">1×</button
+      ><button id="next">換食材</button><button id="hide">淨空</button>
+    </nav>
+    <output></output>
+    <script type="module" src="/src/slice-parade/main.ts"></script>
+  </body>
+</html>

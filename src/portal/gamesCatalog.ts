@@ -303,6 +303,52 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'slice-parade',
+    status: 'playable',
+    size: 'half',
+    route: 'games/slice-parade/',
+    coverImage: 'portal/thumb-slice.jpg',
+    copy: {
+      'zh-TW': {
+        title: '切片日和',
+        description: '柑橘、奇異果和蛋糕捲輪流上桌，看每一片翻落輸送帶。',
+        playLabel: '開始觀看',
+        howToLabel: '玩法說明',
+        howToSteps: ['自動循環，按換食材可跳到下一份，倍速鍵能調整節奏。'],
+        tip: '按 H 隱藏介面，再按一次或點畫面恢復。',
+      },
+      en: {
+        title: 'Slice Parade',
+        description:
+          'Watch citrus, kiwi and cake rolls tumble off a kitchen conveyor.',
+        playLabel: 'Watch',
+        howToLabel: 'Controls',
+        howToSteps: [
+          'Playback loops automatically. Change speed or skip to the next food.',
+        ],
+        tip: 'Press H for a clean view. Tap to restore.',
+      },
+      ja: {
+        title: 'スライス日和',
+        description: '柑橘やキウイ、ロールケーキを次々とスライス。',
+        playLabel: '見る',
+        howToLabel: '操作方法',
+        howToSteps: ['自動再生。速度変更や次の食材への切り替えができます。'],
+        tip: 'H で表示を隠し、タップで戻します。',
+      },
+      ko: {
+        title: '슬라이스 키친',
+        description: '감귤과 키위, 롤케이크가 한 조각씩 떨어집니다.',
+        playLabel: '보기',
+        howToLabel: '조작법',
+        howToSteps: [
+          '자동 반복됩니다. 속도를 바꾸거나 다음 재료로 넘길 수 있습니다.',
+        ],
+        tip: 'H로 숨기고 화면을 눌러 복원하세요.',
+      },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',
