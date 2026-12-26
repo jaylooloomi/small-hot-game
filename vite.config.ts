@@ -13,6 +13,8 @@ export default defineConfig({
         snackSneak: resolve(__dirname, 'games/snack-sneak/index.html'),
         fruitSlice: resolve(__dirname, 'games/fruit-slice/index.html'),
         mrtDash: resolve(__dirname, 'games/mrt-dash/index.html'),
+        ringSort: resolve(__dirname, 'games/ring-sort/index.html'),
+        marbleLoop: resolve(__dirname, 'games/marble-loop/index.html'),
       },
       output: {
         manualChunks(id) {
