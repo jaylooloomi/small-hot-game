@@ -1,0 +1,264 @@
+import { DIFFICULTY, MODES, QUALITY, STORAGE_KEY } from './config.js';
+
+const $ = (id) => document.getElementById(id);
+const PLAYERS = {
+  solo: { label: '1P · SOLO', desc: '單人衝分 · 突破自己的極限' },
+  versus: { label: '2P · VERSUS', desc: '同畫面雙人對戰 · 搶食物、搶連擊，活到最後即勝' },
+};
+
+export class UI {
+  constructor(handlers) {
+    this.h = handlers;
+    this.el = {
+      hud: $('hud'), hint: $('hint'), toast: $('toast'),
+      score: $('score'), score2: $('score2'), best: $('best'), p1Label: $('p1-label'),
+      comboWrap: $('combo-wrap'), comboX: $('combo-x'), comboFill: $('combo-fill'),
+      length: $('length'), speed: $('speed'), time: $('time'),
+      vTime: $('v-time'), vLength: $('v-length'), vSpeed: $('v-speed'),
+      p2Chain: $('p2-chain'),
+      energySolo: $('energy-fill'), energyBarSolo: $('energy-bar-solo'),
+      energyP1: $('energy-fill-p1'), energyBarP1: $('energy-bar-p1'),
+      energyP2: $('energy-fill-p2'), energyBarP2: $('energy-bar-p2'),
+      btnCamera: $('btn-camera'), btnAudio: $('btn-audio'), btnPause: $('btn-pause'),
+      menu: $('menu'), pause: $('pause'), over: $('over'),
+      playerChips: $('player-chips'), playerDesc: $('player-desc'),
+      modeChips: $('mode-chips'), modeDesc: $('mode-desc'),
+      diffChips: $('diff-chips'), qualChips: $('qual-chips'),
+      cause: $('cause'), overTitle: $('over-title'), retryLabel: $('retry-label'),
+      recordBadge: $('record-badge'),
+      finalScore: $('final-score'), finalLength: $('final-length'),
+      finalCombo: $('final-combo'), finalTime: $('final-time'), finalBest: $('final-best'),
+      winnerTag: $('winner-tag'), vFinalP1: $('v-final-p1'), vFinalP2: $('v-final-p2'),
+      vFinalTime: $('v-final-time'), vFinalL1: $('v-final-l1'), vFinalL2: $('v-final-l2'),
+      finalBestV: $('final-best-v'),
+    };
+
+    this.store = this.loadStore();
+    this.players = this.store.players || 'solo';
+    this.mode = this.store.mode || 'classic';
+    this.diff = this.store.diff || 'standard';
+    this.quality = this.store.quality || (window.innerWidth < 760 ? 'medium' : 'ultra');
+    this.displayScores = [0, 0];
+    this.toastTimer = null;
+
+    this.buildChips();
+    this.bind();
+    this.refreshBest();
+    this.applyPlayerMode();
+  }
+
+  loadStore() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); }
+    catch { return {}; }
+  }
+
+  saveStore() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.store)); }
+    catch { /* ignore */ }
+  }
+
+  get versus() { return this.players === 'versus'; }
+
+  refreshBest() {
+    const best = (this.store.best || 0).toLocaleString();
+    this.el.best.textContent = best;
+    this.el.finalBest.textContent = best;
+    this.el.finalBestV.textContent = best;
+  }
+
+  applyPlayerMode() {
+    document.body.classList.toggle('versus', this.versus);
+    this.el.p1Label.textContent = this.versus ? 'P1 · CYAN' : 'SCORE';
+    this.el.playerDesc.textContent = PLAYERS[this.players].desc;
+    this.el.hint.innerHTML = this.versus
+      ? '<span><b class="p1-c">P1</b> WASD + SHIFT</span><span><b class="p2-c">P2</b> ARROWS + SPACE</span><span><kbd>C</kbd> CAMERA</span><span><kbd>P</kbd> PAUSE</span>'
+      : '<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> STEER</span><span><kbd>SHIFT</kbd> OVERDRIVE</span><span><kbd>C</kbd> CAMERA</span><span><kbd>P</kbd> PAUSE</span>';
+  }
+
+  buildChips() {
+    const make = (container, dict, current, onPick) => {
+      container.innerHTML = '';
+      for (const [key, def] of Object.entries(dict)) {
+        const b = document.createElement('button');
+        b.className = 'chip' + (key === current ? ' active' : '');
+        b.textContent = def.label;
+        b.addEventListener('click', () => {
+          onPick(key);
+          for (const c of container.children) c.classList.remove('active');
+          b.classList.add('active');
+          this.h.onUI?.();
+        });
+        container.appendChild(b);
+      }
+    };
+    make(this.el.playerChips, PLAYERS, this.players, (k) => {
+      this.players = k;
+      this.store.players = k;
+      this.saveStore();
+      this.applyPlayerMode();
+      this.h.onPlayerMode?.(k === 'versus');
+    });
+    make(this.el.modeChips, MODES, this.mode, (k) => {
+      this.mode = k;
+      this.store.mode = k;
+      this.saveStore();
+      this.el.modeDesc.textContent = MODES[k].subtitle;
+    });
+    make(this.el.diffChips, DIFFICULTY, this.diff, (k) => {
+      this.diff = k;
+      this.store.diff = k;
+      this.saveStore();
+    });
+    make(this.el.qualChips, QUALITY, this.quality, (k) => {
+      this.quality = k;
+      this.store.quality = k;
+      this.saveStore();
+      this.h.onQuality?.(k);
+    });
+    this.el.modeDesc.textContent = MODES[this.mode].subtitle;
+  }
+
+  bind() {
+    $('btn-start').addEventListener('click', () => this.h.onStart?.(this.mode, this.diff, this.versus));
+    $('btn-retry').addEventListener('click', () => this.h.onRestart?.());
+    $('btn-resume').addEventListener('click', () => this.h.onResume?.());
+    $('btn-pause-restart').addEventListener('click', () => this.h.onRestart?.());
+    $('btn-pause-menu').addEventListener('click', () => this.h.onMenu?.());
+    $('btn-over-menu').addEventListener('click', () => this.h.onMenu?.());
+    this.el.btnPause.addEventListener('click', () => this.h.onPauseToggle?.());
+    this.el.btnAudio.addEventListener('click', () => this.h.onAudioToggle?.());
+    this.el.btnCamera.addEventListener('click', () => this.h.onCameraToggle?.());
+
+    for (const b of document.querySelectorAll('#mobile-pad [data-dir]')) {
+      const dir = b.dataset.dir;
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); this.h.onDirection?.(dir, 0); });
+    }
+    const boost = $('pad-boost');
+    boost.addEventListener('pointerdown', (e) => { e.preventDefault(); this.h.onBoost?.(true, 0); });
+    boost.addEventListener('pointerup', () => this.h.onBoost?.(false, 0));
+    boost.addEventListener('pointercancel', () => this.h.onBoost?.(false, 0));
+    boost.addEventListener('pointerleave', () => this.h.onBoost?.(false, 0));
+  }
+
+  showMenu() {
+    this.applyPlayerMode();
+    this.el.menu.classList.remove('hidden');
+    this.el.pause.classList.add('hidden');
+    this.el.over.classList.add('hidden');
+    this.el.hud.classList.remove('active');
+    this.el.hint.classList.remove('active');
+  }
+
+  showPlaying() {
+    this.applyPlayerMode();
+    this.el.menu.classList.add('hidden');
+    this.el.pause.classList.add('hidden');
+    this.el.over.classList.add('hidden');
+    this.el.hud.classList.add('active');
+    this.el.hint.classList.add('active');
+    this.displayScores = [0, 0];
+  }
+
+  showPause() {
+    this.el.pause.classList.remove('hidden');
+    this.el.hint.classList.remove('active');
+  }
+
+  hidePause() {
+    this.el.pause.classList.add('hidden');
+    this.el.hint.classList.add('active');
+  }
+
+  showOver(game) {
+    const bestScore = Math.max(...game.players.map((p) => p.score));
+    const isRecord = bestScore > (this.store.best || 0);
+    if (isRecord) {
+      this.store.best = bestScore;
+      this.saveStore();
+    }
+    this.refreshBest();
+    this.applyPlayerMode();
+
+    if (game.versus) {
+      const p1 = game.players[0];
+      const p2 = game.players[1];
+      this.el.overTitle.textContent = 'DUEL COMPLETE';
+      this.el.retryLabel.textContent = 'REMATCH';
+      this.el.cause.textContent = game.winner === 'draw' ? 'DOUBLE KO' : `P${game.winner + 1} SURVIVES`;
+      this.el.winnerTag.textContent = game.winner === 'draw' ? 'DRAW · DOUBLE KNOCKOUT' : `PLAYER ${game.winner + 1} WINS`;
+      this.el.winnerTag.className = 'winner-tag' + (game.winner === 1 ? ' p2' : game.winner === 'draw' ? ' draw' : '');
+      this.el.vFinalP1.textContent = p1.score.toLocaleString();
+      this.el.vFinalP2.textContent = p2.score.toLocaleString();
+      this.el.vFinalTime.textContent = formatTime(game.elapsed);
+      this.el.vFinalL1.textContent = String(p1.cells.length).padStart(2, '0');
+      this.el.vFinalL2.textContent = String(p2.cells.length).padStart(2, '0');
+    } else {
+      const p = game.players[0];
+      const causeText = { wall: 'PERIMETER BREACH', self: 'SELF-COLLISION', hazard: 'CRYSTAL IMPACT' };
+      this.el.overTitle.textContent = 'RUN OVER';
+      this.el.retryLabel.textContent = 'RUN AGAIN';
+      this.el.cause.textContent = causeText[game.cause] || 'SIGNAL LOST';
+      this.el.recordBadge.classList.toggle('hidden', !isRecord);
+      this.el.finalScore.textContent = p.score.toLocaleString();
+      this.el.finalLength.textContent = String(p.cells.length).padStart(2, '0');
+      this.el.finalCombo.textContent = '×' + (1 + Math.max(0, p.maxCombo - 1) * 0.25).toFixed(2);
+      this.el.finalTime.textContent = formatTime(game.elapsed);
+    }
+    this.el.over.classList.remove('hidden');
+    this.el.hint.classList.remove('active');
+  }
+
+  setMuted(m) {
+    this.el.btnAudio.textContent = m ? '✕' : '♪';
+    this.el.btnAudio.classList.toggle('off', m);
+  }
+
+  setCamera(mode) {
+    const labels = { dynamic: 'CAM · FOLLOW', tactical: 'CAM · TACTICAL', orbit: 'CAM · ORBIT' };
+    this.el.btnCamera.textContent = labels[mode] || 'CAM';
+  }
+
+  toast(text, ms = 1400) {
+    this.el.toast.textContent = text;
+    this.el.toast.classList.add('show');
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.el.toast.classList.remove('show'), ms);
+  }
+
+  update(game, dt) {
+    const p1 = game.players[0];
+    const p2 = game.players[1];
+    this.displayScores[0] += (p1.score - this.displayScores[0]) * Math.min(1, dt * 12);
+    this.el.score.textContent = Math.round(this.displayScores[0]).toLocaleString();
+    const p1Mult = 1 + Math.max(0, p1.combo - 1) * 0.25;
+
+    if (game.versus && p2) {
+      this.displayScores[1] += (p2.score - this.displayScores[1]) * Math.min(1, dt * 12);
+      this.el.score2.textContent = Math.round(this.displayScores[1]).toLocaleString();
+      const p2Mult = 1 + Math.max(0, p2.combo - 1) * 0.25;
+      this.el.p2Chain.textContent = '×' + p2Mult.toFixed(2);
+      this.el.vTime.textContent = formatTime(game.elapsed);
+      this.el.vLength.textContent = String(p1.cells.length).padStart(2, '0') + ' : ' + String(p2.cells.length).padStart(2, '0');
+      this.el.vSpeed.textContent = (game.diff.baseStep / game.stepDuration).toFixed(2);
+      this.el.energyP1.style.width = (p1.energy * 100).toFixed(1) + '%';
+      this.el.energyP2.style.width = (p2.energy * 100).toFixed(1) + '%';
+      this.el.energyBarP1.classList.toggle('boosting', p1.boosting);
+      this.el.energyBarP2.classList.toggle('boosting', p2.boosting);
+    } else {
+      this.el.length.textContent = String(p1.cells.length).padStart(2, '0');
+      this.el.speed.textContent = (game.diff.baseStep / p1.stepDuration).toFixed(2);
+      this.el.time.textContent = formatTime(game.elapsed);
+      this.el.comboX.textContent = '×' + p1Mult.toFixed(2);
+      this.el.comboFill.style.width = (p1.combo > 0 ? Math.min(100, (p1.comboTimer / 4.8) * 100) : 0) + '%';
+      this.el.comboWrap.classList.toggle('hot', p1.combo >= 2);
+      this.el.energySolo.style.width = (p1.energy * 100).toFixed(1) + '%';
+      this.el.energyBarSolo.classList.toggle('boosting', p1.boosting);
+    }
+  }
+}
+
+function formatTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}

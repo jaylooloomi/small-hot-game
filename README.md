@@ -3,6 +3,7 @@
 > 🎮 **遊戲大廳首頁（GitHub Pages）**：https://jaylooloomi.github.io/stream-playbox/
 > - 🐾 **#01 喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/stream-playbox/games/pawty-crasher/
 > - 🍪 **#02 上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/stream-playbox/games/snack-sneak/
+> - 🐍 **SERPENT//APEX 雙人 3D 貪食蛇（早期可玩版）**：https://jaylooloomi.github.io/stream-playbox/serpent-apex/
 
 採用 **Vite 多頁（MPA）獨立打包架構** 的免費網頁小遊戲大廳（首頁零 Three.js 秒開，各遊戲擁有獨立 URL、獨立 OG 分享圖與自由技術棧，可隨時擴充全新玩法作品）：
 
@@ -31,6 +32,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **遊戲大廳首頁**：打開 `/`（約 18 KB gzip，秒開不載入 Three.js）
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
+- **試玩雙人貪食蛇**：打開 `/serpent-apex/`（選「2P · VERSUS」後按 Enter；[操作說明](games/serpent-apex/README.md)）
 
 ## 程式與資產結構
 
@@ -39,8 +41,10 @@ index.html                     # 直播小遊戲 Stream Playbox 多遊戲大廳�
 games/
   pawty-crasher/index.html     # #01 喵的破壞王獨立入口
   snack-sneak/index.html       # #02 上課偷吃零食獨立入口
+  serpent-apex/                # 雙人 3D 貪食蛇原始碼（獨立專案，JavaScript + Three.js）
 public/
   portal/                      # 遊戲大廳封面圖（實機 3D 縮圖與向量封面）
+  serpent-apex/index.html      # 雙人 3D 貪食蛇打包後單一檔案
   assets/
     hdri/                      # Poly Haven CC0 室內暖色 HDRI 環境光（pine_attic_1k.hdr）
     models/                    # Meshopt GLB 角色（含 owner_woman.glb）／家具與 Poly Haven 1K GLTF 道具
