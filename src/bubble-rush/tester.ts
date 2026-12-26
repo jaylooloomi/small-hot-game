@@ -11,6 +11,8 @@ export interface TestRun {
   misses: Partial<Record<LevelKind, number>>;
   /** 上一局結束後隔幾秒再開；第一局為 null */
   retryAfter: number | null;
+  /** 沒玩到輸就離開；這種局最能看出無聊或看不懂 */
+  quit: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ export class Tester {
 
   begin(now: number): void {
     this.cur = {
-      level: 1, seconds: 0, score: 0, clutches: 0, lostTo: null, firstPop: null, misses: {},
+      level: 1, seconds: 0, score: 0, clutches: 0, lostTo: null, firstPop: null, misses: {}, quit: false,
       retryAfter: this.endAt === null ? null : round(now - this.endAt),
     };
     this.startAt = now;
@@ -39,9 +41,9 @@ export class Tester {
     if (this.cur) this.cur.misses[kind] = (this.cur.misses[kind] ?? 0) + 1;
   }
 
-  end(now: number, r: Pick<TestRun, 'level' | 'score' | 'clutches' | 'lostTo'>): void {
+  end(now: number, r: Pick<TestRun, 'level' | 'score' | 'clutches' | 'lostTo'>, quit = false): void {
     if (!this.cur) return;
-    this.runs.push({ ...this.cur, ...r, seconds: round(now - this.startAt) });
+    this.runs.push({ ...this.cur, ...r, quit, seconds: round(now - this.startAt) });
     this.cur = null;
     this.endAt = now;
   }

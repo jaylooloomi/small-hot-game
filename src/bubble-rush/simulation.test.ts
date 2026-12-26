@@ -199,6 +199,11 @@ describe('bubble-rush human playtest log', () => {
     t.begin(64000);
     t.end(70000, { level: 1, score: 0, clutches: 0, lostTo: 'classic' });
     expect(t.runs[0]).toMatchObject({ firstPop: 2.5, seconds: 60, misses: { trap: 1 }, retryAfter: null, lostTo: 'trap' });
-    expect(t.runs[1]).toMatchObject({ firstPop: null, retryAfter: 3 });
+    expect(t.runs[1]).toMatchObject({ firstPop: null, retryAfter: 3, quit: false });
+    t.begin(71000);
+    t.end(75000, { level: 2, score: 50, clutches: 0, lostTo: null }, true);
+    t.end(76000, { level: 2, score: 50, clutches: 0, lostTo: null }, true);
+    expect(t.runs).toHaveLength(3);
+    expect(t.runs[2]).toMatchObject({ quit: true, seconds: 4 });
   });
 });

@@ -107,6 +107,8 @@ let runs = 0;
 let lastLook = readLastLook();
 let houseName = '';
 let track: Track = 'normal';
+/** 開局當天；跨午夜結束時，成績仍算開局那天的 */
+let runDay = dailyKey();
 let timeScale = 1;
 let hitstop = 0;
 let startBest = 0;
@@ -134,16 +136,23 @@ function setText(node: HTMLElement, text: string): void {
 }
 
 function trackLabel(): string {
-  return track === 'daily' ? `每日挑戰 ${dailyKey().slice(5).replace('-', '/')}` : track === 'duel' ? '戰帖' : '挑戰模式';
+  return track === 'daily' ? `每日挑戰 ${runDay.slice(5).replace('-', '/')}` : track === 'duel' ? '戰帖' : '挑戰模式';
 }
 
 /** 這局要超越的目標：戰帖看對方關數，其他看自己的最佳。 */
 function targetLevel(): number {
   if (track === 'duel') return duel!.level;
-  return store(track === 'daily' ? DAILY_KEY + dailyKey() : BEST_LEVEL_KEY);
+  return store(track === 'daily' ? DAILY_KEY + runDay : BEST_LEVEL_KEY);
+}
+
+/** 真人試玩記錄；沒有進行中的局時什麼都不做。 */
+function logRun(quit: boolean): void {
+  tester?.end(performance.now(), { level: sim.level, score: sim.score, clutches: sim.clutches, lostTo: sim.lostTo }, quit);
 }
 
 function begin(mode: GameMode, asAttract = false, nextTrack: Track = 'normal'): void {
+  logRun(true); // sim 還留著上一局的狀態，要在重新開始前記
+  runDay = dailyKey();
   attract = asAttract;
   track = nextTrack;
   timeScale = 1;
@@ -156,7 +165,7 @@ function begin(mode: GameMode, asAttract = false, nextTrack: Track = 'normal'): 
   shownScore = 0;
   lastTick = 99;
   // 每次進場都跟上一次不同；上次的外觀存在本機，重新整理也不會撞
-  if (track === 'daily') seed = dailySeed(dailyKey());
+  if (track === 'daily') seed = dailySeed(runDay);
   else if (track === 'duel') seed = duel!.seed;
   else seed = seedParam > 0 && runs === 0 ? seedParam : freshSeed(generateSeed, lastLook);
   lastLook = lookKey(seed);
@@ -207,7 +216,7 @@ function setPaused(p: boolean): void {
 
 function showSheet(tag: string, head: string, rank: string, stats: readonly (readonly [string, string])[], go: string, share: boolean): void {
   $('s-share').hidden = !share;
-  $('s-report').hidden = !share || !tester;
+  $('s-report').hidden = !tester; // 暫停時也能複製，讓中途不想玩的人交得出報告
   setText($('s-hint'), '');
   setText($('s-tag'), tag);
   setText($('s-head'), head);
@@ -243,12 +252,12 @@ function gameOver(): void {
   audio.stopMusic();
   audio.over();
   runs++;
-  tester?.end(performance.now(), { level: sim.level, score: sim.score, clutches: sim.clutches, lostTo: sim.lostTo });
+  logRun(false);
   shot = scene.snapshot(CARD_W, 810);
   const lv = sim.level;
   const prev = startBest;
   const record = lv > prev;
-  if (record && track === 'daily') store(DAILY_KEY + dailyKey(), lv);
+  if (record && track === 'daily') store(DAILY_KEY + runDay, lv);
   if (lv > store(BEST_LEVEL_KEY)) store(BEST_LEVEL_KEY, lv);
   store(BEST_SCORE_KEY, Math.max(store(BEST_SCORE_KEY), sim.score));
   lastRank = RANKS.find(([min]) => lv >= min)![1];
