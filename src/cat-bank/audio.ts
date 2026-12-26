@@ -92,8 +92,44 @@ export class BankSound {
     o.stop(t + dur + 0.02);
   }
 
+  private get ready(): boolean {
+    return !!this.ctx && !this.muted && this.ctx.state === 'running';
+  }
+
+  /** 連擊越高、音階越往上爬（五聲音階，怎麼接都好聽） */
+  streak(n: number): void {
+    if (!this.ready) return;
+    const scale = [0, 2, 4, 7, 9];
+    const i = Math.min(n - 1, 14);
+    const f = 523 * 2 ** ((scale[i % 5] + 12 * Math.floor(i / 5)) / 12);
+    this.tone(f, f, 0.22, 0.13, 'triangle');
+    this.tone(f * 2, f * 2, 0.14, 0.05, 'sine', 0.03);
+  }
+
+  perfect(): void {
+    if (!this.ready) return;
+    [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, f, 0.22, 0.12, 'triangle', i * 0.055));
+  }
+
+  pinch(): void {
+    if (!this.ready) return;
+    this.hiss(300, 0.12, 0.9, 1.5);
+    this.tone(220, 60, 0.18, 0.4, 'square');
+    this.meow(true);
+  }
+
+  tick(): void {
+    if (this.ready) this.tone(1250, 1150, 0.05, 0.12, 'triangle');
+  }
+
+  finish(best: boolean): void {
+    if (!this.ready) return;
+    const notes = best ? [523, 659, 784, 1047, 1319] : [784, 659, 523];
+    notes.forEach((f, i) => this.tone(f, f, 0.35, 0.16, 'triangle', i * 0.13));
+  }
+
   play(e: BankEvent): void {
-    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    if (!this.ready) return;
     const r = 0.94 + Math.random() * 0.12;
     switch (e) {
       case 'pick': this.metal(2900 * r, 0.05, 0.16); break;
