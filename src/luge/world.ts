@@ -1,5 +1,7 @@
+import { gap, splitAt, gateCenter, type Fork } from "./race";
 import { Luge } from "./vehicle";
 import * as T from "three";
+let forks: Fork[] = [];
 export const colors = ["#ff3748", "#168aff", "#ffbf12"];
 export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(65, 1, 0.08, 1100),
@@ -78,11 +80,15 @@ export function center(s: number) {
   return amp * (17 * Math.sin(s / 42 + phase) + 4 * Math.sin(s / 17));
 }
 export function point(s: number, x = 0) {
-  return new T.Vector3(center(s) + x, -0.135 * s + 2 * Math.sin(s / 29), -s);
+  return new T.Vector3(
+    center(s) + x + Math.sign(x) * gap(s, forks),
+    -0.135 * s + 2 * Math.sin(s / 29),
+    -s,
+  );
 }
 export function pose(o: T.Object3D, s: number, x: number) {
   o.position.copy(point(s, x));
-  const dir = point(s + 1).sub(point(s - 1));
+  const dir = point(s + 1, x).sub(point(s - 1, x));
   o.rotation.set(
     Math.atan2(dir.y, Math.hypot(dir.x, dir.z)),
     -Math.atan2(dir.x, -dir.z),
@@ -93,7 +99,8 @@ export function pose(o: T.Object3D, s: number, x: number) {
 const forestChunks: { center: number; mesh: T.InstancedMesh }[] = [];
 const level = new T.Group();
 scene.add(level);
-export function build(n: number, random: () => number) {
+export function build(n: number, random: () => number, layout: Fork[]) {
+  forks = layout;
   for (const m of level.children) {
     if (m instanceof T.InstancedMesh) m.dispose();
     else if (m instanceof T.Mesh) m.geometry.dispose();
@@ -192,8 +199,72 @@ export function build(n: number, random: () => number) {
         );
       }
     }
-    strip(s, -5, 5, 0, 0, random() < 0.5 ? 0x475060 : 0x495261);
+    const fork = splitAt(s, forks);
+    const road = random() < 0.5 ? 0x475060 : 0x495261;
+    if (fork) {
+      strip(s, -5, -0.001, 0, 0, road);
+      strip(s, 0.001, 5, 0, 0, road);
+      strip(s, -0.001, 0.001, 0, 0, theme === 2 ? 0xe2ecff : 0x729944);
+      if (gap(s, forks) > 1.65 && s % 6 === 0) {
+        add(rock, 0x587362, p.x, p.y - 0.3, -s, 2.2, 1.7, 3, s);
+        add(
+          foliage,
+          0x297451,
+          p.x + Math.sin(s) * 0.63,
+          p.y + 0.6,
+          -s,
+          2.8,
+          1.6 + 0.6 * Math.cos(s * 1.3),
+          2.8,
+          s,
+        );
+      }
+    } else strip(s, -5, 5, 0, 0, road);
     for (const k of [-1, 1]) {
+      const approaching = forks.find(
+        (f) => f.start - s > 0 && f.start - s < 26,
+      );
+      if (fork || approaching) {
+        const fast = (fork || approaching)!.fast === k;
+        const paint = fast ? 0xffb122 : 0x20f4bd;
+        strip(s, k * 0.21, k * 0.34, 0.025, 0.025, paint);
+        if (fork) {
+          strip(s, k * 0.095, k * 0.095, 0, 0.49, 0x23334b);
+          strip(
+            s,
+            k * 0.005,
+            k * 0.115,
+            0.49,
+            0.49,
+            s % 4 < 2 ? paint : 0xf1f7ff,
+          );
+          strip(s, k * 4.02, k * 4.18, 0.024, 0.024, paint);
+        } else {
+          strip(
+            s,
+            k * 1.25,
+            k * 3.65,
+            0.018,
+            0.018,
+            fast ? 0x895128 : 0x186b6e,
+          );
+          if (s % 6 === 0)
+            for (const dir of [-1, 1]) {
+              const q = point(s, k * 2.45 + dir * 0.47);
+              add(
+                cube,
+                paint,
+                q.x,
+                q.y + 0.09,
+                q.z,
+                1.18,
+                0.055,
+                0.23,
+                -dir * 0.47,
+              );
+            }
+        }
+      }
       strip(s, k * 4.22, k * 4.34, 0.012, 0.012, 0xffffff);
       strip(s, k * 4.45, k * 5, 0.015, 0.015, s % 4 < 2 ? 0xff5439 : 0xfff3de);
       strip(s, k * 4.96, k * 4.96, 0, 0.54, 0x203044);
@@ -221,12 +292,31 @@ export function build(n: number, random: () => number) {
                 ),
       );
       if (s % 5 === 0) {
-        add(cube, 0x25364a, p.x + k * 4.92, p.y + 0.45, -s, 0.14, 0.92, 0.14);
-        add(cube, 0xffba12, p.x + k * 4.92, p.y + 0.88, -s, 0.18, 0.15, 0.18);
+        const edge = point(s, k * 0.001);
+        add(
+          cube,
+          0x25364a,
+          edge.x + k * 4.92,
+          p.y + 0.45,
+          -s,
+          0.14,
+          0.92,
+          0.14,
+        );
+        add(
+          cube,
+          0xffba12,
+          edge.x + k * 4.92,
+          p.y + 0.88,
+          -s,
+          0.18,
+          0.15,
+          0.18,
+        );
         if (forest) {
           for (let j = 0; j < 3; j++) {
             const dx = 7 + random() * 25,
-              x = p.x + k * dx,
+              x = edge.x + k * dx,
               y = p.y + ((dx - 5) * (-46 + 63 * slope)) / 50,
               h = 4 + random() * 10;
             add(cube, 0x674738, x, y, -s, 0.4, h * 0.52, 0.4);
@@ -251,7 +341,7 @@ export function build(n: number, random: () => number) {
           add(
             rock,
             0x788079,
-            p.x + k * 8,
+            edge.x + k * 8,
             p.y,
             -s,
             5,
@@ -259,19 +349,45 @@ export function build(n: number, random: () => number) {
             6,
             random() * 3,
           );
-        } else add(rock, 0x506773, p.x + k * 6, p.y - 14, -s, 9, 26, 14);
+        } else add(rock, 0x506773, edge.x + k * 6, p.y - 14, -s, 9, 26, 14);
       }
     }
     if (s > 0 && s < 880 && s % 80 === 0) {
       const lane = (Math.floor(random() * 3) - 1) * 2.8;
-      cones.push(lane);
-      add(cube, 0x22272c, p.x + lane, p.y + 0.06, -s, 0.8, 0.12, 0.8);
-      add(pine, 0xff5511, p.x + lane, p.y + 0.57, -s, 0.72, 1.12, 0.72);
-      add(wheel, 0xffffff, p.x + lane, p.y + 0.52, -s, 0.43, 0.14, 0.43);
+      const obstacle = fork ? fork.fast * (s === 160 ? 3.5 : 1.5) : lane;
+      cones.push(obstacle);
+      const cone = point(s, obstacle);
+      add(cube, 0x22272c, cone.x, p.y + 0.06, -s, 0.8, 0.12, 0.8);
+      add(pine, 0xff5511, cone.x, p.y + 0.57, -s, 0.72, 1.12, 0.72);
+      add(wheel, 0xffffff, cone.x, p.y + 0.52, -s, 0.43, 0.14, 0.43);
     }
     if (s % 80 === 40 && s < 880) {
       const lane = (Math.floor(random() * 3) - 1) * 2.8;
       pads.push(lane);
+      if (forks.length && s === 120) continue;
+      if (fork) {
+        for (const k of [-1, 1]) {
+          const fast = k === fork.fast;
+          const offset = fast ? gateCenter(s) : 2.5;
+          for (let j = 0; j < 4; j++) {
+            const a = fast ? 0.84 : 1.7;
+            const stripe = fast ? 0xffaf12 : 0x11ffbc;
+            strip(
+              s + j,
+              k * (offset - a),
+              k * (offset + a),
+              0.035,
+              0.035,
+              j % 2 ? 0x122039 : stripe,
+            );
+            if (fast) {
+              strip(s + j, k * 0.35, k * (offset - a), 0.029, 0.029, 0x993d29);
+              strip(s + j, k * (offset + a), k * 4, 0.029, 0.029, 0x993d29);
+            }
+          }
+        }
+        continue;
+      }
       for (let j = 0; j < 4; j++)
         for (const k of [-1, 1]) {
           const q = point(s + j, lane + k * 0.52);

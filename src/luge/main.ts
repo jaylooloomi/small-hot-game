@@ -1,4 +1,14 @@
-import { advance, finishers, seeded, tick, FinishTape } from "./race";
+import {
+  routes,
+  gap,
+  splitAt,
+  type Fork,
+  advance,
+  finishers,
+  seeded,
+  tick,
+  FinishTape,
+} from "./race";
 import {
   scene,
   camera,
@@ -11,6 +21,7 @@ import {
   build,
   lightAt,
 } from "./world";
+let forks: Fork[] = [];
 const ui = (id: string) => document.getElementById(id)!;
 const names = [...document.querySelectorAll("input")];
 const cars = colors.map((color, i) => {
@@ -61,16 +72,17 @@ let seed = 0,
   tape = new FinishTape(),
   replay = -1,
   bank = 0;
-function start(course?: number) {
+function start(course?: number, classic = false) {
   round++;
   seed =
     course ?? Math.floor(Math.random() * 100000000) * 3 + ((round - 1) % 3);
+  forks = classic ? [] : routes(seed);
   random = seeded(seed ^ 0x58a215);
   tape = new FinishTape();
   replay = -1;
   bank = 0;
   ui("share").textContent = "複製賽道連結";
-  ({ pads, cones } = build(seed % 3, seeded(seed)));
+  ({ pads, cones } = build(seed % 3, seeded(seed), forks));
   time = done = wait = flash = 0;
   result.hidden = true;
   ui("event").textContent = "";
@@ -93,6 +105,7 @@ ui("reset").onclick = () => start();
 ui("share").onclick = async () => {
   const url = new URL(location.href);
   url.search = "";
+  if (forks.length) url.searchParams.set("v", "2");
   url.searchParams.set("course", String(seed));
   try {
     await navigator.clipboard.writeText(url.href);
@@ -156,13 +169,54 @@ function step(dt: number) {
   if (time > flash) ui("event").textContent = "";
   const oldLeader = order()[0];
   const lead = Math.max(...cars.map((c) => c.s));
-  const effect = advance(cars, time, lead, random, center, pads, cones, {
-    driver: manual ? focusId : -1,
-    steer: +keys.has("ArrowRight") - +keys.has("ArrowLeft"),
-    brake: keys.has("ArrowDown"),
-    watch: focusId,
-  });
-  if (effect) notice(effect > 0 ? "⚡ 加速！" : "碰到路錐！");
+  const effect = advance(
+    cars,
+    time,
+    lead,
+    random,
+    center,
+    pads,
+    cones,
+    {
+      driver: manual ? focusId : -1,
+      steer: +keys.has("ArrowRight") - +keys.has("ArrowLeft"),
+      brake: keys.has("ArrowDown"),
+      watch: focusId,
+    },
+    forks,
+  );
+  if (effect)
+    notice(
+      effect === 8
+        ? "⚡ 精準加速！"
+        : effect === 2
+          ? "穩定加速"
+          : effect === -3
+            ? "偏離加速帶"
+            : effect > 0
+              ? "⚡ 加速！"
+              : "碰到路錐！",
+    );
+  const focus = cars[focusId];
+  const entered = splitAt(focus.s, forks);
+  if (entered && focus.s - focus.v * dt < entered.start) {
+    notice(
+      focus.x * entered.fast > 0
+        ? "高速線 · 對準橘色條紋"
+        : "穩定線 · 綠色區域加速",
+    );
+  }
+  const upcoming = forks.find(
+    (f) => f.start - focus.s > 0 && f.start - focus.s < 55,
+  );
+  if (upcoming) {
+    ui("event").textContent =
+      (upcoming.fast < 0 ? "← 高速　穩定 →" : "← 穩定　高速 →") +
+      "  " +
+      Math.ceil(upcoming.start - focus.s) +
+      " m";
+    flash = time + 0.08;
+  }
   if (lead > 40 && order()[0] !== oldLeader && time > flash)
     notice(nameOf(order()[0].i) + " 搶下領先！");
   for (const c of finishers(cars)) {
@@ -196,7 +250,7 @@ function step(dt: number) {
         ui("event").textContent = "◉ 衝線重播　0.5×";
       };
       retry.textContent = "再戰同場";
-      retry.onclick = () => start(seed);
+      retry.onclick = () => start(seed, !forks.length);
       next.textContent = "下一局";
       next.className = "active";
       next.onclick = () => start();
@@ -251,7 +305,9 @@ function frame(now: number) {
     const state = states[c.i];
     pose(c.model, state.s, state.x);
     const curvature =
-      center(state.s + 1) + center(state.s - 1) - 2 * center(state.s);
+      point(state.s + 1, state.x).x +
+      point(state.s - 1, state.x).x -
+      2 * point(state.s, state.x).x;
     c.model.animate(
       state.s,
       state.v,
@@ -261,21 +317,44 @@ function frame(now: number) {
     );
     c.button.style.order = String(i);
     c.button.classList.toggle("active", c.i === focusId);
-    c.button.textContent =
-      i + 1 + "　" + nameOf(c.i) + (state.place ? " ✓" : "");
+    const branch = splitAt(state.s, forks);
+    const label = branch
+      ? branch.fast * state.x > 0
+        ? "　⚡高速"
+        : "　◆穩定"
+      : state.place
+        ? " ✓"
+        : "";
+    c.button.textContent = i + 1 + "　" + nameOf(c.i) + label;
   });
 
   const s = view === 1 ? Math.min(...states.map((c) => c.s)) : focus.s;
   const x = view === 1 ? 0 : focus.x;
   lightAt(s);
   camera.position.copy(point(s - [5.25, 10, 0.18][view], x));
+  if (view === 1) {
+    const spread = gap(s + 5, forks) / 6.5;
+    camera.position.y += spread * (camera.aspect < 1 ? 10 : 3.5);
+    camera.position.z += spread * (camera.aspect < 1 ? 10 : 0);
+  }
   camera.position.y += [2.42, 4.35, 1.34][view];
   const aim = point(s + [6, 4, 13][view], x * 0.68);
   aim.y += 1.1;
   camera.lookAt(aim);
   camera.fov = 58 + focus.v * 0.64 + (innerWidth < innerHeight ? 15 : 0);
+  camera.zoom = 1;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  if (view === 1) {
+    // Keep the outside riders inside the portrait frame when the route widens.
+    const margin = Math.max(0.58, 1 - 88 / innerWidth);
+    const extent = Math.max(
+      margin,
+      ...cars.map((c) => Math.abs(c.model.position.clone().project(camera).x)),
+    );
+    camera.zoom = Math.max(0.57, margin / extent);
+    camera.updateProjectionMatrix();
+  }
   const taken: { x: number; y: number }[] = [];
   for (const c of ranked.slice().reverse()) {
     const p = c.model.position.clone();
@@ -316,5 +395,9 @@ function frame(now: number) {
 if (location.search.includes("clean=1"))
   document.querySelector("main")!.hidden = true;
 const course = new URLSearchParams(location.search).get("course");
-start(course && /^\d{1,9}$/.test(course) ? Number(course) : undefined);
+const valid = course !== null && /^\d{1,9}$/.test(course);
+start(
+  valid ? Number(course) : undefined,
+  valid && new URLSearchParams(location.search).get("v") !== "2",
+);
 requestAnimationFrame(frame);
