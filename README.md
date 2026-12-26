@@ -1,8 +1,8 @@
-# Small Hot Arcade — 別回頭！Don't Look Back 多遊戲平台
+# 直播小遊戲 Stream Playbox — 別回頭！Don't Look Back 多遊戲平台
 
-> 🎮 **遊戲大廳首頁（GitHub Pages）**：https://jaylooloomi.github.io/small-hot-game/
-> - 🐾 **#01 喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/small-hot-game/games/pawty-crasher/
-> - 🍪 **#02 上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/small-hot-game/games/snack-sneak/
+> 🎮 **遊戲大廳首頁（GitHub Pages）**：https://jaylooloomi.github.io/stream-playbox/
+> - 🐾 **#01 喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/stream-playbox/games/pawty-crasher/
+> - 🍪 **#02 上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/stream-playbox/games/snack-sneak/
 
 採用 **Vite 多頁（MPA）獨立打包架構** 的免費網頁小遊戲大廳（首頁零 Three.js 秒開，各遊戲擁有獨立 URL、獨立 OG 分享圖與自由技術棧，可隨時擴充全新玩法作品）：
 
@@ -35,7 +35,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 ## 程式與資產結構
 
 ```text
-index.html                     # Small Hot Arcade 多遊戲大廳入口（零 Three.js 秒開）
+index.html                     # 直播小遊戲 Stream Playbox 多遊戲大廳入口（零 Three.js 秒開）
 games/
   pawty-crasher/index.html     # #01 喵的破壞王獨立入口
   snack-sneak/index.html       # #02 上課偷吃零食獨立入口

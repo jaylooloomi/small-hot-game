@@ -28,11 +28,11 @@ const PORTAL_COPY: Record<
   }
 > = {
   'zh-TW': {
-    studioName: 'SMALL HOT ARCADE',
-    studioSub: '免費即玩網頁小遊戲實驗室',
+    studioName: '直播小遊戲',
+    studioSub: 'STREAM PLAYBOX · 互動網頁遊戲盒',
     liveTag: '2 款即玩中',
     heroKicker: '免下載・打開瀏覽器 3 秒開玩',
-    heroHeadlineA: '專做讓人上癮的',
+    heroHeadlineA: '專為直播打造的',
     heroHeadlineAccent: '一分鐘爆笑小遊戲',
     heroDesc:
       '從 3D 物理拆家橘貓到課堂潛行偷吃，每款遊戲獨立極速載入、手機直式與電腦皆完美支援。挑一款直接開玩！',
@@ -40,31 +40,31 @@ const PORTAL_COPY: Record<
     sectionGamesTitle: '🎮 全部遊戲作品',
     sectionGamesSub: '每款遊戲皆有獨立網址與專屬引擎，持續擴充中',
     bestPrefix: '最高紀錄',
-    footerLeft: 'Small Hot Arcade · 100% 合法 CC0 與原創素材製作',
+    footerLeft: '直播小遊戲 Stream Playbox · 100% 合法 CC0 與原創素材製作',
     footerRight: '支援手機直式 9:16 與桌機瀏覽器免費遊玩',
   },
   en: {
-    studioName: 'SMALL HOT ARCADE',
-    studioSub: 'Instant Browser Mini-Game Studio',
+    studioName: 'STREAM PLAYBOX',
+    studioSub: 'Live Interactive Mini-Game Studio',
     liveTag: '2 Games Live',
     heroKicker: 'Zero Download · Play in 3 Seconds',
     heroHeadlineA: 'Ridiculously Fun ',
-    heroHeadlineAccent: '60-Second Web Games',
+    heroHeadlineAccent: '60-Second Stream Games',
     heroDesc:
       'From 3D physics-shattering orange cats to classroom snack stealth — each game ships in its own lightweight bundle for instant mobile & desktop play.',
     heroChips: ['⚡ Instant Browser Play', '📱 One-Button Mobile & PC', '🎨 Real-Time 3D & Physics'],
     sectionGamesTitle: '🎮 Game Collection',
     sectionGamesSub: 'Independent URLs & engines per title — more launching soon',
     bestPrefix: 'BEST',
-    footerLeft: 'Small Hot Arcade · Built with 100% CC0 & original assets',
+    footerLeft: 'Stream Playbox · Built with 100% CC0 & original assets',
     footerRight: 'Optimized for 9:16 mobile & desktop browsers',
   },
   ja: {
-    studioName: 'SMALL HOT ARCADE',
-    studioSub: 'すぐ遊べるブラウザゲーム実験室',
+    studioName: 'STREAM PLAYBOX',
+    studioSub: '配信向けブラウザミニゲームボックス',
     liveTag: '2作品公開中',
     heroKicker: 'ダウンロード不要・3秒でプレイ開始',
-    heroHeadlineA: 'クセになる',
+    heroHeadlineA: '配信が盛り上がる',
     heroHeadlineAccent: '1分間爆笑ブラウザゲーム',
     heroDesc:
       'リアル3D破壊猫から授業中こっそりおやつまで、各タイトル独立ビルドで超高速起動。スマホ縦画面・PCどちらも無料で今すぐ遊べます！',
@@ -72,7 +72,7 @@ const PORTAL_COPY: Record<
     sectionGamesTitle: '🎮 ゲーム一覧',
     sectionGamesSub: '作品ごとに専用URL・独立エンジンで随時追加中',
     bestPrefix: 'ベスト',
-    footerLeft: 'Small Hot Arcade · CC0＆オリジナル素材で制作',
+    footerLeft: 'Stream Playbox · CC0＆オリジナル素材で制作',
     footerRight: 'スマホ縦画面 9:16・PCブラウザ対応',
   },
 };
