@@ -136,6 +136,13 @@ function readBestScore(game: PortalPlayableGame, locale: PortalLocale): string |
   if (!game.bestStorageKey || typeof window === 'undefined') return null;
   const raw = Number(window.localStorage.getItem(game.bestStorageKey) || '0');
   if (!Number.isFinite(raw) || raw <= 0) return null;
+  if (game.scoreUnit === 'seconds') {
+    const sec = raw.toFixed(1);
+    if (locale === 'zh-TW') return `${sec} 秒`;
+    if (locale === 'ja') return `${sec}秒`;
+    if (locale === 'ko') return `${sec}초`;
+    return `${sec}s`;
+  }
   if (game.scoreUnit === 'bites') {
     if (locale === 'zh-TW') return `${raw} 片`;
     if (locale === 'ja') return `${raw} 枚`;
@@ -346,7 +353,8 @@ class StreamPlayboxPortal {
 
     const playable = PORTAL_GAMES.filter((g): g is PortalPlayableGame => g.status === 'playable');
     const comingSoon = PORTAL_GAMES.filter((g): g is PortalComingSoonGame => g.status === 'coming-soon');
-    const hasFeaturedPair = playable.length >= 4;
+    const gridClass =
+      playable.length === 4 ? 'is-four-grid' : playable.length >= 5 ? 'has-featured-pair' : '';
 
     const playableHtml = playable.map((g) => renderPlayableCard(g, this.locale)).join('');
     const soonHtml = comingSoon.map((g) => renderComingSoonCard(g, this.locale)).join('');
@@ -371,7 +379,7 @@ class StreamPlayboxPortal {
         <section class="stage-inner stage-section">
           <h2 class="section-heading">${t.sectionTitle}</h2>
           <p class="section-lead">${t.sectionLead}</p>
-          <ul class="games-list ${hasFeaturedPair ? 'has-featured-pair' : ''}" id="portal-games-grid">
+          <ul class="games-list ${gridClass}" id="portal-games-grid">
             ${playableHtml}
           </ul>
         </section>

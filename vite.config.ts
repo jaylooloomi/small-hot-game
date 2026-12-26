@@ -11,6 +11,7 @@ export default defineConfig({
         portal: resolve(__dirname, 'index.html'),
         pawtyCrasher: resolve(__dirname, 'games/pawty-crasher/index.html'),
         snackSneak: resolve(__dirname, 'games/snack-sneak/index.html'),
+        mrtDash: resolve(__dirname, 'games/mrt-dash/index.html'),
       },
       output: {
         manualChunks(id) {

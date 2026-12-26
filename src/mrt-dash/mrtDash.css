@@ -1,0 +1,715 @@
+:root {
+  --font-round: 'Zen Maru Gothic', 'Noto Sans TC', system-ui, sans-serif;
+  --ink-navy: #2d2c54;
+  --ink-brown: #56371b;
+  --cream-card: #fffdf5;
+  --lavender-box: #eceeff;
+  --lavender-btn: #e4e7ff;
+  --gold-top: #ffe46b;
+  --gold-bot: #ffbc33;
+  --gold-edge: #d88915;
+  --coral-pink: #ff6984;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #272b5e;
+  font-family: var(--font-round);
+  color: var(--ink-navy);
+  user-select: none;
+  touch-action: none;
+}
+
+#mrt-stage {
+  position: fixed;
+  inset: 0;
+}
+
+#mrt-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#mrt-ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Danger vignette pulsing around edges when shoved near yellow line (1:1 neochi-04!) */
+.danger-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 48%,
+    rgba(255, 62, 112, 0.56) 100%
+  );
+  transition: opacity 0.14s ease;
+}
+
+/* Top HUD bar */
+.top-hud {
+  position: fixed;
+  top: 16px;
+  left: 18px;
+  right: 18px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.top-left-group,
+.top-right-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.pill-dark {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  background: rgba(24, 28, 62, 0.72);
+  color: #fff8e8;
+  font-family: var(--font-round);
+  font-size: 14px;
+  font-weight: 900;
+  text-decoration: none;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.pill-dark:hover {
+  background: rgba(38, 44, 92, 0.86);
+  transform: translateY(-1px);
+}
+
+.pill-dark:active {
+  transform: scale(0.96);
+}
+
+.icon-circle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(24, 28, 62, 0.72);
+  color: #fff8e8;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: transform 0.12s ease, background-color 0.15s ease;
+}
+
+.icon-circle:hover {
+  background: rgba(40, 46, 98, 0.88);
+}
+
+.icon-circle:active {
+  transform: scale(0.94);
+}
+
+.dodged-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: rgba(22, 26, 58, 0.76);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  color: #ffe370;
+  font-size: 19px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+}
+
+.dodged-pill.hidden,
+.top-clock.hidden,
+.icon-circle.hidden,
+.pill-dark.hidden {
+  display: none !important;
+}
+
+/* Center clock perched inside the glowing moon/station-clock orb (1:1 neochi-02!) */
+.top-clock {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  font-size: clamp(28px, 3.8vw, 38px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #fff8d4;
+  text-shadow:
+    -2px -2px 0 #2d326e,
+    2px -2px 0 #2d326e,
+    -2px 2px 0 #2d326e,
+    2px 2px 0 #2d326e,
+    0 4px 14px rgba(20, 22, 58, 0.7);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Contextual in-game tutorial & warning hints */
+.play-guide {
+  position: fixed;
+  top: 52%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 14;
+  text-align: center;
+  color: #fffdf4;
+  font-size: clamp(16px, 2.4vw, 20px);
+  font-weight: 900;
+  line-height: 1.55;
+  text-shadow:
+    -2px -2px 0 #2b2654,
+    2px -2px 0 #2b2654,
+    -2px 2px 0 #2b2654,
+    2px 2px 0 #2b2654,
+    0 4px 10px rgba(15, 14, 42, 0.65);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.play-guide.visible {
+  opacity: 1;
+}
+
+.lose-line-hint {
+  position: fixed;
+  bottom: 15.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 14;
+  color: #fff6f8;
+  font-size: clamp(13px, 1.9vw, 16px);
+  font-weight: 900;
+  white-space: nowrap;
+  text-shadow:
+    -2px -2px 0 #a32648,
+    2px -2px 0 #a32648,
+    -2px 2px 0 #a32648,
+    2px 2px 0 #a32648,
+    0 3px 10px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.lose-line-hint.visible {
+  opacity: 1;
+}
+
+/* Green bounce "↑ 往前擠" arrow anchored above the hero when pushed low (1:1 neochi-02/04!) */
+.push-up-anchor {
+  position: fixed;
+  z-index: 16;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.push-up-anchor.visible {
+  opacity: 1;
+}
+
+.push-up-arrow {
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 3px 4px rgba(16, 20, 48, 0.55));
+  animation: bounce-up 0.62s ease-in-out infinite;
+}
+
+.push-up-label {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow:
+    -2px -2px 0 #1f4f38,
+    2px -2px 0 #1f4f38,
+    -2px 2px 0 #1f4f38,
+    2px 2px 0 #1f4f38;
+}
+
+@keyframes bounce-up {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* ============================================================
+   Title Screen Overlay (1:1 neochi-01-title.png!)
+   ============================================================ */
+.title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(28px, 4.8vh, 52px) 20px clamp(26px, 5vh, 44px);
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.title-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.title-head {
+  text-align: center;
+}
+
+.title-logo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: clamp(46px, 8.2vw, 74px);
+  font-weight: 900;
+  line-height: 1.05;
+  color: #fff6c9;
+  filter: drop-shadow(0 6px 0 #263175) drop-shadow(0 12px 24px rgba(15, 16, 46, 0.5));
+}
+
+.title-logo span {
+  display: inline-block;
+  -webkit-text-stroke: 8px #2c3886;
+  paint-order: stroke fill;
+  animation: char-float 2.6s ease-in-out infinite;
+}
+
+.title-logo span:nth-child(2) {
+  animation-delay: 0.18s;
+  transform: rotate(-3deg);
+}
+.title-logo span:nth-child(3) {
+  animation-delay: 0.36s;
+  transform: rotate(3deg);
+}
+.title-logo span:nth-child(4) {
+  animation-delay: 0.54s;
+}
+
+@keyframes char-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.title-sub {
+  margin-top: 12px;
+  font-size: clamp(14.5px, 2.2vw, 18px);
+  font-weight: 900;
+  color: #fff9ec;
+  text-shadow:
+    0 2px 6px rgba(20, 22, 56, 0.85),
+    0 0 12px rgba(20, 22, 56, 0.65);
+}
+
+.title-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+/* Signature Tactile Golden Pill Button (1:1 neochi "消灯する" / "ビクッと起きる" style!) */
+.btn-gold {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 224px;
+  height: 58px;
+  padding: 0 36px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--gold-top) 0%, var(--gold-bot) 100%);
+  color: var(--ink-brown);
+  font-family: var(--font-round);
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow:
+    0 5px 0 var(--gold-edge),
+    0 12px 26px rgba(18, 16, 48, 0.42),
+    inset 0 2px 0 rgba(255, 255, 255, 0.72);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.12s ease;
+}
+
+.btn-gold:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    0 6px 0 var(--gold-edge),
+    0 15px 30px rgba(18, 16, 48, 0.46),
+    inset 0 2px 0 rgba(255, 255, 255, 0.8);
+}
+
+.btn-gold:active {
+  transform: translateY(3px);
+  box-shadow:
+    0 2px 0 var(--gold-edge),
+    0 6px 14px rgba(18, 16, 48, 0.35);
+}
+
+.title-controls-note {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 248, 232, 0.9);
+  text-shadow: 0 2px 6px rgba(16, 18, 46, 0.85);
+}
+
+/* ============================================================
+   Culprit Speech Bubble & Result Card (1:1 neochi-05-late.png!)
+   ============================================================ */
+.culprit-bubble {
+  position: fixed;
+  z-index: 22;
+  transform: translate(-50%, -100%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(244, 245, 255, 0.95);
+  color: #3a3a6a;
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(16, 18, 48, 0.35);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.culprit-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-width: 7px 6px 0 6px;
+  border-style: solid;
+  border-color: rgba(244, 245, 255, 0.95) transparent transparent transparent;
+}
+
+.culprit-bubble.visible {
+  opacity: 1;
+}
+
+.result-overlay,
+.pause-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 20px 16px clamp(18px, 4.5vh, 42px);
+  pointer-events: auto;
+  transition: opacity 0.32s ease;
+}
+
+.pause-overlay {
+  align-items: center;
+  background: rgba(20, 22, 54, 0.56);
+  backdrop-filter: blur(5px);
+}
+
+.result-overlay.hidden,
+.pause-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.story-card {
+  position: relative;
+  width: min(392px, 94vw);
+  background: var(--cream-card);
+  border-radius: 28px;
+  padding: 28px 24px 22px;
+  text-align: center;
+  box-shadow:
+    0 22px 54px rgba(14, 15, 42, 0.52),
+    0 0 0 3px rgba(255, 255, 255, 0.6);
+  animation: card-pop 0.38s cubic-bezier(0.18, 0.96, 0.36, 1) both;
+}
+
+@keyframes card-pop {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.best-ribbon {
+  position: absolute;
+  top: -17px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff7a96, #f44f72);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 #c73456, 0 8px 18px rgba(244, 79, 114, 0.38);
+}
+
+.best-ribbon.hidden {
+  display: none;
+}
+
+.res-clock {
+  font-size: 14px;
+  font-weight: 900;
+  color: #5b598a;
+  letter-spacing: 0.04em;
+}
+
+.res-headline {
+  margin-top: 2px;
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--coral-pink);
+  text-shadow: 0 2px 0 rgba(255, 105, 132, 0.16);
+}
+
+.res-stats {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.res-divider {
+  height: 44px;
+  border-left: 2px dashed #d8d9f0;
+}
+
+.res-stat-val {
+  font-size: 30px;
+  font-weight: 900;
+  color: #353463;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.res-stat-val small {
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.res-stat-label {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7c7ca6;
+}
+
+.res-cause {
+  margin-top: 12px;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #4b497c;
+}
+
+.rank-box {
+  margin-top: 12px;
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: var(--lavender-box);
+}
+
+.rank-kicker {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #7a7ca8;
+}
+
+.rank-title {
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 900;
+  color: #37376e;
+}
+
+.rank-comment {
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #5d5d8c;
+}
+
+.res-next-hint {
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #6c6c98;
+}
+
+.res-best-line {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8a8ab2;
+}
+
+.story-card .btn-gold {
+  width: 100%;
+  margin-top: 14px;
+  height: 54px;
+  font-size: 19px;
+}
+
+.sub-btn-row {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.btn-lavender {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: var(--lavender-btn);
+  color: #46477d;
+  font-family: var(--font-round);
+  font-size: 13.5px;
+  font-weight: 900;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #c9cef0;
+  transition: transform 0.1s ease, background-color 0.15s ease;
+}
+
+.btn-lavender:hover {
+  background: #d8ddff;
+}
+
+.btn-lavender:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #c9cef0;
+}
+
+.pause-title {
+  font-size: 26px;
+  font-weight: 900;
+  color: #37376e;
+}
+
+.pause-sub {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #74749c;
+}
+
+/* Toast notification */
+.mrt-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translate(-50%, 12px);
+  z-index: 40;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: rgba(29, 32, 74, 0.92);
+  color: #fff9e6;
+  font-size: 14px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.mrt-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 600px) {
+  .top-hud {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+  .title-overlay {
+    padding-top: 68px;
+  }
+  .top-clock {
+    top: 10px;
+  }
+  .story-card {
+    padding: 24px 18px 18px;
+    border-radius: 24px;
+  }
+  .res-headline {
+    font-size: 32px;
+  }
+  .res-stat-val {
+    font-size: 26px;
+  }
+}

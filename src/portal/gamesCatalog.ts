@@ -23,7 +23,7 @@ export interface PortalPlayableGame extends PortalGameBase {
   coverImageTall?: string;
   /** Optional localStorage personal best key */
   bestStorageKey?: string;
-  scoreUnit?: 'twd' | 'bites';
+  scoreUnit?: 'twd' | 'bites' | 'seconds';
   copy: Record<
     PortalLocale,
     {
@@ -52,6 +52,69 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  * Modeled after kumao.app: concrete, warm, funny copy — zero AI hype!
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
+  {
+    id: 'mrt-dash',
+    status: 'playable',
+    size: 'half',
+    route: 'games/mrt-dash/',
+    coverImage: 'portal/thumb-mrt.jpg',
+    bestStorageKey: 'pawty_best_mrt',
+    scoreUnit: 'seconds',
+    copy: {
+      'zh-TW': {
+        title: '搶上捷運',
+        description:
+          '早八尖峰車門一開，上班族、巨型後背包、29 吋行李箱與低頭暴衝族一湧而出！左右閃避、被推就猛按往前擠，被擠出黃線外就眼睜睜目送這班車關門開走！',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '點「衝進月台」開戰，用方向鍵／WASD 或直接拖曳畫面左右閃開湧下車的人潮。',
+          '被後背包客或巨無霸行李箱撞到會被物理往後鏟，立刻按 ↑（或往上拖）逆流擠回安全區！',
+          '撐越久人潮越兇猛，被擠出底部黃線外即結束——結算還會公開處刑剛才撞飛你的元兇！',
+        ],
+        tip: '大行李箱推力超猛千萬別硬扛，提早左右找縫隙切過去才能衝出「忠孝復興戰神」傳說稱號！',
+      },
+      en: {
+        title: 'MRT Rush',
+        description:
+          'Morning rush hour doors fly open and waves of commuters, giant backpacks, 29-inch suitcases, and phone-staring sprinters pour out! Weave past the crowd and push upstream before you get shoved over the yellow line.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Move left & right with Arrow keys / WASD—or drag anywhere on screen—to dodge surging commuters.',
+          'Heavy suitcases and backpacks physically shove you backward; hold Up (or drag up) to fight upstream!',
+          'Get pushed past the yellow platform edge and you miss the train—complete with a spotlight on the exact culprit who bumped you off!',
+        ],
+        tip: 'Never face-tank a rolling suitcase—slip through the gaps to unlock legendary Taipei rush-hour ranks!',
+      },
+      ja: {
+        title: 'ギリギリ乗車ダッシュ',
+        description:
+          '朝のラッシュでドアが開いた瞬間、降りてくるサラリーマンや巨大リュック、スーツケースの波が押し寄せる！左右によけて前へ押し返し、黄色い線の外へ押し出されずに耐え抜け！',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '矢印キー・WASD（または画面ドラッグ）で左右によけながら押し寄せる人波をかわします。',
+          '大荷物にぶつかると後ろへ押し戻されます。↑キー（または上ドラッグ）で前へ押し返そう！',
+          '手前の黄色い線から落ちたら乗り遅れ確定。リザルトではあなたを押し出した張本人が公開されます！',
+        ],
+        tip: '大型スーツケースは押し出し力最強！隙間を見つけてすり抜け、伝説の通勤マスターを目指そう。',
+      },
+      ko: {
+        title: '지하철 막차 돌진',
+        description:
+          '출근길 문이 열리자마자 쏟아져 나오는 직장인, 거대 백팩, 29인치 캐리어와 폰 보며 돌진하는 인파! 좌우로 피하고 밀리면 앞으로 버텨 노란 안전선 밖으로 쫓겨나지 마세요!',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '방향키·WASD 또는 화면 드래그로 쏟아져 나오는 하차 인파를 좌우로 피하세요.',
+          '큰 가방이나 캐리어에 부딪히면 뒤로 밀려납니다. ↑ 키(또는 위로 드래그)로 다시 앞으로 밀고 올라가세요!',
+          '아래쪽 노란 안전선 밖으로 밀려나면 열차를 놓칩니다. 결과 화면에서 당신을 밀어낸 범인도 공개돼요!',
+        ],
+        tip: '거대 캐리어는 밀어내는 힘이 엄청나니 정면 승부 대신 빈틈을 파고들어 전설의 출근왕 칭호에 도전하세요!',
+      },
+    },
+  },
   {
     id: 'pawty-crasher',
     status: 'playable',

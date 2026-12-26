@@ -242,6 +242,7 @@ button:focus-visible {
   transition: transform 0.16s ease;
 }
 
+.games-list.is-four-grid .game-card,
 .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
   grid-column: span 3;
 }
