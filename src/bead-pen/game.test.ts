@@ -1,6 +1,6 @@
 ﻿import { describe, it, expect } from 'vitest';
-import { cell, columns, rows, names } from './art';
-import { award, rounds } from './quiz';
+import { cell, columns, rows, names, textPages } from './art';
+import { award, rounds, holdAt, beforeReveal, liveDeck } from './quiz';
 import { PORTAL_GAMES } from '../portal/gamesCatalog';
 describe('magnetic pen', () => {
   it('maps the board corners and rejects off-board touches', () => {
@@ -38,4 +38,28 @@ it('round trips a full board in stroke order and rejects malformed links', () =>
   expect(decodeDrawing(encodeDrawing(ids))).toEqual(ids);
   for (const data of ['', 'b', 'zz', '00ab00', '@!', '00'.repeat(590)])
     expect(decodeDrawing(data)).toBeUndefined();
+});
+
+describe('audience mode', () => {
+  it('stops at the partial reveal until the host acts', () => {
+    let time = 0;
+    for (let i = 0; i < 1000; i++) time += beforeReveal(time, 1 / 30);
+    expect(time).toBe(holdAt);
+    expect(beforeReveal(time, 123)).toBe(0);
+  });
+  it('uses every shape once and avoids back-to-back repeats across decks', () => {
+    let previous = -1;
+    for (let i = 0; i < 100; i++) {
+      const deck = liveDeck(names.length, previous);
+      expect(deck[0].answer).not.toBe(previous);
+      expect(new Set(deck.map((q) => q.answer)).size).toBe(names.length);
+      previous = deck[deck.length - 1].answer;
+    }
+  });
+  it('splits dense text while keeping short words together', () => {
+    expect(textPages('新年快樂')).toEqual(['新年', '快樂']);
+    expect(textPages('愛貓咪')).toEqual(['愛貓', '咪']);
+    expect(textPages('LOVE')).toEqual(['LOVE']);
+    expect(textPages('2027')).toEqual(['2027']);
+  });
 });

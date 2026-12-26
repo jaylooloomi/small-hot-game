@@ -24,7 +24,7 @@ const paths = [
   'M-12 6L-2 -7L3 0L7 -4L14 6ZM-7 0L-4 1L-2 -1L1 1',
   'M-11 7V-3L-6 2L0 -6L6 2L11 -3V7ZM-11 4H11',
   'M-12 1H12L7 7H-8ZM0 1V-8L9 -1H0M-2 -6L-9 -1H-2Z',
-  'M-4 -8Q-8 0 -4 8Q-1 6 0 4Q1 6 4 8Q8 0 4 -8Q1 -7 0 -4Q-1 -7 -4 -8ZM-6 0H6',
+  'M-2 -2Q-13 -12 -12 -3V3Q-12 7 -2 1V-2H2V1H-2M2 -2Q13 -12 12 -3V3Q12 7 2 1M-2 1L-7 8L-3 7L0 2L3 7L7 8L2 1',
   'M0 -8C12 -8 12 8 0 8S-12 -8 0 -8M-4 -3V-1M4 -3V-1M-4 2Q0 7 4 2',
   'M-13 -4Q-8 -8 -2 -4L0 -2L2 -4Q8 -8 13 -4L10 7Q5 4 0 7Q-5 4 -10 7ZM0 -2V7',
   'M-12 7L-6 -7L1 7ZM-6 -7L7 -7L13 7H1M-9 7L-6 1L-3 7',
@@ -61,6 +61,20 @@ const letters: Record<string, string> = {
   星: 'M-6 -8V-2M-6 -8H6V-2M-6 -5H6M-6 -2H6M-5 0L-8 3M-6 1H7M0 -1V7M-5 4H5M-8 7H8',
   福: 'M-6 -8L-5 -7M-9 -5H-4L-9 1M-6 -1V8M-5 0L-3 2M-2 -8H9M0 -6V-3H8V-6H0M-1 0V8H9V0H-1M4 0V8M-1 4H9',
 };
+export function textPages(text: string) {
+  const letters = Array.from(text.trim());
+  if (
+    letters.length <= 2 ||
+    !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+      text,
+    )
+  )
+    return [text];
+  return [letters.slice(0, 2), letters.slice(2)]
+    .map((chars) => chars.join('').trim())
+    .filter(Boolean);
+}
+
 export function pattern(label: string | number, random = Math.random) {
   const ids = new Set<number>(),
     dx = Math.floor(random() * 3) - 1,
@@ -99,7 +113,7 @@ export function pattern(label: string | number, random = Math.random) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font =
-      'bold ' +
+      (/^[a-z0-9]+$/i.test(label) ? 'bold ' : '') +
       Math.min(
         15,
         Math.floor(
@@ -109,11 +123,28 @@ export function pattern(label: string | number, random = Math.random) {
       'px sans-serif';
     ctx.fillText(label, 14.5, 8.5, 28);
     const pixels = ctx.getImageData(0, 0, 29, 17).data;
-    for (let x = 0; x < 29; x++)
-      for (let j = 0; j < 17; j++) {
-        const y = x % 2 ? 16 - j : j;
-        if (pixels[(y * 29 + x) * 4 + 3] > 85) add(x - 14, y - 8);
+    // Keep strokes connected where possible instead of scanning empty columns.
+    const ink = new Set<number>();
+    for (let i = 0; i < 29 * 17; i++) if (pixels[i * 4 + 3] > 85) ink.add(i);
+    let x = 0,
+      y = 0;
+    while (ink.size) {
+      let next = 0,
+        best = Infinity;
+      for (const id of ink) {
+        const a = id % 29,
+          b = Math.floor(id / 29);
+        const distance = (x - a) ** 2 + (y - b) ** 2;
+        if (distance < best) {
+          next = id;
+          best = distance;
+        }
       }
+      ink.delete(next);
+      x = next % 29;
+      y = Math.floor(next / 29);
+      add(x - 14, y - 8);
+    }
   }
   return [...ids];
 }

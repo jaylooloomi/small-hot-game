@@ -189,7 +189,7 @@
       padding: 5px 14px;
       font-size: 13px;
     }
-    @media (max-width: 790px) {
+    @media (max-width: 840px) {
       footer {
         width: min(96%, 370px);
         flex-wrap: wrap;
@@ -245,10 +245,85 @@
     footer:has(#share:not([hidden])) select {
       display: none;
     }
-    @media (max-width: 790px) {
+    @media (max-width: 840px) {
       footer:has(#share:not([hidden])) {
         max-width: 310px;
       }
+    }
+
+    #live,
+    #host {
+      background: #273146;
+      color: #fff;
+    }
+    #live:hover,
+    #host:hover {
+      background: #424f68;
+    }
+    #host {
+      padding: 6px 11px;
+      font-size: 14px;
+    }
+    #host:disabled {
+      opacity: 0.6;
+    }
+    #line {
+      flex-wrap: wrap;
+    }
+    #line #message {
+      margin-right: auto;
+    }
+    #host:disabled,
+    #answers button:disabled {
+      cursor: default;
+    }
+    @media (max-width: 870px) {
+      #live {
+        padding: 9px;
+        font-size: 14px;
+      }
+    }
+    @media (max-width: 420px) {
+      #line #message {
+        font-size: 12px;
+      }
+      #host {
+        font-size: 12px;
+        padding: 5px 8px;
+      }
+      #answers button {
+        font-size: 14px;
+      }
+    }
+    footer:has(#share:not([hidden])) #live {
+      display: none;
+    }
+
+    @media (min-width: 620px) and (min-height: 460px) {
+      .audience {
+        width: min(88%, 880px);
+      }
+      .audience #answers button {
+        font-size: clamp(21px, 2.3vw, 35px);
+        font-weight: 800;
+      }
+      .audience #message {
+        font-size: clamp(16px, 1.6vw, 24px);
+      }
+      .audience #host {
+        font-size: 17px;
+      }
+      .audience #host::after {
+        content: '  ␣';
+        opacity: 0.7;
+      }
+    }
+    .audience #answers button:not(.right) {
+      color: #252839;
+      background: #ffe5b9;
+    }
+    .audience #answers button.right {
+      background: #65e8ac;
     }
   </style>
   <header>
@@ -261,6 +336,13 @@
   <aside id="quiz" hidden>
     <div id="line">
       <span id="message" aria-live="polite"></span
+      ><button
+        id="host"
+        title="空白鍵揭曉或換題"
+        aria-keyshortcuts="Space"
+        hidden
+      >
+        揭曉</button
       ><button id="exit">離開</button>
     </div>
     <progress max="1" value="0" aria-label="猜圖進度"></progress>
@@ -271,7 +353,7 @@
   </aside>
   <footer id="tools">
     <span id="hint" hidden>從凸珠起筆可擦除</span>
-    <button id="guess">猜圖</button>
+    <button id="guess">猜圖</button><button id="live">直播猜圖</button>
     <button id="play">Ⅱ 暫停</button><button id="next">下一幅 ↠</button
     ><select aria-label="速度">
       <option>0.5×</option>

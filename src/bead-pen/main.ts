@@ -1,7 +1,15 @@
 import { BeadSound } from './sound';
 import { encodeDrawing, decodeDrawing } from './drawing';
-import { shuffle, rounds, award } from './quiz';
-import { columns, rows, cell, names, pattern } from './art';
+import {
+  shuffle,
+  rounds,
+  award,
+  liveSeconds,
+  holdAt,
+  liveDeck,
+  beforeReveal,
+} from './quiz';
+import { columns, rows, cell, names, pattern, textPages } from './art';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -229,7 +237,15 @@ function nextLabel() {
     ]);
   return bag.pop()!;
 }
-function begin(label = custom || (drawing ? '' : nextLabel())) {
+let page = 0;
+function autoLabel() {
+  if (!custom) return drawing ? '' : nextLabel();
+  const pages = textPages(custom);
+  const label = pages[page % pages.length];
+  page = (page + 1) % pages.length;
+  return label;
+}
+function begin(label = autoLabel()) {
   raised.clear();
   up = true;
   queue = !playing && drawing ? drawing.slice() : pattern(label);
@@ -250,7 +266,29 @@ let questions = rounds(names.length),
 let playing = false,
   finished = false,
   questionTime = 0;
-const seconds = 7;
+let live = false;
+let hostStage: 'drawing' | 'holding' | 'revealing' | 'answer' = 'drawing';
+let liveNumber = 0;
+const host = $('host') as HTMLButtonElement;
+function nextLive() {
+  if (++round === questions.length) {
+    const previous = questions[round - 1].answer;
+    questions = liveDeck(names.length, previous);
+    round = 0;
+  }
+  ask();
+}
+host.onclick = () => {
+  if (hostStage === 'answer') {
+    nextLive();
+    return;
+  }
+  hostStage = 'revealing';
+  host.disabled = true;
+  host.textContent = '完成中';
+  $('message').textContent = '答案即將揭曉…';
+};
+
 function ask() {
   const { answer, choices } = questions[round];
   pick = -1;
@@ -271,9 +309,21 @@ function ask() {
       $('message').textContent = `已選「${names[pick]}」 · 看看猜對了嗎？`;
     };
   });
+  if (live) {
+    liveNumber++;
+    hostStage = 'drawing';
+    host.disabled = false;
+    host.textContent = '揭曉';
+    $('message').textContent = '第 ' + liveNumber + ' 題 · 留言猜 1、2、3';
+    buttons.forEach((b) => (b.disabled = true));
+  }
   begin(answer);
 }
-function quiz(active: boolean) {
+function quiz(active: boolean, audience = false) {
+  live = active && audience;
+  liveNumber = 0;
+  host.hidden = !live;
+  $('quiz').classList.toggle('audience', live);
   playing = active;
   finished = false;
   $('hide').hidden = active;
@@ -284,7 +334,7 @@ function quiz(active: boolean) {
   progress.hidden = false;
   mode(false);
   if (active) {
-    questions = rounds(names.length);
+    questions = live ? liveDeck(names.length) : rounds(names.length);
     round = score = hits = 0;
     ask();
   } else begin();
@@ -302,6 +352,13 @@ function reveal() {
   $('message').textContent =
     `${bonus ? '猜對了 +' + bonus : pick < 0 ? '時間到' : '差一點'} · ${names[answer]} · 共 ${score} 分`;
   progress.value = 1;
+  if (live) {
+    $('message').textContent =
+      '第 ' + liveNumber + ' 題 · 答案是' + names[answer];
+    hostStage = 'answer';
+    host.disabled = false;
+    host.textContent = '下一題';
+  }
   wait = 2.6;
 }
 function finishRound() {
@@ -318,10 +375,13 @@ function finishRound() {
   $('summary').textContent = `答對 ${hits}/5 題 · ${score} 分`;
 }
 $('guess').onclick = $('again').onclick = () => quiz(true);
+$('live').onclick = () => quiz(true, true);
 $('exit').onclick = () => quiz(false);
 
 function advance(dt: number) {
   if (finished) return;
+  if (live && hostStage === 'holding') return;
+  if (live && hostStage === 'answer' && !wait) return;
   if (wait > 0) {
     wait = Math.max(0, wait - dt);
     if (up) {
@@ -329,7 +389,7 @@ function advance(dt: number) {
       pen.position.lerp(rest, ease);
       pen.rotation.x += (-1.48 - pen.rotation.x) * ease;
       pen.rotation.y *= 1 - ease;
-      if (playing && wait === 0) finishRound();
+      if (playing && !live && wait === 0) finishRound();
     }
     return;
   }
@@ -339,6 +399,14 @@ function advance(dt: number) {
       queue = [...raised].reverse();
     } else begin();
   }
+  const seconds = live ? liveSeconds : 7;
+  if (live && hostStage === 'drawing') {
+    dt = beforeReveal(questionTime, dt);
+    if (questionTime + dt >= holdAt) {
+      hostStage = 'holding';
+      $('message').textContent = '第 ' + liveNumber + ' 題 · 留言猜 1、2、3';
+    }
+  } else if (live && hostStage === 'revealing') dt *= 4;
   if (playing) {
     questionTime += dt;
     progress.value = Math.min(1, questionTime / seconds);
@@ -438,6 +506,7 @@ $('next').onclick = () => {
 };
 $('write').onclick = () => {
   drawing = undefined;
+  page = 0;
   custom = input.value.trim();
   begin();
   mode(false);
@@ -474,9 +543,19 @@ const hide = () => {
   }
 };
 $('hide').onclick = hide;
-if (new URLSearchParams(location.search).get('clean') === '1') hide();
+const params = new URLSearchParams(location.search);
 onkeydown = (e) => {
   if (e.target === input || e.repeat) return;
+  if (
+    live &&
+    e.code === 'Space' &&
+    e.target !== $('exit') &&
+    e.target !== $('sound')
+  ) {
+    e.preventDefault();
+    host.click();
+    return;
+  }
   if (playing && /^[123]$/.test(e.key)) buttons[Number(e.key) - 1].click();
   if (e.key.toLowerCase() === 'h') hide();
 };
@@ -530,12 +609,20 @@ canvas.onpointermove = drag;
 drawing = decodeDrawing(
   new URLSearchParams(location.hash.slice(1)).get('art') ?? '',
 );
-begin('73');
+if (params.get('live') === '1') quiz(true, true);
+else {
+  begin('73');
+  if (params.get('clean') === '1') hide();
+}
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.1, clock.getDelta());
   if (!manual && !paused) advance(playing ? dt : dt * parseFloat(speed.value));
-  const moving = !manual && !paused && !finished;
+  const moving =
+    !manual &&
+    !paused &&
+    !finished &&
+    !(live && (hostStage === 'holding' || (hostStage === 'answer' && !wait)));
   if (
     !moving &&
     !needsRender &&
