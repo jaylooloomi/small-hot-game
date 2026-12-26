@@ -1,3 +1,5 @@
+import { createMage } from "./mage.js";
+import { meadowTexture } from "./meadow.js";
 import { habitats } from "./habitats.js";
 import { foxEncounter } from "./fox.js";
 import * as T from "three";
@@ -20,13 +22,30 @@ const { sin, cos, random: R, PI } = Math,
 scene.fog = new T.FogExp2(0xffd6bc, 0.026);
 scene.background = scene.fog.color;
 const sun = new T.DirectionalLight(0xffdec0, 2.4);
-sun.position.set(-25, 40, 12);
-scene.add(sun, new T.HemisphereLight(0xfff3ec, 0x9487ba, 1.55));
+sun.position.set(-24, 28, 14);
+r.shadowMap.enabled = true;
+r.shadowMap.type = T.PCFSoftShadowMap;
+sun.castShadow = true;
+const res = innerWidth < 700 ? 1024 : 2048;
+sun.shadow.mapSize.set(res, res);
+Object.assign(sun.shadow.camera, {
+  left: -34,
+  right: 34,
+  top: 34,
+  bottom: -34,
+  near: 0.1,
+  far: 92,
+});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.normalBias = 0.025;
+sun.shadow.bias = -0.00024;
+scene.add(sun, new T.HemisphereLight(0xfff3ec, 0x9487ba, 1.22));
 const ball = new T.IcosahedronGeometry(1, 1),
   cone = new T.ConeGeometry(1, 1, 10),
   tube = new T.CylinderGeometry(1, 1, 1, 16),
   gem = new T.OctahedronGeometry(),
   ring = new T.TorusGeometry(1, 0.035, 6, 48);
+const petal = new T.IcosahedronGeometry(1, 0);
 const matte = new T.MeshStandardMaterial({ flatShading: true }),
   lit = (c) => new T.MeshBasicMaterial({ color: c });
 function part(parent, g, c, x, y, z, w, h = w, d = w) {
@@ -42,30 +61,10 @@ function part(parent, g, c, x, y, z, w, h = w, d = w) {
 const hero = new T.Group(),
   pos = hero.position;
 scene.add(hero);
-part(hero, cone, 0x443280, 0, 0.68, 0, 0.56, 1.4);
-part(hero, ball, 0xffbc87, 0, 1.32, 0, 0.33);
-part(hero, tube, 0xffaf42, 0, 1.08, 0, 0.36, 0.16);
-part(hero, tube, 0x332261, 0, 1.52, 0, 0.72, 0.08);
-part(hero, cone, 0x513480, 0, 1.98, 0, 0.47, 1).rotation.z = 0.17;
-part(hero, tube, 0xffb84a, 0, 1.62, 0, 0.45, 0.12);
-part(hero, tube, 0x633720, 0.57, 0.9, 0, 0.045, 1.8);
-part(hero, gem, lit(0xffed93), 0.57, 1.9, 0, 0.16, 0.29);
-const shadow = part(
-  scene,
-  ball,
-  new T.MeshBasicMaterial({
-    color: 0x201536,
-    transparent: true,
-    opacity: 0.38,
-  }),
-  0,
-  0,
-  0,
-  0.72,
-  0.02,
-  0.47,
-);
+const { pose, jewel } = createMage(hero, part, { gem, tube });
 const floor = part(scene, tube, 0x7da458, 0, -0.2, 0, 55, 0.4);
+floor.receiveShadow = true;
+floor.material.map = meadowTexture();
 const colors = [0xff825e, 0x70ffff, 0xffdf68, 0xd799ff, 0x92ff86, 0xff91cc],
   names = ["焰", "泉", "日", "星", "森", "夢"];
 let world,
@@ -96,13 +95,16 @@ function flush() {
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, c);
     });
+    mesh.castShadow = g !== petal;
+    mesh.receiveShadow = true;
     world.add(mesh);
   }
   batches.clear();
 }
-const sparks = Array.from({ length: 144 }, () =>
-  part(scene, gem, lit(0xffef85), 0, -10, 0, 0.08),
-);
+const sparks = new T.InstancedMesh(gem, lit(0xffffff), 144);
+sparks.frustumCulled = false;
+scene.add(sparks);
+const sparkColor = new T.Color();
 let origin = new V(),
   born = -10;
 const garden = habitats(scene, { ball, cone, gem, tube });
@@ -112,8 +114,10 @@ function cast(i, terrain = true) {
   combo = i !== magic && time - born < 2.5;
   magic = i;
   born = time;
-  origin.copy(pos);
-  sparks.forEach((m) => m.material.color.set(R() < 0.3 ? 0xfffeca : colors[i]));
+  jewel.getWorldPosition(origin);
+  for (let j = 0; j < 144; j++)
+    sparks.setColorAt(j, sparkColor.set(R() < 0.3 ? 0xfffeca : colors[i]));
+  sparks.instanceColor.needsUpdate = true;
 }
 const fox = foxEncounter(scene, part, { ball, cone, gem, ring }, colors, names);
 const velocity = new V();
@@ -198,7 +202,16 @@ function reset() {
       0.08,
       R() - 0.5,
     );
-    if (R() < 0.32) plant(ball, pick(colors), x, 0.36, z, 0.11, 0.14);
+    if (R() < 0.25) {
+      const h = 0.23 + R() * 0.33,
+        c = pick([0xffcc35, 0xfaf4e9, 0xff785f, 0xba8fff]);
+      plant(tube, 0x54832b, x, h / 2, z, 0.016, h);
+      for (let i = 0; i < 5; i++) {
+        const a = (i * tau) / 5;
+        plant(petal, c, x + cos(a) * 0.074, h, z + sin(a) * 0.074, 0.078, 0.05);
+      }
+      plant(petal, 0xffcc47, x, h + 0.034, z, 0.061, 0.05);
+    }
   }
   for (let j = 0; j < 320; j++) {
     let a = j * 0.12,
@@ -403,7 +416,9 @@ r.setAnimationLoop((now) => {
     (auto ? 3 : fox.friend ? 8 : 6) *
     (surface === 1 ? 1.65 : surface === 3 ? 1.4 : 1);
   if (dir.length() > 0.09) {
-    hero.rotation.y = Math.atan2(dir.x, dir.z);
+    const diff = Math.atan2(dir.x, dir.z) - hero.rotation.y;
+    hero.rotation.y +=
+      Math.atan2(sin(diff), cos(diff)) * (1 - Math.exp(-dt * 14));
     const speedLimit = target
       ? Math.min(speed, dir.length() / Math.max(dt, 0.001))
       : speed;
@@ -413,8 +428,16 @@ r.setAnimationLoop((now) => {
   else velocity.copy(dir);
   pos.addScaledVector(velocity, dt).setY(0).clampLength(0, 33);
   lift = T.MathUtils.damp(lift, surface === 3 ? 1.9 : 0, 5, dt);
-  pos.y = lift + 0.12 + 0.1 * sin(time * 6);
-  shadow.position.set(pos.x, 0.055, pos.z);
+  pos.y = lift + 0.012;
+  pose(
+    dt,
+    time,
+    velocity.length(),
+    time - born,
+    colors[magic],
+    lift > 0.1 || surface === 1,
+  );
+
   for (const s of shrines) {
     s.stone.rotation.y = time;
     s.halo.rotation.y = time * 0.72;
@@ -438,13 +461,17 @@ r.setAnimationLoop((now) => {
     if (Math.hypot(pos.x - fox.point.x, pos.z - fox.point.z) > 1)
       angle += Math.atan2(sin(delta), cos(delta)) * (1 - Math.exp(-dt * 6));
   }
-  let t = time - born;
-  sparks.forEach((m, j) => {
+  const age = time - born;
+  if (age < 0.32) jewel.getWorldPosition(origin);
+  const t = Math.max(0, age - 0.26);
+  sparks.count = t < 2.5 ? 144 : 95;
+  const m = dummy;
+  m.rotation.set(0, 0, 0);
+  for (let j = 0; j < sparks.count; j++) {
     let a = j * 2.4 + t * (magic + 1),
       u = j / 144,
       b = t * (1 + u * 2);
-    m.visible = t < 2.5;
-    if (m.visible) {
+    if (t < 2.5) {
       let h = [
         6 * t - 3 * t * t,
         9 * t - 5 * t * t,
@@ -456,18 +483,17 @@ r.setAnimationLoop((now) => {
       if (combo) {
         b = t * 4;
         h = 2 + sin(a * 3) * 1.4;
-        m.material.color.setHSL(j / 144, 1, 0.65);
-      } else if (magic === 3) b = 5 * u;
+        sparks.setColorAt(j, sparkColor.setHSL(j / 144, 1, 0.65));
+      } else if (magic === 3) b = 5 * u * Math.min(1, t * 2);
       m.position.set(
         origin.x + b * cos(a),
-        Math.max(0.1, h + u),
+        Math.max(0.1, h + u * Math.min(1, 3 * t) + origin.y * Math.exp(-t * 2)),
         origin.z + b * sin(a),
       );
       m.scale
-        .set(0.09, 0.09 + (magic % 2) * 0.19, 0.09)
-        .multiplyScalar(1 - t / 2.5);
-    } else if (j < 95) {
-      m.visible = true;
+        .set(0.09, 0.09 + (magic % 2) * 0.12, 0.09)
+        .multiplyScalar((1 - t / 2.5) * Math.min(1, t * 6));
+    } else {
       m.scale.setScalar(0.034);
       m.position.set(
         17 * sin(j * 74 + time * 0.04),
@@ -475,7 +501,12 @@ r.setAnimationLoop((now) => {
         17 * cos(j * 32 + time * 0.03),
       );
     }
-  });
+    if (t >= 2.5) sparks.setColorAt(j, sparkColor.set(0xffef85));
+    m.updateMatrix();
+    sparks.setMatrixAt(j, m.matrix);
+  }
+  sparks.instanceMatrix.needsUpdate = true;
+  if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
   ctx.clearRect(0, 0, 120, 120);
   for (const s of shrines)
     dot(
