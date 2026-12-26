@@ -1,4 +1,4 @@
-﻿"""Exercise the actual Web Audio graph in Chromium without changing system volume."""
+"""Exercise the actual Web Audio graph in Chromium without changing system volume."""
 import sys
 from urllib.parse import urljoin
 from playwright.sync_api import sync_playwright
@@ -63,4 +63,3 @@ with sync_playwright() as pw:
     assert results["river"][1]>results["bank"][1]
     assert not errors,errors
     browser.close()
-

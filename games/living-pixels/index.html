@@ -107,6 +107,7 @@
     .clean footer {
       display: none;
     }
+    #studio,
     #sound,
     #quality,
     #share {
@@ -140,6 +141,84 @@
       text-shadow: 1px 1px 4px black;
       margin: 6px 0;
     }
+    #editor,
+    .editing header,
+    .editing footer {
+      display: none;
+    }
+    .editing #editor {
+      display: block;
+    }
+    #editor {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      text-align: center;
+      background: linear-gradient(
+        #07101ed9,
+        transparent 25%,
+        transparent 73%,
+        #07101ed9
+      );
+    }
+    #editor section {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 12px;
+    }
+    #editor nav {
+      padding-top: 10px;
+    }
+    #editor small {
+      display: block;
+      font-size: 12px;
+      letter-spacing: 0;
+      margin: 6px;
+    }
+    #editor strong {
+      display: inline-block;
+      min-width: 90px;
+      color: #ffda87;
+    }
+    #editor p {
+      margin: 6px auto;
+      font-size: 13px;
+    }
+    #place,
+    #studio {
+      border-color: #ffcd75;
+      color: #ffda87;
+    }
+    @media (max-width: 460px) {
+      #studio,
+      #quality,
+      #sound,
+      #quest,
+      #share {
+        padding: 5px 6px;
+        font-size: 11px;
+      }
+    }
+    @media (max-height: 480px) {
+      #editor nav {
+        padding-top: 0;
+      }
+      #editor section {
+        bottom: 0;
+      }
+      #editor p {
+        display: none;
+      }
+      #editor button,
+      #editor select {
+        font-size: 12px;
+        padding: 5px;
+      }
+      #editor small {
+        margin: 1px;
+      }
+    }
   </style>
   <header>
     <aside id="score"></aside>
@@ -151,9 +230,26 @@
     <button id="sound" aria-pressed="false" title="切換河港環境音與動作音效">
       音效關
     </button>
+    <button id="studio">布置</button>
     <div id="clue"></div>
     <nav hidden id="chart" aria-label="選擇前往的地標"></nav>
   </header>
+  <div id="editor">
+    <nav>
+      <button id="west" aria-label="上一區">←</button>
+      <strong id="district"></strong>
+      <button id="east" aria-label="下一區">→</button>
+      <button id="done">完成</button>
+      <small id="store"></small><button id="home">回到我的街景</button>
+    </nav>
+    <section>
+      <p>點岸邊圓圈選位置，金色為目前選取</p>
+      <strong id="position"></strong><button id="slot">下一格</button><br />
+      <select id="item" aria-label="街景擺設"></select
+      ><button id="place">放置</button> <button id="erase">移除</button
+      ><button id="undo">復原</button>
+    </section>
+  </div>
   <footer>
     <p id="hint"></p>
     <button id="auto"></button

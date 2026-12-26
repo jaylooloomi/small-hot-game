@@ -1,3 +1,4 @@
+import { workshop } from "./workshop.js";
 import { makeMoths } from "./moths.js";
 import { bindAudio } from "./sound.js";
 import { createRiver, lightHarbor, quay } from "./harbor.js";
@@ -58,6 +59,8 @@ $("share").onclick = async () => {
   const url = new URL(location.href);
   url.searchParams.set("seed", String(seed));
   url.searchParams.delete("clean");
+  url.searchParams.delete("mode");
+  url.hash = "quay=" + studio.plan;
   try {
     await navigator.clipboard.writeText(url.href);
     $("share").textContent = "連結已複製";
@@ -205,6 +208,21 @@ function batchScenery() {
 }
 const rescue = makeRescue(scene, mesh, leaf, round);
 const chart = $("chart");
+const studio = workshop(scene, audio);
+let resumeTour = false;
+$("studio").onclick = () => {
+  resumeTour = auto;
+  keys.clear();
+  toggle(false);
+  chart.hidden = true;
+  studio.open(pos);
+  resize();
+};
+$("done").onclick = () => {
+  studio.close();
+  toggle(resumeTour);
+  resize();
+};
 $("quest").onclick = () => {
   if (chart.hidden) toggle(false);
   chart.hidden = !chart.hidden;
@@ -370,6 +388,10 @@ $("build").onclick = () => {
   }
 };
 onkeydown = (e) => {
+  if (studio.active) {
+    if (e.key === "Escape") $("done").click();
+    return;
+  }
   if (e.key.toLowerCase() === "h" && !e.repeat)
     document.body.classList.toggle("clean");
   if (e.target.tagName === "SELECT" && e.key.startsWith("Arrow")) return;
@@ -390,6 +412,10 @@ function point(e) {
     },
     cam,
   );
+  if (studio.active) {
+    studio.point(ray);
+    return;
+  }
   const lamp = lights.find((l) => ray.intersectObject(l.bulb).length);
   if (lamp) {
     goal = new V(lamp.x, 0, lamp.z);
@@ -399,7 +425,7 @@ function point(e) {
 }
 r.domElement.onpointerdown = point;
 r.domElement.onpointermove = (e) => {
-  if (e.buttons) point(e);
+  if (e.buttons && !studio.active) point(e);
 };
 function walk(dt) {
   const left = lights.filter((l) => !l.on);
@@ -534,14 +560,23 @@ function resize() {
   r.setSize(innerWidth, innerHeight);
 
   r.getDrawingBufferSize(uniforms.viewport.value);
-  uniforms.cell.value.set(near ? 8 : 4, near ? 12 : 6);
+  uniforms.cell.value.set(
+    near && !studio.active ? 8 : 4,
+    near && !studio.active ? 12 : 6,
+  );
   uniforms.grid.value
     .copy(uniforms.viewport.value)
     .divide(uniforms.cell.value)
     .ceil();
   const factor = lite ? 1 : 2;
   rt.setSize(uniforms.grid.value.x * factor, uniforms.grid.value.y * factor);
-  const h = (near ? 4 : 10) * Math.max(1, (0.85 * innerHeight) / innerWidth);
+  const h = studio.active
+    ? Math.max(
+        10,
+        (5.8 * innerHeight) / innerWidth,
+        Math.min(16, 6600 / innerHeight),
+      )
+    : (near ? 4 : 10) * Math.max(1, (0.85 * innerHeight) / innerWidth);
   cam.top = h;
   cam.bottom = -h;
   cam.right = (h * innerWidth) / innerHeight;
@@ -567,9 +602,12 @@ r.setAnimationLoop((ms) => {
   // Keep movement and bridge collision checks stable during slow renders.
   const steps = Math.max(1, Math.ceil(dt / 0.06));
   for (let i = 0; i < steps; i++) {
-    clock += dt / steps;
-    walk(dt / steps);
+    if (!studio.active) {
+      clock += dt / steps;
+      walk(dt / steps);
+    }
   }
+  studio.update(pos);
   moths(lights, clock, pos);
   festival(trees, clock, win, pos, ending);
   for (const t of trees) {
@@ -619,6 +657,12 @@ r.setAnimationLoop((ms) => {
   cam.updateProjectionMatrix();
   cam.position.copy(pos).add(new V(6, 21, 26));
   cam.lookAt(pos);
+  if (studio.active) {
+    cam.zoom = 1;
+    cam.updateProjectionMatrix();
+    cam.position.copy(studio.focus).add(new V(0, 27, 22));
+    cam.lookAt(studio.focus);
+  }
   $("score").textContent =
     "第 " +
     night +
@@ -641,8 +685,8 @@ r.setAnimationLoop((ms) => {
         : "種樹決定結局");
   if (win && rescue.following && !auto)
     $("hint").textContent = "六燈齊明　送小橘回家後換夜";
-  lighting(lights, clock, lite);
-  river(cam, clock, lite);
+  lighting(lights, clock, lite || studio.active);
+  river(cam, clock, lite || studio.active);
   r.setRenderTarget(rt);
   r.render(scene, cam);
   r.setRenderTarget(null);
