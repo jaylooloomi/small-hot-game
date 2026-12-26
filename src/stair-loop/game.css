@@ -176,3 +176,83 @@ body:not(.playing) #game,
     flex-direction: column;
   }
 }
+header {
+  border-radius: 22px;
+  padding: 14px 19px;
+  background: linear-gradient(140deg, #fffffff2, #effcfee0);
+  box-shadow: 0 5px 28px #13334b14;
+}
+#weather {
+  pointer-events: auto;
+  display: block;
+  background: #d1edef;
+  font-size: 12px;
+  margin-top: 10px;
+  padding: 6px 12px;
+}
+#weather:hover {
+  background: #ffcf56;
+}
+.playing #weather,
+.following #weather {
+  display: none;
+}
+@media (max-height: 520px) {
+  header {
+    padding: 6px 10px;
+  }
+  header small {
+    display: none;
+  }
+  #weather {
+    margin-top: 3px;
+  }
+}
+@media (max-width: 450px) {
+  header {
+    padding: 10px 12px;
+    left: 3vw;
+  }
+  h1 {
+    font-size: 21px;
+  }
+}
+@media (max-height: 550px) and (min-width: 480px) {
+  aside {
+    flex-direction: row;
+    top: 3vh;
+    right: 2vw;
+    gap: 5px;
+  }
+  aside button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  nav {
+    bottom: 2vh;
+    padding: 5px;
+    gap: 4px;
+    width: auto;
+    flex-wrap: nowrap;
+  }
+  nav button {
+    padding: 8px;
+  }
+  label {
+    padding: 0 4px;
+  }
+  input {
+    width: 65px;
+  }
+  header {
+    top: 3vh;
+    left: 2vw;
+    font-size: 12px;
+  }
+  header h1 {
+    font-size: 17px;
+  }
+  #weather {
+    padding: 4px 9px;
+  }
+}

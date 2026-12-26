@@ -1,3 +1,4 @@
+import { createLake } from "./lake";
 import {
   climb,
   smooth,
@@ -74,7 +75,8 @@ function box(
 ) {
   return mesh(scene, new RoundedBoxGeometry(a, b, d, 3, r), c, x, y, z);
 }
-scene.add(new T.HemisphereLight(0xfffeff, 0xc6dcfa, 1.85));
+const sky = new T.HemisphereLight(0xfffeff, 0xc6dcfa, 1.85);
+scene.add(sky);
 const sun = new T.DirectionalLight(0xffefd4, 2.15);
 sun.position.set(-5, 10, 5);
 sun.castShadow = true;
@@ -91,12 +93,16 @@ floor.castShadow = false;
 box(teal, 0, -0.51, 0, 11.8, 0.68, 6.4, 0.32);
 box(gold, 0, -0.29, 0, 11.74, 0.12, 6.34);
 box(white, 0, -0.18, 0, 11.66, 0.26, 6.26, 0.13);
+const lamps = new T.MeshStandardMaterial({ color: 0xfff0af });
+const lake = createLake(scene, sun, sky, floor.material, lamps);
 for (let i = 0; i <= 10; i++) {
   const h = 0.32 * i,
     x = i * 0.8 - 4;
   box(teal, x, h / 2 - 0.1, -1.5, 0.79, h + 0.16, 1.42);
   box(i % 2 ? gold : 0xffd364, x, h - 0.064, -1.5, 0.8, 0.128, 1.48);
-  oval(scene, white, x, h - 0.31, -0.785, 0.076, 0.076, 0.034);
+  if (i > 0)
+    oval(scene, white, x, h - 0.31, -0.785, 0.076, 0.076, 0.034).material =
+      lamps;
 }
 const path = new T.CatmullRomCurve3(
   [
@@ -127,9 +133,40 @@ for (let i = 0; i <= 180; i++) {
   if (i) faces.push(k - 2, k - 1, k, k, k - 1, k + 1);
   if (i % 12 === 6) {
     const p = track(i / 180, 0);
-    box(teal, p.x, p.y / 2 - 0.15, p.z, 0.18, p.y + 0.1, 0.22);
+    if (p.y > 0.12) box(teal, p.x, p.y / 2 - 0.09, p.z, 0.18, p.y + 0.08, 0.18);
   }
 }
+// Use a separate shell so the rim has crisp normals along the top.
+const rim = verts.length / 3;
+const shellVerts = verts.slice(),
+  shellFaces: number[] = [];
+for (let i = 0; i < rim; i++) {
+  const j = 3 * i;
+  shellVerts.push(verts[j], verts[j + 1] - 0.13, verts[j + 2]);
+  if (i >= 2) {
+    const a = i - 2,
+      b = i;
+    if (i % 2 === 0) {
+      shellFaces.push(a, b, b + rim, a, b + rim, a + rim);
+      shellFaces.push(
+        a + rim,
+        b + rim,
+        a + rim + 1,
+        b + rim,
+        b + rim + 1,
+        a + rim + 1,
+      );
+    } else shellFaces.push(a, a + rim, b, b, a + rim, b + rim);
+  }
+}
+for (const i of [0, rim - 2])
+  shellFaces.push(i, i + rim, i + 1, i + 1, i + rim, i + rim + 1);
+const shell = new T.BufferGeometry();
+shell.setAttribute("position", new T.Float32BufferAttribute(shellVerts, 3));
+shell.setIndex(shellFaces);
+const flatShell = shell.toNonIndexed();
+flatShell.computeVertexNormals();
+mesh(scene, flatShell, 0xea8b22, 0, 0, 0).material.side = T.DoubleSide;
 const bed = new T.BufferGeometry();
 bed.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
 bed.setIndex(faces);
@@ -139,6 +176,10 @@ for (const side of [-0.51, 0.51]) {
   const rail = new T.CatmullRomCurve3(
     Array.from({ length: 91 }, (_, i) => track(i / 90, side)),
   );
+  for (const t of [0, 1]) {
+    const p = rail.getPoint(t);
+    oval(scene, red, p.x, p.y + 0.058, p.z, 0.098, 0.098, 0.098);
+  }
   mesh(
     scene,
     new T.TubeGeometry(rail, 180, 0.098, 12, false),
@@ -690,5 +731,6 @@ renderer.setAnimationLoop(() => {
   if (featured) film(featured, seconds);
   syncFlock();
   effects(seconds);
+  lake(paused ? 0 : seconds, camera, !!s);
   renderer.render(scene, camera);
 });
