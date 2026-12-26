@@ -33,12 +33,19 @@ export function seeded(seed: number) {
 }
 
 export const tick = 1 / 120;
-export type Snapshot = { x: number; s: number; v: number; place: number };
+export type Snapshot = {
+  steering: number;
+  x: number;
+  s: number;
+  v: number;
+  place: number;
+};
 export class FinishTape {
   private frames: Snapshot[][] = [];
   private cursor = 0;
   record(cars: Snapshot[]) {
-    this.frames[this.cursor] = cars.map(({ x, s, v, place }) => ({
+    this.frames[this.cursor] = cars.map(({ x, s, v, place, steering }) => ({
+      steering,
       x,
       s,
       v,
@@ -80,10 +87,11 @@ export function advance(
       c.target = random() * 7.6 - 3.8;
     }
     const prev = c.s;
-    const steer = control.steer;
-    c.x +=
-      dt *
-      (driver ? steer * 6 : Math.max(-4, Math.min(4, (c.target - c.x) * 2)));
+    const lateral = driver
+      ? control.steer * 6
+      : Math.max(-4, Math.min(4, (c.target - c.x) * 2));
+    c.steering += (lateral / 6 - c.steering) * dt * 9;
+    c.x += dt * lateral;
     const bend = center(c.s + 1) + center(c.s - 1) - 2 * center(c.s);
     c.x -= dt * bend * c.v * c.v * 0.14;
     c.v +=

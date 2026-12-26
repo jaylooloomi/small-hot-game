@@ -1,3 +1,4 @@
+import { Luge } from "./vehicle";
 import * as T from "three";
 export const colors = ["#ff3748", "#168aff", "#ffbf12"];
 export const scene = new T.Scene(),
@@ -28,62 +29,46 @@ Object.assign(sun.shadow.camera, {
 });
 sun.shadow.camera.updateProjectionMatrix();
 export function lightAt(s: number) {
+  for (const chunk of forestChunks) {
+    const ahead = chunk.center - s;
+    chunk.mesh.visible = ahead >= -80 && ahead <= 560;
+    chunk.mesh.castShadow = Math.abs(ahead) < 125;
+  }
   sun.target.position.copy(point(s + 12));
   sun.position.copy(sun.target.position).add(new T.Vector3(-48, 68, -42));
 }
 scene.add(sun.target, sun, new T.HemisphereLight(0xe5fbff, 0x999abb, 1.65));
 const cube = new T.BoxGeometry(),
-  ball = new T.SphereGeometry(0.5, 24, 16),
   pine = new T.ConeGeometry(0.5, 1, 9),
   rock = new T.DodecahedronGeometry(0.5),
   wheel = new T.CylinderGeometry(0.5, 0.5, 1, 18);
+// Stagger the branch tips and vary the pitch of each crown.
+function crownGeometry() {
+  const v: number[] = [];
+  const ring = (j: number) => {
+    const angle = (j * Math.PI) / 10;
+    const radius = j % 2 ? 0.29 : 0.45 + 0.06 * Math.cos(3 * angle);
+    return [
+      radius * Math.cos(angle),
+      -0.38 + 0.1 * Math.sin(angle * 7) + (j % 2 ? 0.17 : 0),
+      radius * Math.sin(angle),
+    ];
+  };
+  for (let j = 0; j < 20; j++) {
+    const a = ring(j),
+      b = ring(j + 1);
+    v.push(...a, 0, 0.5, 0, ...b, ...b, 0, -0.2, 0, ...a);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const foliage = crownGeometry();
 const mat = new T.MeshStandardMaterial({ roughness: 0.75 });
 const temp = new T.Object3D();
-export function cart(color: string) {
-  const g = new T.Group();
-  function part(
-    shape: T.BufferGeometry,
-    c: string,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-  ) {
-    const m = new T.Mesh(
-      shape,
-      new T.MeshStandardMaterial({ color: c, roughness: 0.34 }),
-    );
-    m.position.set(x, y, z);
-    m.scale.set(w, h, d);
-    m.castShadow = y > 0.1;
-    g.add(m);
-    return m;
-  }
-  const black = "#152131";
-  part(ball, "#000000", 0, 0.022, 0, 1.8, 0.015, 2.4).material.setValues({
-    transparent: true,
-    opacity: 0.32,
-  });
-  part(cube, black, 0, 0.25, 0, 1.1, 0.26, 1.75);
-  part(ball, color, 0, 0.39, -0.04, 1.4, 0.54, 2.3);
-  part(cube, color, 0, 0.52, 0.65, 1.15, 0.32, 0.35);
-  part(cube, black, 0, 0.55, 0.84, 0.86, 0.2, 0.04);
-  part(ball, black, 0, 0.88, 0.14, 0.74, 1.05, 0.64).rotation.x = -0.3;
-  part(ball, color, 0, 1.48, 0, 0.78, 0.74, 0.79);
-  part(ball, "#eefaff", 0, 1.49, 0.005, 0.17, 0.75, 0.8);
-  part(ball, black, 0, 1.45, -0.13, 0.8, 0.44, 0.65);
-  for (const s of [-1, 1]) {
-    part(cube, "#ffefe3", s * 0.38, 0.56, 0.87, 0.19, 0.065, 0.03);
-    part(ball, color, s * 0.35, 0.89, -0.23, 0.26, 0.29, 0.85).rotation.x =
-      -0.4;
-    for (const z of [-0.61, 0.55]) {
-      part(wheel, black, 0.61 * s, 0.23, z, 0.45, 0.23, 0.45).rotation.z = 1.57;
-      part(wheel, "#abb7c4", 0.735 * s, 0.23, z, 0.23, 0.025, 0.23).rotation.z =
-        1.57;
-    }
-  }
+export function cart(color: string, number: number) {
+  const g = new Luge(color, number);
   scene.add(g);
   return g;
 }
@@ -105,6 +90,7 @@ export function pose(o: T.Object3D, s: number, x: number) {
     "YXZ",
   );
 }
+const forestChunks: { center: number; mesh: T.InstancedMesh }[] = [];
 const level = new T.Group();
 scene.add(level);
 export function build(n: number, random: () => number) {
@@ -112,6 +98,7 @@ export function build(n: number, random: () => number) {
     if (m instanceof T.InstancedMesh) m.dispose();
     else if (m instanceof T.Mesh) m.geometry.dispose();
   }
+  forestChunks.length = 0;
   level.clear();
   phase = random() * 6.28;
   amp = 0.7 + random() * 0.48;
@@ -243,18 +230,22 @@ export function build(n: number, random: () => number) {
               y = p.y + ((dx - 5) * (-46 + 63 * slope)) / 50,
               h = 4 + random() * 10;
             add(cube, 0x674738, x, y, -s, 0.4, h * 0.52, 0.4);
-            for (let t = 0; t < 3; t++)
+            for (let t = 0; t < 6; t++)
               add(
-                pine,
-                theme === 2 && t === 2
+                foliage,
+                theme === 2 && t >= 4
                   ? 0xffffff
-                  : [0x135944, 0x21805b, 0x509444][t],
+                  : [
+                      0x123f37, 0x185041, 0x205e43, 0x286948, 0x357953,
+                      0x538850,
+                    ][t],
                 x,
-                y + h * (0.38 + 0.18 * t),
+                y + h * (0.29 + 0.108 * t),
                 -s,
-                h * (0.58 - 0.11 * t),
-                h * 0.57,
-                h * (0.58 - 0.11 * t),
+                h * (0.5 - 0.056 * t),
+                h * 0.39,
+                h * (0.5 - 0.056 * t),
+                t * 1.73 + x,
               );
           }
           add(
@@ -335,13 +326,25 @@ export function build(n: number, random: () => number) {
   );
   level.add(track);
   for (const [shape, items] of batches) {
-    const mesh = new T.InstancedMesh(shape, mat, items.length);
-    items.forEach(([matrix, color], i) => {
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color);
-    });
-    mesh.castShadow = shape === pine || shape === cube || shape === rock;
-    level.add(mesh);
+    const chunks = new Map<number, typeof items>();
+    for (const item of items) {
+      const index =
+        shape === foliage ? Math.floor(-item[0].elements[14] / 72) : 0;
+      if (!chunks.has(index)) chunks.set(index, []);
+      chunks.get(index)!.push(item);
+    }
+    for (const [index, chunk] of chunks) {
+      const mesh = new T.InstancedMesh(shape, mat, chunk.length);
+      if (shape === foliage)
+        forestChunks.push({ center: index * 72 + 36, mesh });
+      chunk.forEach(([matrix, color], i) => {
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, color);
+      });
+      mesh.castShadow =
+        shape === foliage || shape === pine || shape === cube || shape === rock;
+      level.add(mesh);
+    }
   }
   return { pads, cones };
 }

@@ -18,7 +18,7 @@ it("orders close finishes by elapsed time past the line and excludes finished ca
 import { advance, seeded, tick, FinishTape } from "./race";
 it("retains only the most recent 2.5 seconds without mutating finish state", () => {
   const tape = new FinishTape();
-  const sample = { s: 0, v: 15, x: 2, place: 0 };
+  const sample = { steering: 0, s: 0, v: 15, x: 2, place: 0 };
   for (let i = 0; i < 500; i++) {
     sample.s = i;
     sample.place = i >= 490 ? 1 : 0;
@@ -32,6 +32,7 @@ it("finishes 100 pairs of seeded races identically with repeatable input", () =>
     const random = seeded(seed ^ 0x58a215);
     const riders = [0, 1, 2].map((i) => ({
       i,
+      steering: 0,
       x: (i - 1) * 2.8,
       target: (i - 1) * 2.8,
       next: 1,

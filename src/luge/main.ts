@@ -28,7 +28,8 @@ const cars = colors.map((color, i) => {
   return {
     tag,
     finishTime: 0,
-    model: cart(color),
+    steering: 0,
+    model: cart(color, i + 1),
     i,
     button,
     x: 0,
@@ -81,6 +82,7 @@ function start(course?: number) {
       target: (i - 1) * 2.8,
       s: 0,
       finishTime: 0,
+      steering: 0,
       v: 12 + random(),
       next: 1,
       place: 0,
@@ -248,7 +250,15 @@ function frame(now: number) {
   ranked.forEach((c, i) => {
     const state = states[c.i];
     pose(c.model, state.s, state.x);
-    c.model.visible = view !== 2 || c.i !== focusId;
+    const curvature =
+      center(state.s + 1) + center(state.s - 1) - 2 * center(state.s);
+    c.model.animate(
+      state.s,
+      state.v,
+      curvature,
+      state.steering,
+      view === 2 && c.i === focusId,
+    );
     c.button.style.order = String(i);
     c.button.classList.toggle("active", c.i === focusId);
     c.button.textContent =
@@ -258,8 +268,8 @@ function frame(now: number) {
   const s = view === 1 ? Math.min(...states.map((c) => c.s)) : focus.s;
   const x = view === 1 ? 0 : focus.x;
   lightAt(s);
-  camera.position.copy(point(s - [6, 10, -0.6][view], x));
-  camera.position.y += [2.8, 4.35, 1.42][view];
+  camera.position.copy(point(s - [5.25, 10, 0.18][view], x));
+  camera.position.y += [2.42, 4.35, 1.34][view];
   const aim = point(s + [6, 4, 13][view], x * 0.68);
   aim.y += 1.1;
   camera.lookAt(aim);
@@ -278,7 +288,7 @@ function frame(now: number) {
     )
       top -= 28;
     c.tag.hidden =
-      !c.model.visible ||
+      (view === 2 && c.i === focusId) ||
       !result.hidden ||
       Math.abs(p.z) > 1 ||
       top < 80 ||
