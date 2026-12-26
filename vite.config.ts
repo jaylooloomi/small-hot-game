@@ -12,6 +12,7 @@ export default defineConfig({
         pawtyCrasher: resolve(__dirname, 'games/pawty-crasher/index.html'),
         snackSneak: resolve(__dirname, 'games/snack-sneak/index.html'),
         mrtDash: resolve(__dirname, 'games/mrt-dash/index.html'),
+        ringSort: resolve(__dirname, 'games/ring-sort/index.html'),
       },
       output: {
         manualChunks(id) {
