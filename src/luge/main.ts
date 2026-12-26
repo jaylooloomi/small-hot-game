@@ -1,3 +1,5 @@
+import { Prediction, pickSeconds } from "./prediction";
+import { RoadSound } from "./sound";
 import {
   routes,
   gap,
@@ -23,6 +25,21 @@ import {
 } from "./world";
 let forks: Fork[] = [];
 const ui = (id: string) => document.getElementById(id)!;
+const prediction = new Prediction();
+const pickPanel = ui("pick");
+const countdown = pickPanel.querySelector("time")!;
+const picks = colors.map((color, i) => {
+  const button = document.createElement("button");
+  button.style.setProperty("--c", color);
+  button.onclick = () => {
+    if (!prediction.open(time)) return;
+    prediction.choose(i, time);
+    if (!manual) focusId = i;
+    notice("★ 支持 " + nameOf(i));
+  };
+  pickPanel.querySelector("nav")!.append(button);
+  return button;
+});
 const names = [...document.querySelectorAll("input")];
 const cars = colors.map((color, i) => {
   const button = document.createElement("button");
@@ -72,7 +89,8 @@ let seed = 0,
   tape = new FinishTape(),
   replay = -1,
   bank = 0;
-function start(course?: number, classic = false) {
+function start(course?: number, classic = false, rematch = false) {
+  prediction.reset(rematch);
   round++;
   seed =
     course ?? Math.floor(Math.random() * 100000000) * 3 + ((round - 1) % 3);
@@ -143,22 +161,26 @@ document.querySelectorAll<HTMLButtonElement>("[data-key]").forEach((b) => {
   };
   b.onlostpointercapture = () => keys.delete(b.dataset.key!);
 });
-let sound: AudioContext | undefined, filter: BiquadFilterNode | undefined;
+let sound: AudioContext | undefined, roadSound: RoadSound | undefined;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) roadSound?.silence();
+});
 ui("sound").onclick = async () => {
-  if (!sound) {
-    sound = new AudioContext();
-    filter = sound.createBiquadFilter();
-    const source = sound.createBufferSource(),
-      buf = sound.createBuffer(1, sound.sampleRate, sound.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 0.6 - 0.3;
-    source.buffer = buf;
-    source.loop = true;
-    source.connect(filter).connect(sound.destination);
-    source.start();
-  } else if (sound.state === "running") await sound.suspend();
-  else await sound.resume();
-  ui("sound").textContent = sound.state === "running" ? "關音效" : "開音效";
+  const button = ui("sound") as HTMLButtonElement;
+  button.disabled = true;
+  try {
+    if (!sound) {
+      sound = new AudioContext();
+      roadSound = new RoadSound(sound);
+      await sound.resume();
+    } else if (sound.state === "running") await sound.suspend();
+    else await sound.resume();
+    button.textContent = sound.state === "running" ? "關音效" : "開音效";
+  } catch {
+    button.textContent = "重試音效";
+  } finally {
+    button.disabled = false;
+  }
 };
 function notice(text: string) {
   ui("event").textContent = text;
@@ -185,6 +207,7 @@ function step(dt: number) {
     },
     forks,
   );
+  if (effect && sound?.state === "running") roadSound?.effect(effect);
   if (effect)
     notice(
       effect === 8
@@ -229,6 +252,17 @@ function step(dt: number) {
       title.textContent = "抽中 " + nameOf(c.i);
       result.replaceChildren(title);
       const ranked = order();
+      const score = prediction.finish(ranked[0].i);
+      if (score) {
+        const summary = document.createElement("p");
+        summary.textContent = score.correct
+          ? "猜中冠軍！　連中 " + score.streak + " 局"
+          : "預測 " +
+            nameOf(prediction.pick!) +
+            "　冠軍是 " +
+            nameOf(ranked[0].i);
+        result.append(summary);
+      }
       for (const r of ranked) {
         const row = document.createElement("div"),
           stamp = document.createElement("span");
@@ -250,7 +284,7 @@ function step(dt: number) {
         ui("event").textContent = "◉ 衝線重播　0.5×";
       };
       retry.textContent = "再戰同場";
-      retry.onclick = () => start(seed, !forks.length);
+      retry.onclick = () => start(seed, !forks.length, true);
       next.textContent = "下一局";
       next.className = "active";
       next.onclick = () => start();
@@ -325,7 +359,13 @@ function frame(now: number) {
       : state.place
         ? " ✓"
         : "";
-    c.button.textContent = i + 1 + "　" + nameOf(c.i) + label;
+    c.button.textContent =
+      i +
+      1 +
+      "　" +
+      (prediction.pick === c.i ? "★ " : "") +
+      nameOf(c.i) +
+      label;
   });
 
   const s = view === 1 ? Math.min(...states.map((c) => c.s)) : focus.s;
@@ -378,10 +418,32 @@ function frame(now: number) {
     taken.push({ x: left, y: top });
     c.tag.style.left = left + "px";
     c.tag.style.top = top + "px";
-    c.tag.textContent = nameOf(c.i);
+    c.tag.textContent = (prediction.pick === c.i ? "★ " : "") + nameOf(c.i);
   }
-  if (filter)
-    filter.frequency.value = paused || !result.hidden ? 0 : focus.v * 24;
+
+  pickPanel.hidden = !prediction.open(time) || !!wait;
+  if (!pickPanel.hidden) {
+    pickPanel.classList.toggle("driving", manual);
+    countdown.textContent = Math.ceil(pickSeconds - time) + " 秒";
+    picks.forEach((b, i) => {
+      const name = nameOf(i);
+      if (b.textContent !== name) b.textContent = name;
+    });
+  }
+  if (sound?.state === "running") {
+    const curve =
+      point(focus.s + 1, focus.x).x +
+      point(focus.s - 1, focus.x).x -
+      2 * point(focus.s, focus.x).x;
+    roadSound?.update(
+      states,
+      focusId,
+      gap(focus.s, forks),
+      curve,
+      manual && keys.has("ArrowDown") && replay < 0,
+      paused || !result.hidden || document.hidden,
+    );
+  }
   document.querySelector("b")!.textContent = String(Math.round(focus.v * 3.6));
   document.querySelector("progress")!.value = Math.max(
     ...states.map((c) => c.s),

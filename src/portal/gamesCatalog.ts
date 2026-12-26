@@ -504,9 +504,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         "playLabel": "出發",
         "howToLabel": "玩法",
         "howToSteps": [
+          "開局前 8 秒點選一隊預測冠軍。星號標出你支持的車手，猜中可以累積連勝。",
           "點車手切換跟拍，按接手駕駛，用方向鍵左右轉向、下鍵煞車。"
         ],
-        "tip": "壓過青色箭頭加速。按 H 隱藏介面。"
+        "tip": "岔路選綠線穩定加速，或挑戰橘線精準加速。開音效聽對手從哪側超車，按 H 隱藏介面。"
       },
       'en': {
         "title": "Coast Rush",
@@ -514,9 +515,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         "playLabel": "Race",
         "howToLabel": "Controls",
         "howToSteps": [
+          "Pick a winner in the first eight race seconds. Look for the star and try to build a streak.",
           "Select a rider and take over with the left and right arrows. Down brakes."
         ],
-        "tip": "Hit cyan arrows for a boost. H hides the HUD."
+        "tip": "Take green for a steady boost or aim for the narrow orange stripes. Turn on sound to hear rivals passing. H hides the HUD."
       },
       'ja': {
         "title": "潮風カート",
@@ -524,9 +526,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         "playLabel": "遊ぶ",
         "howToLabel": "遊び方",
         "howToSteps": [
+          "スタートから8秒以内に優勝を予想。応援する選手に星が付き、連続正解を目指せます。",
           "選手を選び、手動運転で左右キーで移動、下キーで減速。"
         ],
-        "tip": "水色の矢印で加速。Hで表示切替。"
+        "tip": "分岐では緑の安定ルートか、オレンジの加速帯を狙おう。音をオンにすると追い越す方向がわかります。Hで表示切替。"
       },
       'ko': {
         "title": "해안 루지",
@@ -534,9 +537,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         "playLabel": "출발",
         "howToLabel": "조작법",
         "howToSteps": [
+          "출발 후 8초 안에 우승자를 예측하세요. 응원하는 선수에게 별이 표시됩니다. 연속 적중에 도전해 보세요.",
           "선수를 선택하고 직접 운전할 때 좌우 키로 이동하고 아래 키로 감속하세요."
         ],
-        "tip": "하늘색 화살표로 가속하세요. H로 화면 정보를 숨겨요."
+        "tip": "갈림길에서 안정적인 초록색 길을 고르거나 주황색 가속 구간을 노려 보세요. 소리를 켜면 추월 방향을 알 수 있어요. H로 화면 정보를 숨겨요."
       },
     },
   },

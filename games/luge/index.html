@@ -228,6 +228,100 @@
     footer nav[inert] {
       visibility: hidden;
     }
+
+    #pick {
+      position: absolute;
+      left: 50%;
+      bottom: max(15vh, 82px);
+      transform: translateX(-50%);
+      width: min(92vw, 410px);
+      background: #071c30eb;
+      border-radius: 15px;
+      padding: 10px 14px 13px;
+      box-shadow: 0 5px 22px #00122338;
+      z-index: 1;
+    }
+    #pick p {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 0 0 8px;
+      font-size: 14px;
+    }
+    #pick small {
+      color: #cfe1ea;
+      font-weight: 500;
+    }
+    #pick button {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      background: #203c54;
+      border-bottom: 4px solid var(--c);
+      padding: 8px 4px;
+    }
+    #pick button:hover,
+    #pick button:focus-visible {
+      background: #386082;
+      color: white;
+    }
+    #pick time,
+    article p {
+      color: #dcff53;
+    }
+    article p {
+      margin: 2px 0;
+      font-size: 14px;
+    }
+    #pick.driving {
+      bottom: 164px;
+    }
+    @media (min-width: 760px) and (min-height: 481px) {
+      #pick,
+      #pick.driving {
+        top: max(84px, 12vh);
+        bottom: auto;
+        width: min(45vw, 410px);
+      }
+      main:has(#pick:not([hidden])) #event {
+        top: auto;
+        bottom: 16vh;
+      }
+    }
+    @media (max-height: 480px) {
+      #pick,
+      #pick.driving {
+        left: auto;
+        right: 3vmin;
+        transform: none;
+        top: 125px;
+        bottom: auto;
+        width: 145px;
+        padding: 7px;
+      }
+      #pick small {
+        display: none;
+      }
+      #pick p {
+        font-size: 12px;
+      }
+      #pick button {
+        font-size: 12px;
+      }
+      details[open] ~ #pick {
+        display: none;
+      }
+    }
+    @media (max-width: 460px) {
+      #pick {
+        bottom: 94px;
+      }
+      #pick p {
+        font-size: 12px;
+      }
+    }
   </style>
   <body>
     <main>
@@ -250,6 +344,10 @@
         <button id="share">複製賽道連結</button>
       </details>
       <div id="event"></div>
+      <section id="pick" aria-label="預測本局冠軍" hidden>
+        <p>誰會奪冠？ <small>選一隊支持，末位中籤</small><time></time></p>
+        <nav></nav>
+      </section>
       <article hidden></article>
       <div id="drive" hidden>
         <button data-key="ArrowLeft">◀</button>
