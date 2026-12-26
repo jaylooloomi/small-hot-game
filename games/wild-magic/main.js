@@ -358,7 +358,13 @@ $("auto").onclick = () => {
 function manualSpell(i) {
   auto = false;
   target = null;
-  const bonded = village.cast(i, time) || fox.cast(i, pos);
+  if (village.inside && village.inside.step < 2) {
+    const step = village.inside.step;
+    village.cast(i, time);
+    if (village.inside.step > step) cast(i, false);
+    return;
+  }
+  const bonded = fox.cast(i, pos);
   cast(i, !bonded);
 }
 $("quest").onclick = () => {
@@ -458,10 +464,10 @@ r.setAnimationLoop((now) => {
   lantern.intensity = night * 18;
   stars.material.opacity = night;
   let left = shrines.filter((s) => !s.done).sort((a, b) => a.order - b.order);
-  if (!left.length) {
+  if (!left.length && auto) {
     delay += dt;
     if (delay > 3) return reset();
-  }
+  } else delay = 0;
   let dir = new V(+!!keys.d - !!keys.a, 0, +!!keys.s - !!keys.w);
   if (dir.length()) {
     auto = false;
@@ -639,11 +645,11 @@ r.setAnimationLoop((now) => {
           : surface === 3
             ? "浮空飛行"
             : names[magic] + "之術"
-      : "星河重生");
+      : auto
+        ? "星河重生"
+        : "六壇全亮");
   $("auto").textContent = auto ? "Ⅱ 接手探索" : "▷ 自動巡遊";
   const hint = garden.update(time, pos, names);
-  $("hint").textContent = solving
-    ? "解開封印 · " + $("tower").textContent.replace("塔內依序施法", "")
-    : hint;
+  $("hint").textContent = solving ? village.clue(time) : hint;
   r.render(scene, cam);
 });

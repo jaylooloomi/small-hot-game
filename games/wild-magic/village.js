@@ -1,3 +1,4 @@
+import { towers as titles, seal, attempt, describe, phase } from "./seals.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 const { sin, cos, PI, hypot } = Math;
@@ -63,19 +64,33 @@ export function villageLayout() {
   );
   function route(start, end) {
     if (clear(start, end)) return [end];
-    const paths = new Map([[start, []]]),
-      queue = [start];
-    for (const node of queue) {
-      if (clear(node, end)) return [...paths.get(node), end];
-      const neighbors =
-        node === start
+    // A* measures the distance walked, including the final approach through the doorway.
+    const open = new Set([start]),
+      costs = new Map([[start, 0]]),
+      parent = new Map();
+    const estimate = (p) => costs.get(p) + dist(p, end);
+    while (open.size) {
+      const current = [...open].reduce((a, b) =>
+        estimate(a) < estimate(b) ? a : b,
+      );
+      if (current === end) {
+        const result = [];
+        for (let p = end; p !== start; p = parent.get(p)) result.unshift(p);
+        return result;
+      }
+      open.delete(current);
+      const candidates =
+        current === start
           ? waypoints.filter((p) => clear(start, p))
-          : edges[waypoints.indexOf(node)];
-      for (const next of neighbors)
-        if (!paths.has(next)) {
-          paths.set(next, [...paths.get(node), next]);
-          queue.push(next);
-        }
+          : [...edges[waypoints.indexOf(current)]];
+      if (clear(current, end)) candidates.push(end);
+      for (const next of candidates) {
+        const score = costs.get(current) + dist(current, next);
+        if (score >= (costs.get(next) ?? Infinity)) continue;
+        costs.set(next, score);
+        parent.set(next, current);
+        open.add(next);
+      }
     }
     return [end];
   }
@@ -127,7 +142,9 @@ export function createVillage(
 ) {
   const { towers } = layout;
   const chambers = [];
-  let furniture;
+  const furnishings = [];
+  const sphere = new T.SphereGeometry(1, 16, 10);
+  const palettes = [0x3589af, 0x8b5286, 0x408273, 0xa35935, 0x514f98];
   const wallMaterial = new T.MeshStandardMaterial();
   const ornament = new T.MeshStandardMaterial({
     color: 0xe9af54,
@@ -135,6 +152,7 @@ export function createVillage(
     roughness: 0.35,
   });
   for (const tower of towers) {
+    const kind = chambers.length % 5;
     const room = new T.Group();
     scene.add(room);
     room.position.copy(tower.p);
@@ -171,7 +189,7 @@ export function createVillage(
     panels.frustumCulled = false;
     const floor = part(room, tube, 0x915d46, 0, 0.02, 0, 3, 0.12);
     floor.receiveShadow = true;
-    part(room, tube, 0x453955, 0, 0.09, 0, 2.25, 0.045);
+    part(room, tube, palettes[kind], 0, 0.09, 0, 2.25, 0.045);
     part(room, ring, ornament, 0, 0.13, 0, 2.13).rotation.x = PI / 2;
     for (let j = 0; j < 8; j++) {
       const a = (j * PI) / 4;
@@ -187,16 +205,7 @@ export function createVillage(
         0.26,
       ).rotation.y = a;
     }
-    const cap = part(
-      roof,
-      cone,
-      chambers.length % 2 ? 0x225271 : 0x943e45,
-      0,
-      5.45,
-      0,
-      3.6,
-      3.1,
-    );
+    const cap = part(roof, cone, palettes[kind], 0, 5.45, 0, 3.6, 3.1);
     cap.castShadow = true;
     part(roof, tube, ornament, 0, 3.98, 0, 3.56, 0.15);
     part(roof, cone, 0x353559, 0, 7, 0, 1.18, 2.4);
@@ -215,13 +224,58 @@ export function createVillage(
         0.45,
       );
     });
+    // Each chamber has a distinct instrument next to the crystal stands.
+    const accent = palettes[kind];
+    for (const side of [-1, 1]) {
+      const x = side * 2.12;
+      if (kind === 0) {
+        part(room, tube, accent, x, 1.23, 0, 0.64, 0.08).rotation.z =
+          Math.PI / 2;
+        part(room, ring, ornament, x, 1.23, 0, 0.66).rotation.y = Math.PI / 2;
+        part(room, tube, ornament, x, 0.39, 0, 0.075, 0.77);
+      } else if (kind === 1) {
+        for (let j = 0; j < 5; j++) {
+          const h = 0.86 + j * 0.38;
+          part(room, tube, ornament, x, h / 2, (j - 2) * 0.31, 0.115, h);
+          part(room, tube, accent, x, h, (j - 2) * 0.31, 0.14, 0.08);
+        }
+      } else if (kind === 2) {
+        part(room, tube, 0x623945, x, 0.49, 0, 0.34, 0.84);
+        for (let j = 0; j < 7; j++) {
+          const a = (j * Math.PI * 2) / 7;
+          part(
+            room,
+            sphere,
+            side > 0 ? 0x80c692 : 0xfca277,
+            x + Math.cos(a) * 0.24,
+            1.06,
+            Math.sin(a) * 0.24,
+            0.135,
+            0.45,
+            0.135,
+          ).rotation.z = -Math.cos(a) * 0.8;
+        }
+      } else if (kind === 3) {
+        part(room, cone, ornament, x, 0.6, 0, 0.42, 0.96);
+        part(room, cone, ornament, x, 1.56, 0, 0.42, 0.96).rotation.z = Math.PI;
+        for (const y of [0.13, 2.04])
+          part(room, tube, 0x573433, x, y, 0, 0.53, 0.14);
+        for (const z of [-0.48, 0.48])
+          part(room, tube, ornament, x, 1.06, z, 0.038, 1.9);
+      } else {
+        part(room, tube, accent, x, 0.46, 0, 0.28, 0.88);
+        part(room, sphere, 0x78a5ed, x, 1.47, 0, 0.39);
+        for (const tilt of [-0.7, 0.7])
+          part(room, ring, ornament, x, 1.47, 0, 0.65).rotation.x = tilt;
+      }
+    }
     const fixed = room.children.filter(
       (m) => m.isMesh && m !== panels && !glyphs.includes(m),
     );
-    furniture ??= combine(fixed);
+    furnishings[kind] ??= combine(fixed);
     room.remove(...fixed);
-    room.add(furniture.clone());
-    chambers.push({ tower, panels, pieces, roof, glyphs, mask: -1 });
+    room.add(furnishings[kind].clone());
+    chambers.push({ kind, tower, panels, pieces, roof, glyphs, mask: -1 });
   }
   let inside,
     score = 0,
@@ -232,40 +286,38 @@ export function createVillage(
     inside = null;
     until = 0;
     for (const chamber of chambers) {
-      const first = Math.floor(random() * 6);
-      chamber.code = [first, (first + 1 + Math.floor(random() * 5)) % 6];
-      chamber.step = 0;
-      chamber.glyphs.forEach((g, i) =>
-        g.material.color.set(colors[chamber.code[i]]),
-      );
+      Object.assign(chamber, seal(chamber.kind, random));
     }
   }
   function cast(id, time) {
     if (!inside || inside.step === 2) return false;
-    const c = inside;
-    if (id === c.code[c.step]) {
-      until = 0;
-      c.glyphs[c.step++].material.color.set(0xffffff);
-      if (c.step === 2) {
-        score++;
-        notice =
-          score === 3 ? "三塔共鳴 · 星夜降臨" : "封印解除 ✧ " + score + " / 3";
-        until = time + 3;
-      }
-    } else {
-      c.step = 0;
-      c.glyphs.forEach((g, i) => g.material.color.set(colors[c.code[i]]));
-      notice = "順序錯了 · 再試一次";
-      until = time + 1;
+    const result = attempt(inside, id, time);
+    if (result === "solved") {
+      score++;
+      notice =
+        score === 3
+          ? "三塔共鳴 · 星夜降臨"
+          : score === 10
+            ? "十塔全亮 ✧ 完成巡禮"
+            : "封印解除 ✧ " + score + " / " + (score < 3 ? 3 : 10);
+      until = time + 2;
     }
     return true;
   }
   function update(pos, cam, time) {
+    const previous = inside;
     inside = null;
     for (const c of chambers) {
       const { tower, roof, pieces, panels } = c;
       const d = dist(pos, tower.p);
-      if (d < 2.6) inside = c;
+      if (d < 2.6) {
+        inside = c;
+        if (previous !== c) {
+          c.epoch = time;
+          c.retry = 0;
+          until = 0;
+        }
+      }
       const cut = d < 5 || dist(project(pos, cam, tower.p), tower.p) < 3.75;
       roof.visible = !cut;
       const yaw = Math.atan2(cam.x - tower.p.x, cam.z - tower.p.z) - tower.a;
@@ -292,17 +344,36 @@ export function createVillage(
       c.glyphs.forEach((g, j) => {
         g.rotation.y = time;
         g.position.y = 1.53 + 0.1 * sin(time * 3 + j);
-        g.scale.y = c.step === j ? 0.52 : 0.32;
+        const active = phase(c, time);
+        const solved = c.step === 2;
+        const index = c.kind === 0 ? 1 - j : j;
+        const hidden =
+          c.kind === 4 || (c.kind === 1 && (inside !== c || active !== j));
+        const glowing = c.kind === 3 && inside === c && active === j;
+        g.material.color.set(
+          solved
+            ? 0xffffff
+            : hidden
+              ? 0x756585
+              : index < c.step
+                ? 0xffffff
+                : glowing
+                  ? 0xffcd35
+                  : colors[c.clues[j]],
+        );
+        g.scale.y =
+          !solved &&
+          inside === c &&
+          (c.kind === 1 ? active === j : index === c.step)
+            ? 0.56
+            : 0.32;
+        if (glowing) g.scale.y = 0.72;
       });
     }
     if (time < until) return notice;
     if (inside && inside.step < 2)
-      return (
-        "塔內依序施法　" +
-        inside.code
-          .map((id, i) => (i < inside.step ? "✓" : names[id]))
-          .join(" → ")
-      );
+      return titles[inside.kind] + "塔　" + inside.step + " / 2";
+    if (score === 10) return "十塔全亮 · 回到谷地";
     return score >= 3
       ? "星夜降臨 ✧ " + score + " / 10"
       : "探索星塔　" + score + " / 3";
@@ -311,6 +382,9 @@ export function createVillage(
     reset,
     cast,
     update,
+    clue(time) {
+      return inside ? describe(inside, time, names) : "";
+    },
     get night() {
       return score >= 3;
     },

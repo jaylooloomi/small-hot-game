@@ -28,3 +28,14 @@ it("stops a direct walk through the rear wall but routes around it", () => {
   expect(pos.z).toBeLessThan(28.6);
   follow(pos, new Vector3(0, 0, 32));
 });
+it("never detours through the opposite side of the valley between neighboring doors", () => {
+  towers.forEach(({ p }, i) => {
+    let current = p,
+      length = 0;
+    for (const next of route(p, towers[(i + 1) % 10].p)) {
+      length += current.distanceTo(next);
+      current = next;
+    }
+    expect(length).toBeLessThan(24);
+  });
+});
