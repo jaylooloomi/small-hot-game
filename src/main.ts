@@ -279,6 +279,16 @@ class DontLookBackApp {
         <div class="watcher-banner" id="hud-watcher-banner" role="status" aria-live="polite"></div>
       </div>
 
+      <aside class="crash-pip-frame" id="crash-pip-frame" aria-hidden="true">
+        <div class="crash-pip-bar">
+          <span class="crash-pip-rec"><span class="crash-pip-dot"></span>FLOOR CAM</span>
+          <span class="crash-pip-item" id="crash-pip-item">☕</span>
+        </div>
+        <div class="crash-pip-viewport" id="crash-pip-viewport">
+          <span class="crash-pip-stamp">💥 SMASH!</span>
+        </div>
+      </aside>
+
       <footer class="bottom-hud hidden" id="bottom-hud">
         <div class="trigger-bar-wrap hidden" id="hud-trigger-wrap">
           <span class="trigger-label" id="hud-trigger-label">🔊</span>

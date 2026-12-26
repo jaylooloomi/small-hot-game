@@ -11,6 +11,7 @@ import {
 } from '../types';
 import { RealisticAssetLoader, normalizeModelToHeight } from './assetLoader';
 import { CatAnimMode, RealisticCatController } from './catController';
+import { FloorShatterSystem } from './floorShatterSystem';
 import { PreloadedItemModels, createCatItemMesh } from './itemModels';
 import { RealisticOwnerController } from './ownerController';
 import {
@@ -23,6 +24,7 @@ import {
   createSoftBokehTexture,
   createTaipeiSkylineTexture,
   createWispyFurTuftTexture,
+  createWoodFloorTexture,
   recolorTextureForGirls,
 } from './proceduralMaps';
 import {
@@ -34,15 +36,6 @@ import {
 } from './roomThemes';
 import { CAT_ITEM_MAP } from './tuning';
 import { UE5PostPipeline, createUE5PostPipeline } from './ue5PostProcess';
-
-interface FallingItem {
-  mesh: THREE.Group;
-  vel: THREE.Vector3;
-  rotVel: THREE.Vector3;
-  age: number;
-  shattered: boolean;
-  spec: SkinItemVisual;
-}
 
 interface Particle3D {
   mesh: THREE.Object3D;
@@ -104,6 +97,7 @@ export class CatGameScene implements GameSceneAdapter {
   private monitorGlowLight!: THREE.PointLight;
   private moonLight!: THREE.PointLight;
   private fairyLight!: THREE.PointLight;
+  private floorCrashLight!: THREE.PointLight;
   private dangerLight!: THREE.PointLight;
   private dustMotes!: THREE.Points;
   private dustMat!: THREE.PointsMaterial;
@@ -162,9 +156,16 @@ export class CatGameScene implements GameSceneAdapter {
   private warnChevronGroup = new THREE.Group();
   private warnChevronMat!: THREE.MeshBasicMaterial;
   private warnEarTmp = new THREE.Vector3();
-  private fallingItems: FallingItem[] = [];
+  // CP2: Lazy-loaded Rapier 3D floor shattering + live bottom-right Floor Crash-Cam PiP!
+  private shatterSystem!: FloorShatterSystem;
+  private pipCamera = new THREE.PerspectiveCamera(44, 4 / 3, 0.03, 12);
+  private pipFocusCurrent = new THREE.Vector3(0.46, 0.08, 0.22);
+  private pipFocusTmp = new THREE.Vector3();
+  private pipActiveUntil = -1;
+  private pipShake = 0;
+  private pipImpactFlashUntil = -1;
+  private pipLastImpactTier: 'normal' | 'electric' | 'gold' = 'normal';
   private particles: Particle3D[] = [];
-  private shardGeom = new THREE.OctahedronGeometry(0.012, 0);
   private dropletGeom = new THREE.SphereGeometry(0.0058, 10, 8);
   private furTuftGeom = new THREE.PlaneGeometry(0.028, 0.014);
   private furTuftMats: THREE.MeshBasicMaterial[] = [
@@ -316,6 +317,28 @@ export class CatGameScene implements GameSceneAdapter {
     this.buildVolumetricAtmosphere();
     this.buildRareAura();
     this.buildWarningChevrons();
+
+    this.shatterSystem = new FloorShatterSystem(this.scene, ({ spec }) => {
+      this.shakeIntensity = Math.max(
+        this.shakeIntensity,
+        spec.tier === 'jackpot' ? 0.028 : spec.tier === 'rare' ? 0.018 : 0.011
+      );
+      this.pipShake = spec.tier === 'jackpot' ? 0.028 : spec.tier === 'rare' ? 0.022 : 0.016;
+      this.pipImpactFlashUntil = this.time + 0.42;
+      this.pipLastImpactTier =
+        spec.soundKind === 'gold'
+          ? 'gold'
+          : spec.soundKind === 'electronics' || spec.soundKind === 'glass'
+            ? 'electric'
+            : 'normal';
+      this.pipActiveUntil = Math.max(this.pipActiveUntil, this.time + 1.05);
+      this.onCrashImpact?.(spec);
+    });
+    this.shatterSystem.initLazy(TABLE_Y, DESK_RIGHT_EDGE);
+    (window as unknown as { __TEST_DROP__?: (id: string) => void }).__TEST_DROP__ = (id: string) => {
+      this.launchCompletedItem(id);
+    };
+
     this.applyQualitySettings(false);
 
     const savedTheme = loadSavedRoomTheme();
@@ -382,6 +405,11 @@ export class CatGameScene implements GameSceneAdapter {
     this.fairyLight = new THREE.PointLight('#ffca88', 0, 2.8, 1.8);
     this.fairyLight.position.set(0.32, 1.72, -1.88);
     this.scene.add(this.fairyLight);
+
+    // Warm fill illuminating the hardwood floor crash zone right beside the desk for crisp Crash-Cam PiP!
+    this.floorCrashLight = new THREE.PointLight('#ffd6a6', 1.35, 2.4, 1.8);
+    this.floorCrashLight.position.set(0.56, 0.62, 0.52);
+    this.scene.add(this.floorCrashLight);
 
     // Dynamic thriller tension rim light when owner turns/glare/caught
     this.dangerLight = new THREE.PointLight('#ff3b30', 0, 3.2, 1.8);
@@ -468,7 +496,14 @@ export class CatGameScene implements GameSceneAdapter {
     backWall.receiveShadow = true;
     this.scene.add(backWall);
 
-    this.floorMat = new THREE.MeshStandardMaterial({ color: '#281d15', roughness: 0.72 });
+    const woodFloorTex = createWoodFloorTexture();
+    woodFloorTex.anisotropy = Math.min(8, maxAniso);
+    this.floorMat = new THREE.MeshStandardMaterial({
+      map: woodFloorTex,
+      color: '#a88468',
+      roughness: 0.56,
+      metalness: 0.04,
+    });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(6.0, 6.0), this.floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -1092,7 +1127,7 @@ export class CatGameScene implements GameSceneAdapter {
     this.walnutMat.color.set(palette.deskTint);
     this.deskLegMat.color.set(palette.deskLegColor);
     this.wallMat.color.set(palette.wallColor);
-    this.floorMat.color.set(palette.floorColor);
+    this.floorMat.color.set(isGirls ? '#ccb2a0' : '#a88468');
     this.ceilingMat.color.set(palette.ceilingColor);
     this.winFrameMat.color.set(palette.windowFrameColor);
     this.slatMat.color.set(palette.blindColor);
@@ -1559,14 +1594,11 @@ export class CatGameScene implements GameSceneAdapter {
     }
 
     meshToFall.scale.setScalar(1);
-    this.fallingItems.push({
-      mesh: meshToFall,
-      vel: new THREE.Vector3(0.46, 0.14, 0.04),
-      rotVel: new THREE.Vector3(1.5, 1.8, -5.8),
-      age: 0,
-      shattered: false,
-      spec,
-    });
+    this.shatterSystem.launchItem(meshToFall, spec);
+
+    // Activate live 3D Floor Crash-Cam PiP in bottom-right corner so player sees the fall & floor shatter!
+    this.pipActiveUntil = this.time + 1.55;
+    this.updateCrashPipLabel(spec);
 
     // Signature 3D coffee splash droplets bursting out as mug tips over (homage to 02-push-cup.png!)
     if (itemId === 'mug') {
@@ -1574,6 +1606,13 @@ export class CatGameScene implements GameSceneAdapter {
     }
     // Real-cat behavior: curiously peek downward over the right edge right after knocking an item off!
     this.peekOverEdgeTimer = 0.58;
+  }
+
+  private updateCrashPipLabel(spec: SkinItemVisual): void {
+    const labelEl = document.getElementById('crash-pip-item');
+    if (labelEl) {
+      labelEl.textContent = `${spec.emoji}`;
+    }
   }
 
   private spawnCoffeeSplash(origin: THREE.Vector3): void {
@@ -1623,49 +1662,6 @@ export class CatGameScene implements GameSceneAdapter {
         gravity: 2.5,
       });
     }
-  }
-
-  private spawnShatterBurst(origin: THREE.Vector3, spec: SkinItemVisual): void {
-    const count = spec.tier === 'jackpot' ? 28 : spec.tier === 'rare' ? 20 : 14;
-    for (let i = 0; i < count; i++) {
-      const color = spec.shardColors[i % spec.shardColors.length];
-      const shard = new THREE.Mesh(
-        this.shardGeom,
-        new THREE.MeshPhysicalMaterial({
-          color,
-          roughness: spec.soundKind === 'gold' ? 0.14 : 0.28,
-          metalness: spec.soundKind === 'gold' ? 0.92 : 0.08,
-          clearcoat: 0.7,
-        })
-      );
-      shard.position.copy(origin);
-      shard.scale.set(
-        0.5 + Math.random() * 1.1,
-        0.35 + Math.random() * 0.9,
-        0.5 + Math.random() * 1.1
-      );
-      this.scene.add(shard);
-      this.particles.push({
-        mesh: shard,
-        vel: new THREE.Vector3(
-          (Math.random() - 0.3) * 0.85,
-          0.55 + Math.random() * 0.85,
-          (Math.random() - 0.5) * 0.55
-        ),
-        rotVel: new THREE.Vector3(
-          (Math.random() - 0.5) * 16,
-          (Math.random() - 0.5) * 16,
-          (Math.random() - 0.5) * 16
-        ),
-        life: 0,
-        maxLife: 0.65 + Math.random() * 0.4,
-        gravity: 3.1,
-      });
-    }
-    this.shakeIntensity = Math.min(
-      0.032,
-      spec.tier === 'jackpot' ? 0.028 : spec.tier === 'rare' ? 0.018 : 0.011
-    );
   }
 
   triggerCaughtShake(): void {
@@ -1834,6 +1830,9 @@ export class CatGameScene implements GameSceneAdapter {
   clearFallingFX(): void {
     this.caughtElapsed = 0;
     this.caughtEraserDropped = false;
+    this.pipActiveUntil = -1;
+    this.pipImpactFlashUntil = -1;
+    this.pipShake = 0;
     this.petPhase = 0;
     this.petIntensity = 1.0;
     this.struggleCount = 0;
@@ -1844,8 +1843,9 @@ export class CatGameScene implements GameSceneAdapter {
     this.currentStrokeContact = 0;
     this.peekOverEdgeTimer = 0;
     this.itemRockImpulse = 0;
-    for (const f of this.fallingItems) this.scene.remove(f.mesh);
-    this.fallingItems = [];
+    this.shatterSystem?.clear();
+    const frameEl = document.getElementById('crash-pip-frame');
+    if (frameEl) frameEl.classList.remove('visible', 'is-impact', 'tier-gold', 'tier-electric');
     for (const p of this.particles) {
       this.scene.remove(p.mesh);
       if (!p.sharedMaterial && p.mesh instanceof THREE.Mesh) {
@@ -1871,14 +1871,7 @@ export class CatGameScene implements GameSceneAdapter {
           stray.position.set(ITEM_EDGE_X - 0.015, TABLE_Y, ITEM_Z + 0.05);
           stray.rotation.y = 0.35;
           this.scene.add(stray);
-          this.fallingItems.push({
-            mesh: stray,
-            vel: new THREE.Vector3(0.26, 0.08, 0.1),
-            rotVel: new THREE.Vector3(2.2, 1.4, -4.8),
-            age: 0,
-            shattered: false,
-            spec: eraserSpec,
-          });
+          this.shatterSystem.launchItem(stray, eraserSpec, { gentle: true });
         }
       }
     } else {
@@ -1910,6 +1903,7 @@ export class CatGameScene implements GameSceneAdapter {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    this.renderFloorCrashPip(dt, snapshot);
     this.lastDrawCalls = this.renderer.info.render.calls;
     this.lastTriangles = this.renderer.info.render.triangles;
 
@@ -2206,29 +2200,7 @@ export class CatGameScene implements GameSceneAdapter {
   }
 
   private animatePhysicsFX(dt: number): void {
-    for (let i = this.fallingItems.length - 1; i >= 0; i--) {
-      const f = this.fallingItems[i];
-      f.age += dt;
-      f.vel.y -= 3.8 * dt;
-      f.mesh.position.addScaledVector(f.vel, dt);
-      f.mesh.rotation.x += f.rotVel.x * dt;
-      f.mesh.rotation.y += f.rotVel.y * dt;
-      f.mesh.rotation.z += f.rotVel.z * dt;
-
-      if (!f.shattered && f.mesh.position.y <= 0.12) {
-        f.shattered = true;
-        this.spawnShatterBurst(
-          new THREE.Vector3(f.mesh.position.x, 0.25, f.mesh.position.z),
-          f.spec
-        );
-        this.onCrashImpact?.(f.spec);
-        this.scene.remove(f.mesh);
-        this.fallingItems.splice(i, 1);
-      } else if (f.age > 1.35) {
-        this.scene.remove(f.mesh);
-        this.fallingItems.splice(i, 1);
-      }
-    }
+    this.shatterSystem.step(dt);
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -2246,6 +2218,91 @@ export class CatGameScene implements GameSceneAdapter {
         this.particles.splice(i, 1);
       }
     }
+  }
+
+  /**
+   * Renders the live bottom-right 3D Floor Crash-Cam PiP directly via WebGL scissor+viewport
+   * whenever an item falls & shatters onto the hardwood floor — zero extra WebGL context & never
+   * interrupts watching the owner!
+   */
+  private renderFloorCrashPip(dt: number, snap: EngineSnapshot): void {
+    const frameEl = document.getElementById('crash-pip-frame');
+    const viewEl = document.getElementById('crash-pip-viewport');
+    if (!frameEl || !viewEl) return;
+
+    const showPip =
+      snap.status === 'playing' &&
+      (this.time < this.pipActiveUntil || this.shatterSystem.hasActiveDrops());
+
+    if (!showPip) {
+      if (frameEl.classList.contains('visible')) {
+        frameEl.classList.remove('visible', 'is-impact', 'tier-gold', 'tier-electric');
+      }
+      return;
+    }
+
+    if (!frameEl.classList.contains('visible')) {
+      frameEl.classList.add('visible');
+    }
+    const isImpactFlash = this.time < this.pipImpactFlashUntil;
+    frameEl.classList.toggle('is-impact', isImpactFlash);
+    frameEl.classList.toggle('tier-gold', isImpactFlash && this.pipLastImpactTier === 'gold');
+    frameEl.classList.toggle('tier-electric', isImpactFlash && this.pipLastImpactTier === 'electric');
+
+    const canvasRect = this.renderer.domElement.getBoundingClientRect();
+    const viewRect = viewEl.getBoundingClientRect();
+    if (viewRect.width < 12 || viewRect.height < 12 || canvasRect.width < 12) return;
+
+    const vx = Math.round(viewRect.left - canvasRect.left);
+    const vy = Math.round(canvasRect.bottom - viewRect.bottom);
+    const vw = Math.round(viewRect.width);
+    const vh = Math.round(viewRect.height);
+
+    // Smoothly track the falling item down into the accumulated wreckage on the hardwood floor
+    this.shatterSystem.getCrashCamFocus(this.pipFocusTmp);
+    this.pipFocusCurrent.lerp(this.pipFocusTmp, Math.min(1, dt * 11));
+
+    let sx = 0;
+    let sy = 0;
+    if (this.pipShake > 0.0005) {
+      sx = (Math.random() - 0.5) * this.pipShake;
+      sy = (Math.random() - 0.5) * this.pipShake;
+      this.pipShake *= Math.pow(0.012, dt);
+    } else {
+      this.pipShake = 0;
+    }
+
+    this.pipCamera.aspect = vw / vh;
+    this.pipCamera.updateProjectionMatrix();
+    this.pipCamera.position.set(
+      this.pipFocusCurrent.x + 0.09 + sx,
+      0.34 + sy,
+      this.pipFocusCurrent.z + 0.56
+    );
+    this.pipCamera.lookAt(
+      this.pipFocusCurrent.x - 0.02,
+      this.pipFocusCurrent.y + 0.02,
+      this.pipFocusCurrent.z
+    );
+
+    // Hide warning chevrons in floor camera so they never photobomb the PiP
+    const prevWarnVis = this.warnChevronGroup.visible;
+    this.warnChevronGroup.visible = false;
+
+    const prevAutoClear = this.renderer.autoClear;
+    const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
+    this.renderer.autoClear = false;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.setScissorTest(true);
+    this.renderer.setViewport(vx, vy, vw, vh);
+    this.renderer.setScissor(vx, vy, vw, vh);
+    this.renderer.clearDepth();
+    this.renderer.render(this.scene, this.pipCamera);
+    this.renderer.setScissorTest(false);
+    this.renderer.setViewport(0, 0, canvasRect.width, canvasRect.height);
+    this.renderer.shadowMap.autoUpdate = prevShadowAuto;
+    this.renderer.autoClear = prevAutoClear;
+    this.warnChevronGroup.visible = prevWarnVis;
   }
 
   private animateCameraAndPost(dt: number, snap: EngineSnapshot): void {
@@ -2387,6 +2444,8 @@ export class CatGameScene implements GameSceneAdapter {
     this.disposed = true;
     this.resizeObserver.disconnect();
     this.clearFallingFX();
+    this.shatterSystem?.dispose();
+    this.dropletGeom.dispose();
     this.furTuftGeom.dispose();
     for (const m of this.furTuftMats) m.dispose();
     this.heart3DGeom.dispose();
