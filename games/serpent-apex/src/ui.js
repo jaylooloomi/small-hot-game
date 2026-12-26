@@ -24,6 +24,8 @@ export class UI {
       energySolo: $('energy-fill'), energyBarSolo: $('energy-bar-solo'),
       energyP1: $('energy-fill-p1'), energyBarP1: $('energy-bar-p1'),
       energyP2: $('energy-fill-p2'), energyBarP2: $('energy-bar-p2'),
+      bladeP1: $('blade-p1'), bladeStateP1: $('blade-state-p1'), bladeFillP1: $('blade-fill-p1'),
+      bladeP2: $('blade-p2'), bladeStateP2: $('blade-state-p2'), bladeFillP2: $('blade-fill-p2'),
       btnCamera: $('btn-camera'), btnAudio: $('btn-audio'), btnPause: $('btn-pause'),
       menu: $('menu'), pause: $('pause'), over: $('over'),
       playerChips: $('player-chips'), playerDesc: $('player-desc'),
@@ -76,8 +78,8 @@ export class UI {
     this.el.p1Label.textContent = this.versus ? 'P1 · 青色' : '分數';
     this.el.playerDesc.textContent = PLAYERS[this.players].desc;
     this.el.hint.innerHTML = this.versus
-      ? '<span><b class="p1-c">P1</b> WASD + SHIFT</span><span><b class="p2-c">P2</b> 方向鍵 + 空白鍵</span><span><kbd>C</kbd> 視角</span><span><kbd>P</kbd> 暫停</span>'
-      : '<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 轉向</span><span><kbd>SHIFT</kbd> 超頻</span><span><kbd>C</kbd> 視角</span><span><kbd>P</kbd> 暫停</span>';
+      ? '<span><b class="p1-c">P1</b> WASD · SHIFT 加速 · <kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><b class="p2-c">P2</b> 方向鍵 · 空白 加速 · <kbd class="kbd-blade">/</kbd> ⚔刀光</span><span><kbd>C</kbd> 視角</span><span><kbd>P</kbd> 暫停</span>'
+      : '<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 轉向</span><span><kbd>SHIFT</kbd> 超頻</span><span><kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><kbd>C</kbd> 視角</span>';
   }
 
   buildChips() {
@@ -141,6 +143,10 @@ export class UI {
     boost.addEventListener('pointerup', () => this.h.onBoost?.(false, 0));
     boost.addEventListener('pointercancel', () => this.h.onBoost?.(false, 0));
     boost.addEventListener('pointerleave', () => this.h.onBoost?.(false, 0));
+    const bladeBtn = $('pad-blade');
+    if (bladeBtn) {
+      bladeBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); this.h.onBlade?.(0); });
+    }
   }
 
   showMenu() {
@@ -255,6 +261,29 @@ export class UI {
     const urgent = game.remaining <= 10;
     this.el.vTime.classList.toggle('urgent', urgent);
     this.el.time.classList.toggle('urgent', urgent);
+
+    const updateBladeHud = (p, box, stateEl, fillEl) => {
+      if (!box || !stateEl || !fillEl || !p) return;
+      const active = p.bladeTimer > 0;
+      const ready = p.bladeCharges > 0 && !active;
+      box.classList.toggle('ready', ready);
+      box.classList.toggle('active', active);
+      box.classList.toggle('spent', !ready && !active);
+      if (active) {
+        stateEl.textContent = `發動 ${p.bladeTimer.toFixed(1)}s`;
+        fillEl.style.width = `${Math.min(100, (p.bladeTimer / 3.5) * 100).toFixed(1)}%`;
+      } else if (ready) {
+        stateEl.textContent = `就緒 ×${p.bladeCharges}`;
+        fillEl.style.width = '100%';
+      } else {
+        stateEl.textContent = '已使用';
+        fillEl.style.width = '0%';
+      }
+    };
+    updateBladeHud(p1, this.el.bladeP1, this.el.bladeStateP1, this.el.bladeFillP1);
+    if (game.versus && p2) {
+      updateBladeHud(p2, this.el.bladeP2, this.el.bladeStateP2, this.el.bladeFillP2);
+    }
 
     if (game.versus && p2) {
       this.displayScores[1] += (p2.score - this.displayScores[1]) * Math.min(1, dt * 12);

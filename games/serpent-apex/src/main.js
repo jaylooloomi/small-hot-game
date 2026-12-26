@@ -71,6 +71,7 @@ const ui = new UI({
   },
   onDirection: (d, id) => game.queueDirection(d, id),
   onBoost: (b, id) => game.setBoost(b, id),
+  onBlade: (id) => { audio.unlock(); game.activateBlade(id); },
   onUI: () => { audio.unlock(); audio.playUI(); },
 });
 
@@ -142,6 +143,69 @@ function onGameEvent(type, data = {}) {
       audio.playBoostEnd();
       break;
 
+    case 'bladeStart': {
+      const p = worldPos(data.at || game.players[id].cells[0]);
+      fx.shockwave(p, PALETTE.gold, 5.2, 0.55);
+      fx.emit(new THREE.Vector3(p.x, CELL * 0.5, p.z), 0xfff0a6, 48, { speed: 5.5, up: 3.6, size: 0.28, life: 0.65 });
+      world.triggerPulse(PALETTE.gold);
+      audio.playBladeActivate(pan);
+      ui.toast(game.versus ? `⚔ P${id + 1} 刀光開啟！衝過去斬斷對手！` : '⚔ 刀光開啟！可劈碎水晶障礙', 1600);
+      break;
+    }
+
+    case 'bladeEnd':
+      ui.toast(game.versus ? `P${id + 1} 刀光結束` : '刀光結束', 800);
+      break;
+
+    case 'bladeSlash': {
+      const p = worldPos(data.at);
+      const attackerPan = game.versus ? PLAYER_PAN[data.attackerId] : 0;
+      fx.slashArc(p, 0xffdf6b, 5.2);
+      fx.shockwave(p, PALETTE.gold, 6.4, 0.72);
+      fx.emit(new THREE.Vector3(p.x, CELL * 0.5, p.z), 0xfff0a6, 110, { speed: 7.8, up: 5.2, size: 0.34, life: 1.0, spread: 0.5 });
+      fx.emit(new THREE.Vector3(p.x, CELL * 0.45, p.z), PLAYER_TINT[data.victimId], 55, { speed: 5.5, up: 4.2, size: 0.28, life: 0.9, spread: 0.6 });
+      fx.popup(p, `⚔ 斬斷×${data.cutCount} +${data.attackerBonus}`, '#ffe066', 1.42);
+      world.triggerImpact(PALETTE.gold, 0.75);
+      audio.playBladeSlash(attackerPan);
+      ui.toast(`⚔ P${data.attackerId + 1} 一刀斬斷 P${data.victimId + 1} ${data.cutCount} 節尾巴！斷尾爆成高分能量球！`, 2300);
+      break;
+    }
+
+    case 'bladeHeadCut': {
+      const p = worldPos(data.at);
+      const attackerPan = game.versus ? PLAYER_PAN[data.attackerId] : 0;
+      fx.slashArc(p, 0xfff0a6, 5.6);
+      fx.shockwave(p, PALETTE.gold, 6.8, 0.75);
+      fx.emit(new THREE.Vector3(p.x, CELL * 0.5, p.z), 0xfff0a6, 95, { speed: 7.5, up: 5.5, size: 0.32, life: 0.95 });
+      fx.popup(p, `⚔ 正面破擊 +${data.bonus}`, '#ffe066', 1.38);
+      world.triggerImpact(PALETTE.gold, 0.8);
+      audio.playBladeSlash(attackerPan);
+      ui.toast(`⚔ P${data.attackerId + 1} 刀光正面擊破 P${data.victimId + 1}！+${data.bonus} 分`, 2100);
+      break;
+    }
+
+    case 'bladeClash': {
+      const p = worldPos(data.at);
+      fx.slashArc(p, 0xffffff, 5.8);
+      fx.shockwave(p, 0xffffff, 7.2, 0.78);
+      fx.emit(new THREE.Vector3(p.x, CELL * 0.5, p.z), 0xfff0a6, 120, { speed: 8.5, up: 5.8, size: 0.32, life: 0.9 });
+      fx.popup(p, '⚔ 雙刀互拼！', '#ffffff', 1.45);
+      world.triggerImpact(PALETTE.gold, 0.85);
+      audio.playBladeClash();
+      ui.toast('⚔ 雙刀光正面交鋒！雙方抵消毫髮無傷！', 2000);
+      break;
+    }
+
+    case 'bladeBreakObstacle': {
+      const p = worldPos(data.at);
+      fx.slashArc(p, 0xff9a3c, 3.8);
+      fx.emit(new THREE.Vector3(p.x, CELL * 0.4, p.z), 0xff8040, 60, { speed: 6.2, up: 4.5, size: 0.28, life: 0.8 });
+      fx.popup(p, `⚔ 破障 +${data.gained}`, '#ffcb6b', 1.18);
+      world.shake = Math.min(0.7, world.shake + 0.3);
+      audio.playBladeSlash(pan);
+      break;
+    }
+
     case 'obstacleSpawn':
       audio.playHazard();
       ui.toast('⚠ 水晶障礙生成', 1500);
@@ -160,7 +224,14 @@ function onGameEvent(type, data = {}) {
       fx.shockwave(p, tint, 5.5, 0.7);
       world.triggerImpact(tint, 0.6);
       audio.playDeath(pan);
-      const causeText = { wall: '撞牆', self: '撞到自己', rival: '撞到對手', hazard: '撞上水晶', headOn: '正面對撞' };
+      const causeText = {
+        wall: '撞牆',
+        self: '撞到自己',
+        rival: '撞到對手',
+        hazard: '撞上水晶',
+        headOn: '正面對撞',
+        slashedHead: '遭刀光正面擊破',
+      };
       ui.toast(`P${id + 1} ${causeText[data.cause] || '碰撞'} · −${data.penalty} 分 · 2 秒後重生`, 1800);
       break;
     }
@@ -273,11 +344,19 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && (game.status === 'menu' || game.status === 'over')) {
     e.preventDefault();
     startRun(ui.mode, ui.diff, ui.versus);
+  } else if (e.code === 'KeyE') {
+    e.preventDefault();
+    audio.unlock();
+    game.activateBlade(0);
+  } else if (e.code === 'Slash' || e.code === 'Period' || e.code === 'Numpad0') {
+    e.preventDefault();
+    audio.unlock();
+    game.activateBlade(game.versus ? 1 : 0);
   } else if (e.code === 'ShiftLeft' || e.code === 'KeyQ') {
     e.preventDefault();
     audio.unlock();
     game.setBoost(true, 0);
-  } else if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight' || e.code === 'Slash') {
+  } else if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight') {
     e.preventDefault();
     audio.unlock();
     game.setBoost(true, game.versus ? 1 : 0);
@@ -292,6 +371,10 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (game.status === 'menu' || game.status === 'over') startRun(ui.mode, ui.diff, ui.versus);
     else if (game.status === 'paused') resumeRun();
+    else if (game.status === 'playing' && game.versus) {
+      audio.unlock();
+      game.activateBlade(1);
+    }
   } else if (e.code === 'KeyR' && game.status !== 'menu') {
     startRun(ui.mode, ui.diff, ui.versus);
   }
@@ -299,7 +382,7 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ShiftLeft' || e.code === 'KeyQ') game.setBoost(false, 0);
-  if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight' || e.code === 'Slash') game.setBoost(false, game.versus ? 1 : 0);
+  if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight') game.setBoost(false, game.versus ? 1 : 0);
 });
 
 window.addEventListener('blur', () => {
@@ -383,9 +466,9 @@ function animate(now) {
       alive: player.alive,
     } : null;
 
-    if (pos && game.status === 'playing' && player.boosting && Math.random() < 0.85) {
+    if (pos && game.status === 'playing' && (player.boosting || player.bladeTimer > 0) && Math.random() < 0.88) {
       const back = view.headForward.clone().negate();
-      fx.trail(pos, player.overclockTimer > 0 ? PALETTE.magenta : PLAYER_TINT[i], back);
+      fx.trail(pos, player.bladeTimer > 0 ? 0xffe066 : player.overclockTimer > 0 ? PALETTE.magenta : PLAYER_TINT[i], back);
     }
   }
   for (let i = game.players.length; i < 2; i++) {

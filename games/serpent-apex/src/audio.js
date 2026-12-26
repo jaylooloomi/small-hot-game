@@ -189,4 +189,32 @@ export class AudioEngine {
     const t = this.ctx.currentTime;
     this.tone(640, t, 0.07, 'sine', 0.06, 920);
   }
+
+  /** Metallic unsheathe ring when activating Energy Blade */
+  playBladeActivate(pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(740, t, 0.36, 'triangle', 0.16, 1680, pan);
+    this.tone(1480, t + 0.03, 0.42, 'sine', 0.12, 2240, pan);
+    this.noise(t, 0.24, 0.11, 2800, 'highpass', 7200, pan);
+  }
+
+  /** Crisp high-impact cleave when severing rival's tail or head */
+  playBladeSlash(pan = 0) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.noise(t, 0.18, 0.24, 4200, 'bandpass', 900, pan);
+    this.tone(980, t, 0.18, 'sawtooth', 0.18, 220, pan);
+    this.tone(1760, t + 0.02, 0.32, 'sine', 0.13, 1320, pan);
+    this.tone(120, t, 0.26, 'sine', 0.22, 48, pan);
+  }
+
+  /** Twin blade clang when both snakes clash head-on with active blades */
+  playBladeClash() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(1180, t, 0.48, 'triangle', 0.18, 860, 0);
+    this.tone(1790, t + 0.01, 0.45, 'sine', 0.14, 1520, 0);
+    this.noise(t, 0.22, 0.18, 3600, 'highpass', 1800, 0);
+  }
 }

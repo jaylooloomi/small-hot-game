@@ -100,6 +100,26 @@ export class FX {
     }
     this.shockCursor = 0;
 
+    // 3D Slash Arcs for Blade Sever impacts!
+    this.slashes = [];
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xfff0a6,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.45, 1.0, 28, 1, -Math.PI * 0.42, Math.PI * 0.84), mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.62;
+      m.visible = false;
+      scene.add(m);
+      this.slashes.push({ mesh: m, active: false, age: 0, duration: 0.42, maxScale: 4.2 });
+    }
+    this.slashCursor = 0;
+
     this.popups = [];
   }
 
@@ -163,32 +183,47 @@ export class FX {
     s.duration = duration;
   }
 
+  slashArc(pos, color = 0xffdc6b, scale = 4.4) {
+    const s = this.slashes[this.slashCursor];
+    this.slashCursor = (this.slashCursor + 1) % this.slashes.length;
+    s.mesh.position.set(pos.x, 0.64, pos.z);
+    s.mesh.rotation.z = (Math.random() - 0.5) * Math.PI * 2;
+    s.mesh.material.color.set(color);
+    s.mesh.material.opacity = 1;
+    s.mesh.scale.setScalar(1.0);
+    s.mesh.visible = true;
+    s.active = true;
+    s.age = 0;
+    s.duration = 0.42;
+    s.maxScale = scale;
+  }
+
   popup(pos, text, color = '#7ef4ff', scale = 1) {
     const canvas = document.createElement('canvas');
-    canvas.width = 320;
+    canvas.width = 560;
     canvas.height = 128;
     const ctx = canvas.getContext('2d');
-    ctx.clearRect(0, 0, 320, 128);
-    ctx.font = '800 62px "Segoe UI", system-ui, sans-serif';
+    ctx.clearRect(0, 0, 560, 128);
+    ctx.font = '800 54px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = color;
     ctx.shadowBlur = 22;
     ctx.fillStyle = color;
-    ctx.fillText(text, 160, 64);
+    ctx.fillText(text, 280, 64);
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.75;
-    ctx.fillText(text, 160, 64);
+    ctx.globalAlpha = 0.78;
+    ctx.fillText(text, 280, 64);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
     const sprite = new THREE.Sprite(mat);
-    sprite.position.set(pos.x, 1.6, pos.z);
-    sprite.scale.set(2.6 * scale, 1.04 * scale, 1);
+    sprite.position.set(pos.x, 1.75, pos.z);
+    sprite.scale.set(4.1 * scale, 0.94 * scale, 1);
     this.scene.add(sprite);
-    this.popups.push({ sprite, age: 0, duration: 1.05, baseScale: scale });
+    this.popups.push({ sprite, age: 0, duration: 1.1, baseScale: scale });
   }
 
   update(dt) {
@@ -236,6 +271,21 @@ export class FX {
       }
     }
 
+    for (const sl of this.slashes) {
+      if (!sl.active) continue;
+      sl.age += dt;
+      const p = sl.age / sl.duration;
+      if (p >= 1) {
+        sl.active = false;
+        sl.mesh.visible = false;
+      } else {
+        const ease = 1 - Math.pow(1 - p, 3);
+        sl.mesh.scale.setScalar(1.2 + ease * sl.maxScale);
+        sl.mesh.rotation.z += dt * 4.5;
+        sl.mesh.material.opacity = 1 - Math.pow(p, 1.6);
+      }
+    }
+
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const p = this.popups[i];
       p.age += dt;
@@ -249,7 +299,7 @@ export class FX {
         p.sprite.position.y += dt * (1.8 - t * 0.8);
         p.sprite.material.opacity = 1 - Math.pow(t, 2.2);
         const s = p.baseScale * (0.85 + Math.min(1, t * 5) * 0.25);
-        p.sprite.scale.set(2.6 * s, 1.04 * s, 1);
+        p.sprite.scale.set(4.1 * s, 0.94 * s, 1);
       }
     }
   }
@@ -262,6 +312,10 @@ export class FX {
     for (const s of this.shockwaves) {
       s.active = false;
       s.mesh.visible = false;
+    }
+    for (const sl of this.slashes) {
+      sl.active = false;
+      sl.mesh.visible = false;
     }
     for (const p of this.popups) {
       this.scene.remove(p.sprite);

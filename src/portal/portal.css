@@ -54,17 +54,20 @@ button:focus-visible {
 .site-hero {
   position: relative;
   overflow: hidden;
-  height: 444px;
-  background: linear-gradient(var(--sky-top), var(--sky-mid) 48%, var(--sky-deep));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 52%, var(--sky-deep));
   color: var(--ink-cream);
 }
 
 .hero-inner {
   position: relative;
   z-index: 3;
+  width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 40px 24px 0;
+  padding: 36px 24px 0;
 }
 
 .hero-top-row {
@@ -191,19 +194,32 @@ button:focus-visible {
   transform: scale(0.96);
 }
 
-/* Peeking Cat + Crooked Wooden Sign anchored directly into the cream belly below */
+/* Peeking Cat + Wooden Sign: positive top gap guarantees ZERO overlap with CTA button & ZERO ear cropping at any width (390px–2560px)! */
 .hero-art-wrap {
-  position: absolute;
-  inset: auto 0 -1px 0;
+  position: relative;
   z-index: 2;
+  width: 100%;
+  margin-top: 8px;
+  margin-bottom: -1px;
   line-height: 0;
   pointer-events: none;
 }
 
-.hero-art-svg {
-  display: block;
+.hero-horizon-svg {
+  position: absolute;
+  inset: auto 0 0 0;
   width: 100%;
-  height: 278px;
+  height: 70px;
+  display: block;
+}
+
+.hero-art-svg {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: min(1160px, 100%);
+  height: auto;
+  margin: 0 auto;
 }
 
 .cat-eyes {
@@ -643,7 +659,7 @@ button:focus-visible {
 
 @media (max-width: 700px) {
   .site-hero {
-    height: 446px;
+    min-height: 0;
   }
   .hero-inner {
     padding: 24px 20px 0;
@@ -656,8 +672,15 @@ button:focus-visible {
     min-height: 40px;
     font-size: 14.5px;
   }
+  .hero-art-wrap {
+    margin-top: 8px;
+  }
+  .hero-horizon-svg {
+    height: 36px;
+  }
   .hero-art-svg {
-    height: 228px;
+    width: 100%;
+    height: auto;
   }
   .games-stage {
     padding: 26px 16px 110px;

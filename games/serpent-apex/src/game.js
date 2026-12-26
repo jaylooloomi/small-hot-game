@@ -10,6 +10,11 @@ const DIRS = {
 export const MATCH_DURATION = 90;
 export const RESPAWN_DELAY = 2;
 export const INVINCIBLE_DURATION = 2.5;
+export const BLADE_DURATION = 3.5;
+export const BLADE_CHARGES_MAX = 1;
+export const BLADE_MIN_SURVIVOR_LEN = 2;
+export const SLASH_IMMUNITY_DURATION = 0.9;
+export const POST_SLASH_GRACE = 0.45;
 const TELEGRAPH = 1.5;
 const PENALTY_RATIO = 0.25;
 
@@ -28,11 +33,16 @@ function makePlayer(id, cells, dir) {
     maxCombo: 0,
     eaten: 0,
     crashes: 0,
+    slashes: 0,
     energy: 1,
     boostHeld: false,
     boosting: false,
     boostCooldown: 0,
     overclockTimer: 0,
+    bladeCharges: BLADE_CHARGES_MAX,
+    bladeTimer: 0,
+    bladeGraceTimer: 0,
+    slashImmunityTimer: 0,
     alive: true,
     respawnTimer: 0,
     invincibleTimer: 0,
@@ -91,6 +101,17 @@ export class Game {
     if (p) p.boostHeld = held;
   }
 
+  /** Activate the one-time-per-match Energy Blade Slash (3.5s) to sever a rival's tail! */
+  activateBlade(playerId = 0) {
+    if (this.status !== 'playing') return false;
+    const p = this.players[playerId];
+    if (!p || !p.alive || p.bladeCharges <= 0 || p.bladeTimer > 0) return false;
+    p.bladeCharges -= 1;
+    p.bladeTimer = BLADE_DURATION;
+    this.onEvent('bladeStart', { playerId: p.id, duration: BLADE_DURATION, at: p.cells[0] });
+    return true;
+  }
+
   queueDirection(name, playerId = 0) {
     if (this.status !== 'playing' || !DIRS[name]) return false;
     const p = this.players[playerId];
@@ -142,6 +163,14 @@ export class Game {
 
     for (const p of this.players) {
       if (p.invincibleTimer > 0) p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);
+      if (p.bladeGraceTimer > 0) p.bladeGraceTimer = Math.max(0, p.bladeGraceTimer - dt);
+      if (p.slashImmunityTimer > 0) p.slashImmunityTimer = Math.max(0, p.slashImmunityTimer - dt);
+      if (p.bladeTimer > 0) {
+        p.bladeTimer = Math.max(0, p.bladeTimer - dt);
+        if (p.bladeTimer <= 0) {
+          this.onEvent('bladeEnd', { playerId: p.id, reason: 'expired' });
+        }
+      }
       if (!p.alive) {
         p.respawnTimer -= dt;
         if (p.respawnTimer <= 0) this.respawn(p);
@@ -174,7 +203,10 @@ export class Game {
     this.stepDuration = base;
     for (const p of this.players) {
       if (!p.alive) continue;
-      p.stepDuration = base * (p.boosting ? 0.66 : 1) * (p.overclockTimer > 0 ? 0.88 : 1);
+      p.stepDuration = base
+        * (p.boosting ? 0.66 : 1)
+        * (p.overclockTimer > 0 ? 0.88 : 1)
+        * (p.bladeTimer > 0 ? 0.89 : 1);
       p.stepAccum += dt;
     }
 
@@ -191,7 +223,10 @@ export class Game {
   finishMatch() {
     this.status = 'over';
     this.elapsed = MATCH_DURATION;
-    for (const p of this.players) p.boosting = false;
+    for (const p of this.players) {
+      p.boosting = false;
+      p.bladeTimer = 0;
+    }
     if (!this.versus) this.winner = 0;
     else {
       const a = this.players[0].score;
@@ -240,17 +275,16 @@ export class Game {
       for (const p of claimants) grows.set(p.id, (grows.get(p.id) || 0) + grow);
     }
 
-    const occupied = new Set();
     const key = (c) => c.x + ',' + c.z;
-    for (const p of this.players) {
-      if (!p.alive) continue;
-      const grow = grows.get(p.id) || 0;
-      const end = p.cells.length - (grow > 0 ? 0 : 1);
-      for (let i = 0; i < end; i++) occupied.add(key(p.cells[i]));
+    const solidObstacleByKey = new Map();
+    for (const o of this.obstacles) {
+      if (o.age >= TELEGRAPH) solidObstacleByKey.set(key(o), o);
     }
-    const solidObstacles = new Set(this.obstacles.filter((o) => o.age >= TELEGRAPH).map(key));
 
     const dying = new Map();
+    const pendingSlashes = [];
+    const brokenObstacles = [];
+
     for (const p of ready) {
       if (p.invincibleTimer > 0) continue;
       const n = nextByPlayer.get(p.id);
@@ -258,27 +292,134 @@ export class Game {
         dying.set(p.id, 'wall');
         continue;
       }
-      if (solidObstacles.has(key(n))) {
-        dying.set(p.id, 'hazard');
+      const hitObstacle = solidObstacleByKey.get(key(n));
+      if (hitObstacle) {
+        if (p.bladeTimer > 0) {
+          brokenObstacles.push({ player: p, obstacle: hitObstacle, at: n });
+        } else {
+          dying.set(p.id, 'hazard');
+          continue;
+        }
+      }
+
+      // Check self collision
+      let hitSelf = false;
+      const selfEnd = p.cells.length - ((grows.get(p.id) || 0) > 0 ? 0 : 1);
+      for (let i = 0; i < selfEnd; i++) {
+        if (p.cells[i].x === n.x && p.cells[i].z === n.z) {
+          hitSelf = true;
+          break;
+        }
+      }
+      if (hitSelf) {
+        dying.set(p.id, 'self');
         continue;
       }
-      if (occupied.has(key(n))) {
-        let own = false;
-        const end = p.cells.length - (grows.get(p.id) > 0 ? 0 : 1);
-        for (let i = 0; i < end; i++) if (p.cells[i].x === n.x && p.cells[i].z === n.z) own = true;
-        dying.set(p.id, own ? 'self' : 'rival');
+
+      // Check collision against rival segments
+      for (const rival of this.players) {
+        if (rival === p || !rival.alive) continue;
+        const rivalEnd = rival.cells.length - ((grows.get(rival.id) || 0) > 0 ? 0 : 1);
+        let hitIdx = -1;
+        for (let i = 0; i < rivalEnd; i++) {
+          if (rival.cells[i].x === n.x && rival.cells[i].z === n.z) {
+            hitIdx = i;
+            break;
+          }
+        }
+        if (hitIdx < 0) continue;
+
+        if (p.bladeGraceTimer > 0) {
+          // Just finished a slash — brief grace to glide cleanly past the cut zone
+          continue;
+        }
+        if (p.bladeTimer > 0) {
+          if (rival.invincibleTimer > 0 || rival.slashImmunityTimer > 0) {
+            // Protected rival: pass safely without crashing
+            continue;
+          }
+          if (hitIdx === 0 && rival.bladeTimer > 0) {
+            // Blade clash!
+            pendingSlashes.push({ kind: 'clash', attacker: p, victim: rival, at: n });
+          } else if (hitIdx === 0 || rival.cells.length <= BLADE_MIN_SURVIVOR_LEN) {
+            // Direct head cleave or already-short rival cleaved cleanly
+            pendingSlashes.push({ kind: 'headCut', attacker: p, victim: rival, at: n });
+          } else {
+            // Classic Blade Sever: slice off rival's tail from cutFrom onward!
+            const cutFrom = Math.min(rival.cells.length - 1, Math.max(BLADE_MIN_SURVIVOR_LEN, hitIdx));
+            pendingSlashes.push({ kind: 'sever', attacker: p, victim: rival, cutFrom, at: n });
+          }
+        } else {
+          dying.set(p.id, 'rival');
+        }
       }
     }
 
+    // Head-on resolution when both snakes advance on the same tick
     if (ready.length === 2) {
-      const a = nextByPlayer.get(ready[0].id);
-      const b = nextByPlayer.get(ready[1].id);
-      const swap = a.x === ready[1].cells[0].x && a.z === ready[1].cells[0].z &&
-                   b.x === ready[0].cells[0].x && b.z === ready[0].cells[0].z;
+      const p0 = ready[0];
+      const p1 = ready[1];
+      const a = nextByPlayer.get(p0.id);
+      const b = nextByPlayer.get(p1.id);
+      const swap = a.x === p1.cells[0].x && a.z === p1.cells[0].z &&
+                   b.x === p0.cells[0].x && b.z === p0.cells[0].z;
       const foodCell = [...claims.keys()].some((f) => f.x === a.x && f.z === a.z && f.x === b.x && f.z === b.z);
-      if (!foodCell && (a.x === b.x && a.z === b.z || swap)) {
-        if (ready[0].invincibleTimer <= 0) dying.set(ready[0].id, 'headOn');
-        if (ready[1].invincibleTimer <= 0) dying.set(ready[1].id, 'headOn');
+      if (!foodCell && ((a.x === b.x && a.z === b.z) || swap)) {
+        const b0 = p0.bladeTimer > 0;
+        const b1 = p1.bladeTimer > 0;
+        if (b0 && b1) {
+          dying.delete(p0.id);
+          dying.delete(p1.id);
+          if (!pendingSlashes.some((s) => s.kind === 'clash')) {
+            pendingSlashes.push({ kind: 'clash', attacker: p0, victim: p1, at: a });
+          }
+        } else if (b0 && !b1) {
+          dying.delete(p0.id);
+          if (p1.invincibleTimer <= 0) {
+            pendingSlashes.push({ kind: 'headCut', attacker: p0, victim: p1, at: a });
+          }
+        } else if (b1 && !b0) {
+          dying.delete(p1.id);
+          if (p0.invincibleTimer <= 0) {
+            pendingSlashes.push({ kind: 'headCut', attacker: p1, victim: p0, at: b });
+          }
+        } else {
+          if (p0.invincibleTimer <= 0 && p0.bladeGraceTimer <= 0) dying.set(p0.id, 'headOn');
+          if (p1.invincibleTimer <= 0 && p1.bladeGraceTimer <= 0) dying.set(p1.id, 'headOn');
+        }
+      }
+    }
+
+    // Apply broken obstacles from active blade
+    for (const item of brokenObstacles) {
+      const idx = this.obstacles.indexOf(item.obstacle);
+      if (idx >= 0) {
+        this.obstacles.splice(idx, 1);
+        item.player.score += 25;
+        this.onEvent('bladeBreakObstacle', { playerId: item.player.id, at: item.at, gained: 25 });
+      }
+    }
+
+    // Apply blade clashes, head cleaves, and tail severs
+    for (const s of pendingSlashes) {
+      if (s.kind === 'clash') {
+        s.attacker.bladeTimer = 0;
+        s.victim.bladeTimer = 0;
+        s.attacker.bladeGraceTimer = POST_SLASH_GRACE;
+        s.victim.bladeGraceTimer = POST_SLASH_GRACE;
+        this.onEvent('bladeClash', { at: s.at });
+      } else if (s.kind === 'headCut') {
+        if (dying.has(s.attacker.id)) continue;
+        s.attacker.bladeTimer = 0;
+        s.attacker.bladeGraceTimer = POST_SLASH_GRACE;
+        s.attacker.slashes += 1;
+        const bonus = 50;
+        s.attacker.score += bonus;
+        dying.set(s.victim.id, 'slashedHead');
+        this.onEvent('bladeHeadCut', { attackerId: s.attacker.id, victimId: s.victim.id, at: s.at, bonus });
+      } else if (s.kind === 'sever') {
+        if (dying.has(s.attacker.id) || dying.has(s.victim.id)) continue;
+        this.applyTailSever(s.attacker, s.victim, s.cutFrom, s.at);
       }
     }
 
@@ -288,11 +429,13 @@ export class Game {
         if (!dying.has(p.id)) this.onEat(p, f, claimants.length > 1);
       }
     }
-    for (const p of ready) {
+    for (const p of this.players) {
+      if (!p.alive) continue;
       if (dying.has(p.id)) {
-        this.crash(p, dying.get(p.id), nextByPlayer.get(p.id));
+        this.crash(p, dying.get(p.id), nextByPlayer.get(p.id) || p.cells[0]);
         continue;
       }
+      if (!nextByPlayer.has(p.id)) continue;
       const n = nextByPlayer.get(p.id);
       p.cells.unshift({ x: n.x, z: n.z });
       const grow = grows.get(p.id) || 0;
@@ -317,6 +460,61 @@ export class Game {
     }
   }
 
+  applyTailSever(attacker, victim, cutFrom, at) {
+    const severed = victim.cells.splice(cutFrom);
+    const cutCount = severed.length;
+    if (cutCount <= 0) return;
+
+    attacker.bladeTimer = 0;
+    attacker.bladeGraceTimer = POST_SLASH_GRACE;
+    attacker.slashes += 1;
+    victim.slashImmunityTimer = SLASH_IMMUNITY_DURATION;
+    victim.combo = 0;
+    victim.comboTimer = 0;
+
+    const attackerBonus = Math.min(160, cutCount * 20);
+    attacker.score += attackerBonus;
+
+    const rawPenalty = Math.max(15, cutCount * 12);
+    const victimPenalty = Math.min(victim.score, Math.min(Math.round(victim.score * 0.35) || rawPenalty, rawPenalty));
+    victim.score = Math.max(0, victim.score - victimPenalty);
+
+    // Turn severed tail segments into golden high-value scatter energy orbs!
+    const dropped = [];
+    const scatterFoods = this.foods.filter((f) => f.scatter);
+    const room = Math.max(0, 10 - scatterFoods.length);
+    const step = Math.max(1, Math.ceil(severed.length / Math.max(1, room)));
+    for (let i = 0; i < severed.length && dropped.length < room; i += step) {
+      const c = severed[i];
+      if (this.isOccupied(c.x, c.z)) continue;
+      const food = {
+        slot: -1,
+        x: c.x,
+        z: c.z,
+        type: 'surge',
+        scatter: true,
+        pointsOverride: 15,
+        colorOverride: 0xffd15c,
+        age: 0,
+        life: 7,
+        maxLife: 7,
+      };
+      this.foods.push(food);
+      dropped.push(food);
+    }
+
+    this.onEvent('bladeSlash', {
+      attackerId: attacker.id,
+      victimId: victim.id,
+      at,
+      cutCount,
+      attackerBonus,
+      victimPenalty,
+      victimNewLength: victim.cells.length,
+      dropped,
+    });
+  }
+
   crash(player, cause, at) {
     const penalty = Math.round(player.score * PENALTY_RATIO);
     player.score = Math.max(0, player.score - penalty);
@@ -324,6 +522,7 @@ export class Game {
     player.comboTimer = 0;
     player.boosting = false;
     player.overclockTimer = 0;
+    player.bladeTimer = 0;
     player.crashes += 1;
     player.alive = false;
     player.respawnTimer = RESPAWN_DELAY;
@@ -365,6 +564,9 @@ export class Game {
     player.stepAccum = 0;
     player.energy = 1;
     player.boosting = false;
+    player.bladeTimer = 0;
+    player.bladeGraceTimer = 0;
+    player.slashImmunityTimer = 0;
     player.alive = true;
     player.respawnTimer = 0;
     player.invincibleTimer = INVINCIBLE_DURATION;

@@ -277,6 +277,58 @@ export class SnakeView {
     g.add(pool);
     this.headPool = pool;
 
+    // 3D Energy Blade Arc mounted to the head — unfolds when Blade Slash is active!
+    const bladeGroup = new THREE.Group();
+    bladeGroup.visible = false;
+    const bladeMat = new THREE.MeshBasicMaterial({
+      color: 0xfff3b0,
+      transparent: true,
+      opacity: 0.94,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const bladeEdgeMat = new THREE.MeshBasicMaterial({
+      color: 0xffb833,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    // Swept crescent energy arc around snout
+    const arcGeo = new THREE.RingGeometry(CELL * 0.68, CELL * 1.38, 26, 1, -Math.PI * 0.42, Math.PI * 0.84);
+    const arcMesh = new THREE.Mesh(arcGeo, bladeEdgeMat);
+    arcMesh.rotation.x = -Math.PI / 2;
+    arcMesh.rotation.z = -Math.PI / 2;
+    arcMesh.position.set(0, CELL * 0.34, CELL * 0.18);
+    bladeGroup.add(arcMesh);
+
+    const innerArcGeo = new THREE.RingGeometry(CELL * 0.94, CELL * 1.24, 24, 1, -Math.PI * 0.38, Math.PI * 0.76);
+    const innerArcMesh = new THREE.Mesh(innerArcGeo, bladeMat);
+    innerArcMesh.rotation.x = -Math.PI / 2;
+    innerArcMesh.rotation.z = -Math.PI / 2;
+    innerArcMesh.position.set(0, CELL * 0.36, CELL * 0.22);
+    bladeGroup.add(innerArcMesh);
+
+    // Twin swept side-fins + forward plasma spear tip
+    for (const s of [-1, 1]) {
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(CELL * 0.18, CELL * 1.45, 4), bladeMat);
+      fin.rotation.x = Math.PI * 0.5;
+      fin.rotation.z = s * 0.52;
+      fin.position.set(s * CELL * 0.72, CELL * 0.36, CELL * 0.32);
+      bladeGroup.add(fin);
+    }
+    const spear = new THREE.Mesh(new THREE.ConeGeometry(CELL * 0.22, CELL * 1.15, 4), bladeMat);
+    spear.rotation.x = Math.PI * 0.5;
+    spear.position.set(0, CELL * 0.36, CELL * 1.28);
+    bladeGroup.add(spear);
+
+    g.add(bladeGroup);
+    this.bladeGroup = bladeGroup;
+    this.bladeMat = bladeMat;
+    this.bladeEdgeMat = bladeEdgeMat;
+
     return g;
   }
 
@@ -313,15 +365,31 @@ export class SnakeView {
     const p = player.progress;
     const boost = player.boosting ? 1 : 0;
     const prism = player.overclockTimer > 0 ? 1 : 0;
-    const baseColor = this._baseColor.setHex(prism ? PALETTE.magenta : boost ? PALETTE.gold : this.palette.base);
-    const tailColor = this._tailColor.setHex(prism ? 0x9b3fff : boost ? 0xff6a2a : this.palette.tail);
+    const blade = player.bladeTimer > 0 ? 1 : 0;
+    const baseColor = this._baseColor.setHex(
+      blade ? 0xfff0a6 : prism ? PALETTE.magenta : boost ? PALETTE.gold : this.palette.base
+    );
+    const tailColor = this._tailColor.setHex(
+      blade ? 0xff9d2e : prism ? 0x9b3fff : boost ? 0xff6a2a : this.palette.tail
+    );
     const invinciblePulse = player.invincibleTimer > 0 ? 0.55 + 0.45 * Math.abs(Math.sin(this.time * 14)) : 1;
 
-    this.headGlowMat.color.copy(baseColor).multiplyScalar(0.95 + boost * 0.45 + this.eatFlash * 0.6);
-    this.headTrimMat.emissive.copy(baseColor).multiplyScalar(0.55 + boost * 0.3);
+    this.headGlowMat.color.copy(baseColor).multiplyScalar(0.95 + boost * 0.45 + blade * 0.85 + this.eatFlash * 0.6);
+    this.headTrimMat.emissive.copy(baseColor).multiplyScalar(0.55 + boost * 0.3 + blade * 0.65);
     this.headPool.material.uniforms.uColor.value.copy(baseColor);
-    this.headPool.material.uniforms.uGlow.value = 0.75 + boost * 0.45 + this.eatFlash * 0.6;
-    this.jaw.rotation.x = -this.jawOpen * 0.55;
+    this.headPool.material.uniforms.uGlow.value = 0.75 + boost * 0.45 + blade * 0.95 + this.eatFlash * 0.6;
+    this.jaw.rotation.x = -this.jawOpen * 0.55 - blade * 0.22;
+
+    if (this.bladeGroup) {
+      this.bladeGroup.visible = blade > 0;
+      if (blade > 0) {
+        const pulse = 0.94 + 0.14 * Math.sin(this.time * 24);
+        const blink = player.bladeTimer < 0.8 ? 0.45 + 0.55 * Math.abs(Math.sin(this.time * 28)) : 1;
+        this.bladeGroup.scale.set(pulse, 1, pulse);
+        this.bladeMat.opacity = 0.92 * blink;
+        this.bladeEdgeMat.opacity = 0.75 * blink;
+      }
+    }
 
     const eyeShift = this._eyeShift.set(0, 0, 0);
     if (foods && foods.length && status === 'playing') {

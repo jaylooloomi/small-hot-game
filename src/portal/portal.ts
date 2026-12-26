@@ -170,7 +170,10 @@ function maybeRedirectLegacySkinParam(): boolean {
  */
 function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
   return `
-    <svg class="hero-art-svg" viewBox="0 0 1200 290" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <svg class="hero-horizon-svg" viewBox="0 0 1200 74" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 28 Q600 4 1200 28 L1200 74 L0 74 Z" fill="#f5e6c8"/>
+    </svg>
+    <svg class="hero-art-svg" viewBox="0 0 1200 290" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
       <g fill="#173531">
         <rect x="0" y="130" width="90" height="160"/>
         <ellipse cx="64" cy="118" rx="36" ry="20" transform="rotate(-24 64 118)"/>
@@ -182,7 +185,8 @@ function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
         <circle cx="965" cy="96" r="24"/>
       </g>
 
-      <g transform="translate(310 112) rotate(-5)">
+      <!-- Crooked wooden warning sign positioned cleanly to the right of the left CTA button -->
+      <g transform="translate(362 116) rotate(-5)">
         <rect x="52" y="72" width="14" height="86" rx="4" fill="#7c4e29"/>
         <rect x="0" y="0" width="122" height="78" rx="7" fill="#a86d3e"/>
         <rect x="0" y="0" width="122" height="10" rx="5" fill="#b97d4b"/>

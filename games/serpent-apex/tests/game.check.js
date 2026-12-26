@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, MATCH_DURATION, RESPAWN_DELAY, INVINCIBLE_DURATION } from '../src/game.js';
+import {
+  Game,
+  MATCH_DURATION,
+  RESPAWN_DELAY,
+  INVINCIBLE_DURATION,
+  BLADE_DURATION,
+  BLADE_MIN_SURVIVOR_LEN,
+} from '../src/game.js';
 
 function startVersus() {
   const events = [];
@@ -161,4 +168,115 @@ test('至少 5 個食物：雙人模式隨時維持不少於 5 個基礎食物',
   p.dir = { x: 1, z: 0 };
   readyAndStep(game, [0]);
   assert.ok(game.foods.length >= 5);
+});
+
+test('刀光開啟：每局每人限用 1 次，持續 3.5 秒且重生不重置次數', () => {
+  const { game, events } = startVersus();
+  game.modeKey = 'wrap';
+  const p = game.players[0];
+  assert.equal(p.bladeCharges, 1);
+  assert.equal(game.activateBlade(0), true);
+  assert.equal(p.bladeCharges, 0);
+  assert.equal(p.bladeTimer, BLADE_DURATION);
+  assert.equal(game.activateBlade(0), false);
+  assert.ok(events.some((e) => e.type === 'bladeStart' && e.data.playerId === 0));
+
+  // 時間到自動收刀
+  for (let i = 0; i < 40; i++) game.update(0.1);
+  assert.equal(p.bladeTimer, 0);
+  assert.ok(events.some((e) => e.type === 'bladeEnd' && e.data.playerId === 0));
+
+  // 死亡重生後次數依然為 0
+  game.modeKey = 'classic';
+  p.cells[0] = { x: 20, z: 10 };
+  p.dir = { x: 1, z: 0 };
+  readyAndStep(game, [0]);
+  for (let i = 0; i < 22; i++) game.update(0.1);
+  assert.equal(p.alive, true);
+  assert.equal(p.bladeCharges, 0);
+});
+
+test('刀光斬斷對手身體：己方不死、對手變短且斷尾爆成高分能量球', () => {
+  const { game, events } = startVersus();
+  const [a, b] = game.players;
+  a.score = 40;
+  b.score = 200;
+  // B 長度 7 節，橫向排在 z=10
+  b.cells = [
+    { x: 13, z: 10 }, { x: 12, z: 10 }, { x: 11, z: 10 },
+    { x: 10, z: 10 }, { x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 },
+  ];
+  b.dir = { x: 1, z: 0 };
+  // A 從上方直切撞向 B 的第 3 節 (10,10)
+  a.cells = [
+    { x: 10, z: 9 }, { x: 10, z: 8 }, { x: 10, z: 7 }, { x: 10, z: 6 }, { x: 10, z: 5 },
+  ];
+  a.dir = { x: 0, z: 1 };
+  assert.equal(game.activateBlade(0), true);
+
+  readyAndStep(game, [0]);
+
+  assert.equal(a.alive, true);
+  assert.equal(b.alive, true);
+  assert.equal(a.bladeTimer, 0);
+  assert.equal(a.slashes, 1);
+  assert.equal(b.cells.length, 3); // 保留前 3 節，斷掉後 4 節
+  assert.ok(b.cells.length >= BLADE_MIN_SURVIVOR_LEN);
+  assert.ok(a.score > 40);
+  assert.ok(b.score < 200);
+  const slashEv = events.find((e) => e.type === 'bladeSlash');
+  assert.ok(slashEv);
+  assert.equal(slashEv.data.cutCount, 4);
+  assert.ok(slashEv.data.dropped.length > 0);
+});
+
+test('刀光頭對頭：單方刀光劈飛對手；雙方同時刀光則互拼抵消皆存活', () => {
+  // 單方開刀光
+  {
+    const { game, events } = startVersus();
+    const [a, b] = game.players;
+    a.cells = [{ x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }, { x: 5, z: 10 }];
+    b.cells = [{ x: 11, z: 10 }, { x: 12, z: 10 }, { x: 13, z: 10 }, { x: 14, z: 10 }, { x: 15, z: 10 }];
+    a.dir = { x: 1, z: 0 };
+    b.dir = { x: -1, z: 0 };
+    game.activateBlade(0);
+    readyAndStep(game, [0, 1]);
+    assert.equal(a.alive, true);
+    assert.equal(b.alive, false);
+    assert.equal(b.cause, 'slashedHead');
+    assert.ok(events.some((e) => e.type === 'bladeHeadCut'));
+  }
+
+  // 雙方同時開刀光互拼
+  {
+    const { game, events } = startVersus();
+    const [a, b] = game.players;
+    a.cells = [{ x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }, { x: 5, z: 10 }];
+    b.cells = [{ x: 11, z: 10 }, { x: 12, z: 10 }, { x: 13, z: 10 }, { x: 14, z: 10 }, { x: 15, z: 10 }];
+    a.dir = { x: 1, z: 0 };
+    b.dir = { x: -1, z: 0 };
+    game.activateBlade(0);
+    game.activateBlade(1);
+    readyAndStep(game, [0, 1]);
+    assert.equal(a.alive, true);
+    assert.equal(b.alive, true);
+    assert.equal(a.bladeTimer, 0);
+    assert.equal(b.bladeTimer, 0);
+    assert.ok(events.some((e) => e.type === 'bladeClash'));
+  }
+});
+
+test('刀光劈碎水晶障礙：不扣分並獲得額外破陣獎勵', () => {
+  const { game, events } = startVersus();
+  const a = game.players[0];
+  a.cells = [{ x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }, { x: 5, z: 10 }];
+  a.dir = { x: 1, z: 0 };
+  game.foods = game.foods.filter((f) => f.x !== 10 || f.z !== 10);
+  game.obstacles = [{ x: 10, z: 10, age: 3 }];
+  game.activateBlade(0);
+  readyAndStep(game, [0]);
+  assert.equal(a.alive, true);
+  assert.equal(game.obstacles.length, 0);
+  assert.equal(a.score, 25);
+  assert.ok(events.some((e) => e.type === 'bladeBreakObstacle'));
 });
