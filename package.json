@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "description": "別回頭！Don't Look Back — 喵的破壞王 (Paw-ty Crasher)",
   "scripts": {
     "dev": "vite --host",
