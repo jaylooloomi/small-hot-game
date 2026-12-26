@@ -20,7 +20,7 @@ import {
   loadSavedRoomTheme,
   saveRoomTheme,
 } from './skins/cat/roomThemes';
-import { SKIN_REGISTRY, resolveSkinFromQuery } from './skins/registry';
+import { resolveSkinFromQuery } from './skins/registry';
 import {
   GameSceneAdapter,
   GameSkinDefinition,
@@ -66,6 +66,7 @@ const ENDING_SVG_ICONS: Record<string, string> = {
 };
 
 const SVG_ICONS = {
+  portal: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
   studio: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>`,
   girls: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.8 2.4 2.5 4.2 1.2 6.2 2.4-.9 4.5-.2 6.3 1.3-2.1 1.6-3.9 2.3-6 1.5 1.1 2.2.8 4.4-.5 6.5-1.9-1.9-2.8-3.7-2.2-5.9-2.1 1.1-4.3.9-6.3-.3 1.7-2 3.5-3 5.7-2.5-1.1-2-.9-4.3.3-6.4.6-.2 1-.3 1.5-.4z"/><circle cx="12" cy="11.5" r="1.5" fill="currentColor"/></svg>`,
   day: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
@@ -209,55 +210,21 @@ class DontLookBackApp {
     });
   }
 
-  private switchSkin(nextSkin: GameSkinDefinition): void {
-    if (nextSkin.id === this.skin.id) return;
-    this.scene.dispose();
-    this.skin = nextSkin;
-    this.engine = new HideSightEngine(this.skin.engineConfig);
-    this.scene = this.skin.createScene(this.stageEl, (spec) => {
-      this.sound.playImpact(spec.soundKind);
-    });
-    this.pointerHeld = false;
-    this.keyHeld = false;
-    this.lastRenderedItemId = '';
-    this.lastRenderedNextId = '';
-    this.lastRenderedScore = -1;
-    this.lastRanking = null;
-
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      if (nextSkin.id === 'cat') {
-        url.searchParams.delete('skin');
-      } else {
-        url.searchParams.set('skin', nextSkin.id);
-      }
-      window.history.replaceState({}, '', url.toString());
-    }
-
-    this.topBarEl.classList.add('is-idle');
-    this.startOverlayEl.classList.remove('hidden');
-    this.resultOverlayEl.classList.add('hidden');
-    this.bottomHudEl.classList.add('hidden');
-    this.finishPettingShow(true);
-    this.lastPettingSummary = null;
-    this.applyRoomTheme(this.roomTheme.room, this.roomTheme.time, false);
-    this.syncQualityControl();
-    this.renderLocalizedStaticCopy();
-    this.syncHud(this.engine.getSnapshot());
-  }
-
   private mountUI(): void {
     this.uiLayer.innerHTML = `
       <div class="tension-vignette" id="tension-vignette"></div>
       <div class="fx-layer" id="fx-layer"></div>
 
       <header class="top-bar is-idle" id="top-bar">
-        <div class="hud-stats">
-          <div class="damage-pill" id="damage-pill">
-            <span class="damage-label" id="hud-damage-label"></span>
-            <span class="damage-value" id="hud-score">NT$0</span>
+        <div class="hud-left-stack">
+          <a class="portal-back-pill" id="btn-back-portal" href="${import.meta.env.BASE_URL || '/'}" aria-label="Back to Game Portal">${SVG_ICONS.portal}<span id="back-portal-label">大廳</span></a>
+          <div class="hud-stats">
+            <div class="damage-pill" id="damage-pill">
+              <span class="damage-label" id="hud-damage-label"></span>
+              <span class="damage-value" id="hud-score">NT$0</span>
+            </div>
+            <div class="items-chip" id="hud-items">💥 0</div>
           </div>
-          <div class="items-chip" id="hud-items">💥 0</div>
         </div>
 
         <div class="hud-right">
@@ -437,8 +404,11 @@ class DontLookBackApp {
 
     document.getElementById('btn-switch-skin')!.addEventListener('click', (e) => {
       e.stopPropagation();
-      const target = this.skin.id === 'cat' ? SKIN_REGISTRY.snack : SKIN_REGISTRY.cat;
-      this.switchSkin(target);
+      const base = import.meta.env.BASE_URL || '/';
+      const normalized = base.endsWith('/') ? base : `${base}/`;
+      const targetRoute =
+        this.skin.id === 'cat' ? `${normalized}games/snack-sneak/` : `${normalized}games/pawty-crasher/`;
+      window.location.href = targetRoute;
     });
 
     this.btnRoomEl.addEventListener('click', (e) => {
@@ -598,6 +568,10 @@ class DontLookBackApp {
     document.getElementById('btn-start')!.textContent = t.startButton;
     document.getElementById('btn-switch-skin')!.textContent = t.switchSkinLabel;
 
+    const backLabel = document.getElementById('back-portal-label');
+    if (backLabel) {
+      backLabel.textContent = this.locale === 'zh-TW' ? '大廳' : this.locale === 'ja' ? '一覧' : 'Games';
+    }
     const tl = ROOM_THEME_LABELS[this.locale];
     document.getElementById('pill-room-studio')!.textContent = tl.rooms.studio;
     document.getElementById('pill-room-girls')!.textContent = tl.rooms.girls;

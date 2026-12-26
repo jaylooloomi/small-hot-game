@@ -1,14 +1,20 @@
+import { resolve } from 'path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: process.env.VITE_BASE_PATH || './',
+  base: process.env.VITE_BASE_PATH || '/',
   build: {
     target: 'es2022',
     sourcemap: false,
     rollupOptions: {
+      input: {
+        portal: resolve(__dirname, 'index.html'),
+        pawtyCrasher: resolve(__dirname, 'games/pawty-crasher/index.html'),
+        snackSneak: resolve(__dirname, 'games/snack-sneak/index.html'),
+      },
       output: {
-        manualChunks: {
-          three: ['three'],
+        manualChunks(id) {
+          if (id.includes('node_modules/three/')) return 'three';
         },
       },
     },
