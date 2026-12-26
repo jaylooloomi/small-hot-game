@@ -1,0 +1,128 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>企鵝登登隊 · Stair Loop</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      color: #113e50;
+      background: #c2e5e8;
+      font: 600 14px system-ui;
+    }
+    canvas {
+      display: block;
+    }
+    header,
+    nav,
+    aside {
+      position: fixed;
+      z-index: 1;
+    }
+    header {
+      left: 4vw;
+      top: 5vh;
+      pointer-events: none;
+    }
+    small {
+      letter-spacing: 4px;
+      color: #167885;
+      font-weight: 900;
+    }
+    h1 {
+      font-size: clamp(24px, 3vw, 44px);
+      margin: 5px 0;
+      letter-spacing: 2px;
+    }
+    aside {
+      right: 4vw;
+      top: 5vh;
+    }
+    nav {
+      bottom: 4vh;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ffffffee;
+      padding: 8px;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 30px #10445624;
+      white-space: nowrap;
+    }
+    button {
+      background: #fff;
+      border: 0;
+      border-radius: 17px;
+      color: inherit;
+      font: inherit;
+      padding: 12px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #ffdc87;
+    }
+    #pause {
+      background: #124656;
+      color: white;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      padding: 0 8px;
+      font-size: 12px;
+    }
+    input {
+      width: 90px;
+      accent-color: #ed6247;
+      margin: 0;
+    }
+    body.clean :is(header, aside, nav) {
+      display: none;
+    }
+    @media (max-width: 570px) {
+      nav {
+        width: 94%;
+        flex-wrap: wrap;
+        gap: 2px;
+      }
+      button {
+        padding: 10px;
+      }
+      input {
+        width: 104px;
+      }
+      aside {
+        top: 3vh;
+      }
+      header {
+        top: 3vh;
+      }
+    }
+  </style>
+  <header>
+    <small>STAIR LOOP</small>
+    <h1>企鵝登登隊</h1>
+    登頂　<span id="laps">000</span> 次
+  </header>
+  <aside><button id="hide">隱藏介面 H</button></aside>
+  <nav>
+    <button id="pause">Ⅱ　暫停</button
+    ><button id="minus" aria-label="減少">−</button><span id="count"></span
+    ><button id="plus" aria-label="增加">＋</button
+    ><button id="view">切換視角</button>
+    <label
+      >速度<input id="speed" type="range" min="30" max="220" value="100"
+    /></label>
+    <label>亂數<input id="variation" type="range" value="60" /></label>
+  </nav>
+  <script type="module" src="/src/stair-loop/main.ts"></script>
+</html>
