@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>星露谷地 · Wild Magic</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #193047;
+      color: ivory;
+      font: 14px system-ui;
+      touch-action: none;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      width: max-content;
+      max-width: 96%;
+      text-shadow: 0 2px 6px #102135;
+    }
+    header {
+      top: 24px;
+      pointer-events: none;
+      background: radial-gradient(ellipse, #16213796, transparent 72%);
+      padding: 12px 0;
+      width: 440px;
+    }
+    strong {
+      font: bold 25px serif;
+      letter-spacing: 6px;
+    }
+    p {
+      margin: 6px;
+    }
+    footer {
+      bottom: 4%;
+      line-height: 2;
+    }
+    button {
+      cursor: pointer;
+      color: #ffeab1;
+      border: 1px solid #ffe09899;
+      background: #152332df;
+      padding: 10px 13px;
+      border-radius: 24px;
+      margin: 3px;
+      font: bold 14px system-ui;
+    }
+    button:hover {
+      background: #754960;
+    }
+  </style>
+  <header>
+    ✧　<strong>星露谷地</strong>　✧
+    <p id="status"></p>
+  </header>
+  <canvas
+    id="radar"
+    width="120"
+    height="120"
+    style="
+      position: absolute;
+      right: 10px;
+      top: 110px;
+      border-radius: 50%;
+      background: #11223699;
+      outline: 1px solid #ffe2a688;
+    "
+  ></canvas>
+  <footer>
+    <div>點雷達前往祭壇 · 拖曳環視 · 連按施法共鳴</div>
+    <button id="auto"></button><button id="spell">✦ 施法</button
+    ><button id="next">↻ 新一輪</button>
+  </footer>
+  <script type="module" src="./main.js"></script>
+</html>

@@ -1,0 +1,463 @@
+import * as T from "three";
+const $ = (id) => document.getElementById(id),
+  scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(54, 1, 0.1, 180),
+  r = new T.WebGLRenderer({ antialias: true });
+document.body.append(r.domElement);
+onresize = () => {
+  r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  r.setSize(innerWidth, innerHeight);
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+};
+onresize();
+const { sin, cos, random: R, PI } = Math,
+  V = T.Vector3,
+  tau = 2 * PI,
+  pick = (a) => a[Math.floor(R() * a.length)];
+scene.fog = new T.FogExp2(0xffd6bc, 0.026);
+scene.background = scene.fog.color;
+const sun = new T.DirectionalLight(0xffdec0, 2.4);
+sun.position.set(-25, 40, 12);
+scene.add(sun, new T.HemisphereLight(0xfff3ec, 0x9487ba, 1.55));
+const ball = new T.IcosahedronGeometry(1, 1),
+  cone = new T.ConeGeometry(1, 1, 10),
+  tube = new T.CylinderGeometry(1, 1, 1, 16),
+  gem = new T.OctahedronGeometry(),
+  ring = new T.TorusGeometry(1, 0.035, 6, 48);
+const matte = new T.MeshStandardMaterial({ flatShading: true }),
+  lit = (c) => new T.MeshBasicMaterial({ color: c });
+function part(parent, g, c, x, y, z, w, h = w, d = w) {
+  const m = new T.Mesh(
+    g,
+    typeof c === "number" ? new T.MeshStandardMaterial({ color: c }) : c,
+  );
+  m.position.set(x, y, z);
+  m.scale.set(w, h, d);
+  parent.add(m);
+  return m;
+}
+const hero = new T.Group(),
+  pos = hero.position;
+scene.add(hero);
+part(hero, cone, 0x443280, 0, 0.68, 0, 0.56, 1.4);
+part(hero, ball, 0xffbc87, 0, 1.32, 0, 0.33);
+part(hero, tube, 0xffaf42, 0, 1.08, 0, 0.36, 0.16);
+part(hero, tube, 0x332261, 0, 1.52, 0, 0.72, 0.08);
+part(hero, cone, 0x513480, 0, 1.98, 0, 0.47, 1).rotation.z = 0.17;
+part(hero, tube, 0xffb84a, 0, 1.62, 0, 0.45, 0.12);
+part(hero, tube, 0x633720, 0.57, 0.9, 0, 0.045, 1.8);
+part(hero, gem, lit(0xffed93), 0.57, 1.9, 0, 0.16, 0.29);
+const shadow = part(
+  scene,
+  ball,
+  new T.MeshBasicMaterial({
+    color: 0x201536,
+    transparent: true,
+    opacity: 0.38,
+  }),
+  0,
+  0,
+  0,
+  0.72,
+  0.02,
+  0.47,
+);
+const floor = part(scene, tube, 0x7da458, 0, -0.2, 0, 55, 0.4);
+const colors = [0xff825e, 0x70ffff, 0xffdf68, 0xd799ff, 0x92ff86, 0xff91cc],
+  names = ["焰", "泉", "日", "星", "森", "夢"];
+let world,
+  shrines,
+  round = 0,
+  auto = true,
+  target,
+  angle = 0.26,
+  time = 0,
+  delay = 0,
+  sky,
+  magic = 0,
+  zoom = 9;
+const batches = new Map(),
+  dummy = new T.Object3D();
+function plant(g, c, x, y, z, w, h = w, d = w, tilt = 0) {
+  if (!batches.has(g)) batches.set(g, []);
+  dummy.position.set(x, y, z);
+  dummy.scale.set(w, h, d);
+  dummy.rotation.set(0, R() * tau, tilt);
+  dummy.updateMatrix();
+  batches.get(g).push([dummy.matrix.clone(), new T.Color(c)]);
+}
+function flush() {
+  for (const [g, list] of batches) {
+    const mesh = new T.InstancedMesh(g, matte, list.length);
+    list.forEach(([m, c], i) => {
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, c);
+    });
+    world.add(mesh);
+  }
+  batches.clear();
+}
+const sparks = Array.from({ length: 144 }, () =>
+  part(scene, gem, lit(0xffef85), 0, -10, 0, 0.08),
+);
+let origin = new V(),
+  born = -10;
+let gardens = [],
+  combo = false;
+function cast(i) {
+  combo = i !== magic && time - born < 2.5;
+  magic = i;
+  born = time;
+  origin.copy(pos);
+  sparks.forEach((m) => m.material.color.set(R() < 0.3 ? 0xfffeca : colors[i]));
+  if (i === 4 || i === 5) {
+    for (let k = 0; k < 32; k++) {
+      let a = R() * tau,
+        b = 1 + R() * 3;
+      plant(
+        i === 4 ? cone : ball,
+        colors[i],
+        pos.x + b * cos(a),
+        0.25,
+        pos.z + b * sin(a),
+        0.16,
+        0.25,
+      );
+    }
+    flush();
+    gardens.push(world.children.at(-1));
+    if (gardens.length > 10) {
+      const old = gardens.shift();
+      world.remove(old);
+      old.dispose();
+    }
+  }
+}
+function reset() {
+  if (world) {
+    scene.remove(world);
+    world.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose();
+      if (o.material && o.material !== matte) o.material.dispose();
+    });
+  }
+  world = new T.Group();
+  scene.add(world);
+  round++;
+  gardens = [];
+  combo = false;
+  delay = 0;
+  born = -10;
+  target = null;
+  pos.set(0, 0, 6);
+  sky = pick([0xffc89f, 0xa1def0, 0xe2b5ea, 0x94acde]);
+  floor.material.color.set(pick([0x84ae61, 0x689f77, 0x98ad54]));
+  const leaves = pick([
+    [0x277b61, 0x539f50, 0xb6c846],
+    [0xb54a36, 0xe58035, 0xffba40],
+    [0xbd6192, 0xf68699, 0x577f70],
+  ]);
+  for (let j = 0; j < 470; j++) {
+    let a = R() * tau,
+      b = R() * 45 + 3,
+      x = b * cos(a),
+      z = b * sin(a),
+      h = 2 + R() * 5;
+    if (b > 39) {
+      plant(cone, 0x665582, x, 3, z, 7, h * 5);
+      continue;
+    }
+    if (b < 24 || (b < 31 && Math.abs(sin(a * 5)) < 0.46)) continue;
+    plant(ball, 0x476b41, x, 0.01, z, 1.7, 0.04);
+    plant(tube, 0x633f36, x, h * 0.3, z, 0.18, h * 0.6);
+    let c = pick(leaves);
+    if (R() < 0.45)
+      for (let k = 0; k < 3; k++)
+        plant(
+          cone,
+          c,
+          x,
+          h * (0.45 + k * 0.22),
+          z,
+          h * (0.33 - k * 0.055),
+          h * 0.63,
+        );
+    else
+      for (let k = 0; k < 5; k++)
+        plant(
+          ball,
+          c,
+          x + sin(k * 2) * 0.84,
+          h * 0.68 + R() * 1.7,
+          z + cos(k * 2) * 0.84,
+          1.45,
+          1.65,
+        );
+  }
+  for (let j = 0; j < 6500; j++) {
+    let x = R() * 70 - 35,
+      z = R() * 70 - 35,
+      b = Math.hypot(x, z);
+    if (Math.abs(b - 14) < 1.45 || Math.abs(x) < 1.5) continue;
+    plant(
+      cone,
+      pick([0x568442, 0x98c843, 0xbadb66]),
+      x,
+      0.16,
+      z,
+      0.08,
+      0.2 + R() * 0.46,
+      0.08,
+      R() - 0.5,
+    );
+    if (R() < 0.32) plant(ball, pick(colors), x, 0.36, z, 0.11, 0.14);
+  }
+  for (let j = 0; j < 320; j++) {
+    let a = j * 0.12,
+      b = 14 + R() * 1.8 - 0.9;
+    plant(ball, 0xdaa976, b * cos(a), 0, b * sin(a), 0.72, 0.055, 0.53);
+  }
+  // hillside village
+  for (let j = 0; j < 10; j++) {
+    let a = (j * tau) / 10,
+      x = 26 * sin(a),
+      z = 26 * cos(a),
+      h = 3 + R() * 5;
+    plant(tube, 0xffda9d, x, h / 2, z, 2, h);
+    for (let k = 0; k < 3; k++)
+      plant(
+        cone,
+        j % 2 ? 0x346780 : 0x944353,
+        x,
+        h + k * 1.25,
+        z,
+        2.9 - k * 0.64,
+        3.7,
+      );
+    for (let k = 0; k < 8; k++)
+      part(
+        world,
+        ball,
+        lit(0xffcf64),
+        x + 2 * sin((k * PI) / 4),
+        h - 1,
+        z + 2 * cos((k * PI) / 4),
+        0.33,
+        0.64,
+      );
+    plant(gem, 0xffbe45, x, h + 4.6, z, 0.24, 0.73);
+  }
+  shrines = colors.map((c, i) => {
+    let a = (i * PI) / 3 + R() * 0.23,
+      b = 13 + R() * 2,
+      x = b * sin(a),
+      z = -b * cos(a);
+    for (let k = 0; k < 3; k++)
+      plant(tube, 0x65506a, x, 0.12 + k * 0.25, z, 1.3 - k * 0.22, 0.25);
+    const stone = part(world, gem, lit(c), x, 2, z, 0.52, 1, 0.52);
+    const halo = part(world, ring, lit(c), x, 2, z, 1.28);
+    const beam = part(
+      world,
+      tube,
+      new T.MeshBasicMaterial({
+        color: c,
+        transparent: true,
+        opacity: 0.26,
+        depthWrite: false,
+      }),
+      x,
+      6,
+      z,
+      0.17,
+      12,
+    );
+    return { stone, halo, beam, p: new V(x, 0, z), i, done: false, order: R() };
+  });
+  flush();
+}
+reset();
+let down,
+  keys = {};
+const canvas = r.domElement;
+canvas.onpointerdown = (e) => {
+  down = [e.clientX, e.clientY, angle];
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove = (e) => {
+  if (down) angle = down[2] - (e.clientX - down[0]) * 0.008;
+};
+canvas.onwheel = (e) =>
+  (zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.01, 5, 21));
+canvas.onpointerup = (e) => {
+  if (!down) return;
+  let tap = Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8;
+  down = null;
+  if (!tap) return;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    {
+      x: (e.clientX / innerWidth) * 2 - 1,
+      y: 1 - (e.clientY / innerHeight) * 2,
+    },
+    cam,
+  );
+  const hit = ray.intersectObject(floor)[0];
+  if (hit) {
+    auto = false;
+    target = hit.point.setY(0).clampLength(0, 33);
+  }
+};
+onkeydown = (e) => (keys[e.key.toLowerCase()] = true);
+onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
+onblur = () => (keys = {});
+$("auto").onclick = () => {
+  auto = !auto;
+  target = null;
+};
+$("spell").onclick = () => cast((magic + 1) % 6);
+$("next").onclick = reset;
+const radar = $("radar"),
+  ctx = radar.getContext("2d");
+function dot(x, z, c, r) {
+  ctx.beginPath();
+  ctx.arc(
+    60 + 2 * (x * cos(angle) - z * sin(angle)),
+    60 + 2 * (x * sin(angle) + z * cos(angle)),
+    r,
+    0,
+    tau,
+  );
+  ctx.fillStyle = c;
+  ctx.fill();
+}
+radar.onclick = (e) => {
+  let x = e.offsetX - 60,
+    y = e.offsetY - 60;
+  target = shrines
+    .map((s) => s.p)
+    .sort(
+      (a, b) =>
+        a.distanceToSquared(
+          new V(
+            (x * cos(angle) + y * sin(angle)) / 2,
+            0,
+            (y * cos(angle) - x * sin(angle)) / 2,
+          ),
+        ) -
+        b.distanceToSquared(
+          new V(
+            (x * cos(angle) + y * sin(angle)) / 2,
+            0,
+            (y * cos(angle) - x * sin(angle)) / 2,
+          ),
+        ),
+    )[0];
+  auto = false;
+};
+let prev = performance.now();
+r.setAnimationLoop((now) => {
+  const dt = Math.min(0.08, (now - prev) / 1000);
+  prev = now;
+  time += dt;
+  scene.background.lerp(new T.Color(sky), dt * 2);
+  let left = shrines.filter((s) => !s.done).sort((a, b) => a.order - b.order);
+  if (!left.length) {
+    delay += dt;
+    if (delay > 3) return reset();
+  }
+  let dir = new V(+!!keys.d - !!keys.a, 0, +!!keys.s - !!keys.w);
+  if (dir.length()) {
+    auto = false;
+    target = null;
+    dir.applyAxisAngle(new V(0, 1, 0), angle);
+  }
+  if (auto) target = left[0]?.p;
+  if (target) dir.subVectors(target, pos);
+  if (dir.length() > 0.09) {
+    hero.rotation.y = Math.atan2(dir.x, dir.z);
+    pos.addScaledVector(dir.normalize(), dt * (auto ? 3 : 6));
+    pos.y = 0;
+    pos.clampLength(0, 33);
+  }
+  pos.y = 0.12 + 0.1 * sin(time * 6);
+  shadow.position.set(pos.x, 0.055, pos.z);
+  for (const s of shrines) {
+    s.stone.rotation.y = time;
+    s.halo.rotation.y = time * 0.72;
+    s.stone.position.y = 2 + 0.23 * sin(time * 2 + s.i);
+    if (!s.done && pos.distanceTo(s.p) < 1.9) {
+      s.done = true;
+      s.beam.visible = false;
+      s.stone.material.color.set(0xffffff);
+      cast(s.i);
+      s.halo.rotation.x = PI / 2;
+    }
+  }
+  let t = time - born;
+  sparks.forEach((m, j) => {
+    let a = j * 2.4 + t * (magic + 1),
+      u = j / 144,
+      b = t * (1 + u * 2);
+    m.visible = t < 2.5;
+    if (m.visible) {
+      let h = [
+        6 * t - 3 * t * t,
+        9 * t - 5 * t * t,
+        0.3,
+        5 - t * 2,
+        u * 3,
+        t * 2,
+      ][magic];
+      if (combo) {
+        b = t * 4;
+        h = 2 + sin(a * 3) * 1.4;
+        m.material.color.setHSL(j / 144, 1, 0.65);
+      } else if (magic === 3) b = 5 * u;
+      m.position.set(
+        origin.x + b * cos(a),
+        Math.max(0.1, h + u),
+        origin.z + b * sin(a),
+      );
+      m.scale
+        .set(0.09, 0.09 + (magic % 2) * 0.19, 0.09)
+        .multiplyScalar(1 - t / 2.5);
+    } else if (j < 95) {
+      m.visible = true;
+      m.scale.setScalar(0.034);
+      m.position.set(
+        17 * sin(j * 74 + time * 0.04),
+        1.6 + sin(time + j),
+        17 * cos(j * 32 + time * 0.03),
+      );
+    }
+  });
+  ctx.clearRect(0, 0, 120, 120);
+  for (const s of shrines)
+    dot(
+      s.p.x,
+      s.p.z,
+      s.done ? "#ffffff44" : "#" + colors[s.i].toString(16),
+      target === s.p ? 7 + sin(time * 6) : 5,
+    );
+  dot(pos.x, pos.z, "white", 3);
+  cam.position.set(
+    pos.x + zoom * sin(angle),
+    zoom * (auto ? 0.86 : 0.66),
+    pos.z + zoom * cos(angle),
+  );
+  cam.lookAt(pos.x, 1.25, pos.z);
+  $("status").textContent =
+    "第 " +
+    round +
+    " 輪　✧　" +
+    (6 - left.length) +
+    " / 6　" +
+    (left.length
+      ? combo && t < 2.5
+        ? "虹光共鳴！"
+        : names[magic] + "之術"
+      : "星河重生");
+  $("auto").textContent = auto ? "Ⅱ 接手探索" : "▷ 自動巡遊";
+  r.render(scene, cam);
+});

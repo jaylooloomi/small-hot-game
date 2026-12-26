@@ -492,6 +492,19 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'wild-magic',
+    route: 'games/wild-magic/',
+    size: 'half',
+    status: 'playable',
+    coverImage: 'portal/thumb-wild.jpg',
+    copy: {
+      'zh-TW': { title: '星露谷地', description: '在不斷變化的魔法森林喚醒六座祭壇。', playLabel: '出發', howToLabel: '玩法', howToSteps: ['點地移動', '拖曳轉向'], tip: '連續施法觸發虹光共鳴' },
+      'en': { title: 'Wild Magic', description: 'Awaken six shrines in a shifting enchanted forest.', playLabel: 'Play', howToLabel: 'Controls', howToSteps: ['Tap to walk', 'Drag to turn'], tip: 'Cast twice quickly for a rainbow' },
+      'ja': { title: '星露の谷', description: '変化する森で六つの祭壇を目覚めさせよう。', playLabel: '遊ぶ', howToLabel: '遊び方', howToSteps: ['タップで移動', 'ドラッグで回転'], tip: '魔法を連打して虹を出そう' },
+      'ko': { title: '별이슬 계곡', description: '변화하는 숲에서 여섯 제단을 깨우세요.', playLabel: '시작', howToLabel: '조작법', howToSteps: ['탭하여 이동', '드래그하여 회전'], tip: '연속 시전으로 무지개를 만드세요' },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',
