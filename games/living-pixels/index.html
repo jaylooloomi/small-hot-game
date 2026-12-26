@@ -44,6 +44,7 @@
       float: right;
       color: #ffd687;
     }
+    select,
     button {
       pointer-events: auto;
       background: #0c1a2bea;
@@ -77,15 +78,53 @@
         font-size: 12px;
       }
     }
+    #journal {
+      margin-top: 8px;
+      color: #bcebe6;
+      font-size: 12px;
+    }
+    button:disabled {
+      opacity: 0.56;
+    }
+    select {
+      color: #bcebe6;
+    }
+    @media (max-width: 540px) {
+      button,
+      select {
+        font-size: 12px;
+        padding: 9px 6px;
+        margin: 1px;
+      }
+      aside {
+        font-size: 12px;
+      }
+      b {
+        font-size: 18px;
+      }
+    }
+    .clean header,
+    .clean footer {
+      display: none;
+    }
+    #share {
+      padding: 4px 9px;
+      font-size: 12px;
+      margin-left: 0;
+    }
   </style>
   <header>
     <aside id="score"></aside>
     <b>字海夜航</b> <small>GLYPH HARBOR</small>
+    <div id="journal"></div>
+    <button id="share" title="複製本夜地圖連結，H 隱藏介面">複製地圖</button>
   </header>
   <footer>
     <p id="hint"></p>
-    <button id="auto"></button><button id="build">種樹</button
-    ><button id="zoom">放大字元</button><button id="next">換一夜</button>
+    <button id="auto"></button
+    ><select id="seed" aria-label="選擇樹種"></select
+    ><button id="build">種樹</button><button id="zoom">放大字元</button
+    ><button id="next">換一夜</button>
   </footer>
   <script type="module" src="./main.js"></script>
 </html>

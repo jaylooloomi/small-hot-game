@@ -1,4 +1,5 @@
 ﻿import * as T from "three";
+import { blooms, createFestival } from "./festival.js";
 const $ = (id) => document.getElementById(id);
 const r = new T.WebGLRenderer(),
   scene = new T.Scene(),
@@ -23,8 +24,26 @@ function mesh(parent, x, y, z, w, h, d, color, geo = cube, lit = true) {
   parent.add(obj);
   return obj;
 }
+import { makeRandom, nextSeed } from "./night.js";
+const params = new URLSearchParams(location.search);
+let seed = /^\d{1,10}$/.test(params.get("seed"))
+  ? Number(params.get("seed")) >>> 0
+  : Math.floor(Math.random() * 4294967296);
+let rand = makeRandom(seed);
+document.body.classList.toggle("clean", params.get("clean") === "1");
+$("share").onclick = async () => {
+  const url = new URL(location.href);
+  url.searchParams.set("seed", String(seed));
+  url.searchParams.delete("clean");
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $("share").textContent = "連結已複製";
+    setTimeout(() => ($("share").textContent = "複製地圖"), 1800);
+  } catch {
+    prompt("複製本夜地圖連結", url.href);
+  }
+};
 const V = T.Vector3,
-  rand = Math.random,
   pick = (a) => a[Math.floor(rand() * a.length)];
 const hero = new T.Group();
 scene.add(hero);
@@ -52,12 +71,27 @@ let lights = [],
   goal = null;
 const keys = new Set(),
   pos = hero.position;
-function tree(x, z) {
+const festival = createFestival(scene);
+let ending = 0;
+const journalKey = "glyph-harbor.events.v1";
+let seen = 0;
+try {
+  seen = Number(localStorage.getItem(journalKey)) & 7;
+} catch {}
+blooms.forEach((b, i) => $("seed").add(new Option(b.name, i)));
+function updateJournal() {
+  $("journal").textContent =
+    "夜景冊　" +
+    blooms.map((b, i) => (seen & (1 << i) ? "◆ " : "◇ ") + b.event).join("　");
+}
+updateJournal();
+function tree(x, z, kind) {
   const g = new T.Group();
   world.add(g);
   g.position.set(x, 0, z);
   mesh(g, 0, 1, 0, 0.18, 2, 0.18, 0x764936, round);
-  const color = pick(weather.colors);
+  g.userData = { kind, born: clock };
+  const color = blooms[kind]?.color ?? pick(weather.colors);
   for (let i = 0; i < 7; i++)
     mesh(
       g,
@@ -78,23 +112,91 @@ const climates = [
   { name: "花雨", colors: [0xff98ba, 0xef658c, 0xffcbb2], sky: 0xffc3de },
   { name: "流螢", colors: [0x19836f, 0x56af83, 0x35909d], sky: 0x92deff },
 ];
+// Keep moving lights and player-grown trees independent of the static scenery.
+function batchScenery() {
+  const groups = new Map();
+  const dynamic = new Set([...ripples, ...lights.map((l) => l.bulb)]);
+  for (const obj of world.children) {
+    if (!obj.isMesh || dynamic.has(obj)) continue;
+    const key = obj.geometry.uuid + obj.material.type;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(obj);
+  }
+  for (const items of groups.values()) {
+    const material = items[0].material.clone();
+    material.color.set(0xffffff);
+    const batch = new T.InstancedMesh(
+      items[0].geometry,
+      material,
+      items.length,
+    );
+    items.forEach((obj, i) => {
+      obj.updateMatrix();
+      batch.setMatrixAt(i, obj.matrix);
+      batch.setColorAt(i, obj.material.color);
+      obj.material.dispose();
+      world.remove(obj);
+    });
+    world.add(batch);
+  }
+}
 function reset() {
-  world.traverse((o) => o.material?.dispose());
+  world.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    o.material?.dispose();
+  });
   world.clear();
   trees = [];
   lights = [];
   ripples = [];
   win = 0;
   goal = null;
+  if (night) seed = nextSeed(seed);
+  rand = makeRandom(seed);
   night++;
-  weather = pick(climates.filter((c) => c !== weather));
+  weather = climates[seed & 3];
   sun.color.set(weather.sky);
   pos.set(-4, 0, -4);
   const box = (...a) => mesh(world, ...a);
   for (const side of [-1, 1]) {
     box(0, -0.5, side * 9, 48, 1, 14, 0x566078);
     for (let x = -22; x <= 22; x += 4) {
-      const h = side > 0 ? 1 : 3 + rand() * 4,
+      if (side > 0) {
+        // Cargo piers, mooring lamps and skiffs along the south bank.
+        for (let i = 0; i < 16; i++)
+          box(
+            x - 1.875 + i * 0.25,
+            0.015,
+            12,
+            0.235,
+            0.05,
+            8,
+            pick([0x70494a, 0x825949, 0x925b48]),
+          );
+        for (const dx of [-1.8, 1.8]) {
+          box(x + dx, 0.38, 15.8, 0.19, 1.45, 0.19, 0x473036, round);
+          box(x + dx, 1.2, 15.8, 0.21, 0.36, 0.21, 0xffc466, round, false);
+        }
+        if (rand() < 0.55) {
+          for (let i = 0; i < 4; i++) {
+            const a = x + (i % 2),
+              b = 10 + Math.floor(i / 2);
+            box(a, 0.52, b, 0.95, 0.95, 0.95, 0xa96637);
+            for (const dx of [-0.31, 0.31])
+              box(a + dx, 0.54, b, 0.07, 1, 0.97, 0x3a2a35);
+          }
+        } else {
+          for (let i = 0; i < 7; i++) {
+            const w = 1.6 - 0.12 * (i - 3) ** 2;
+            box(x, 0.07, 16.5 + i * 0.58, w, 0.5, 0.6, 0x9c5940);
+            box(x, 0.32, 16.5 + i * 0.58, w * 0.75, 0.06, 0.58, 0x442a31);
+          }
+          box(x, 0.93, 18.3, 0.09, 1.7, 0.09, 0xffc573);
+          box(x + 0.38, 1.4, 18.3, 0.72, 0.47, 0.1, 0xe05436);
+        }
+        continue;
+      }
+      const h = 3 + rand() * 4,
         z = side * 12;
       box(
         x,
@@ -105,9 +207,9 @@ function reset() {
         5,
         pick([0x68536a, 0x45607a, 0x874753, 0x427578]),
       );
-      for (let j = 0; j < (side > 0 ? 0 : 5); j++)
+      for (let j = 0; j < 5; j++)
         box(x, h + j * 0.34, z, 4.1, 0.38, 5.8 - j, 0x263752);
-      if (side < 0) box(x + 1, h + 1.5, z, 0.6, 3, 0.65, 0x4e475b);
+      box(x + 1, h + 1.5, z, 0.6, 3, 0.65, 0x4e475b);
       for (let y = 1.4; y < h - 0.4; y += 2)
         for (const a of [-1, 1]) {
           const c = rand() < 0.8 ? 0xffbd62 : 0x406685;
@@ -115,7 +217,7 @@ function reset() {
           box(x + a, y, side * 9.38, 0.09, 1.5, 0.1, 0x34293e);
           box(x + a, y + 0.22, side * 9.38, 1, 0.09, 0.1, 0x34293e);
         }
-      if (side < 0 && rand() < 0.68) tree(x, side * 8.4);
+      if (rand() < 0.68) tree(x, side * 8.4);
     }
     for (let x = -23; x <= 23; x++)
       if (Math.abs(x) % 14 > 2 && Math.abs(x) % 14 < 12) {
@@ -131,6 +233,9 @@ function reset() {
       lights.push({ x, z, bulb, on: false });
     }
   }
+  // Vary which bridge the tour crosses without changing the two banks.
+  if (rand() < 0.5) lights.splice(0, 3, ...lights.slice(0, 3).reverse());
+  if (rand() < 0.5) lights.splice(3, 3, ...lights.slice(3).reverse());
   for (const x of [-14, 0, 14])
     for (let i = -8; i <= 8; i++)
       box(x, -0.09, i * 0.25, 4, 0.2, 0.235, i % 2 ? 0x98675a : 0xad8063);
@@ -146,6 +251,7 @@ function reset() {
         pick([0x398ba6, 0x87dad7, 0xffb666]),
       ),
     );
+  batchScenery();
 }
 reset();
 const dust = new T.BufferGeometry(),
@@ -181,9 +287,13 @@ $("build").onclick = () => {
     world.remove(old);
     old.traverse((o) => o.material?.dispose());
     trees.splice(trees.indexOf(old), 1);
-  } else if (trees.length < 25) trees.push(tree(pos.x, pos.z));
+  } else if (trees.length < 25)
+    trees.push(tree(pos.x, pos.z, Number($("seed").value)));
 };
 onkeydown = (e) => {
+  if (e.key.toLowerCase() === "h" && !e.repeat)
+    document.body.classList.toggle("clean");
+  if (e.target.tagName === "SELECT" && e.key.startsWith("Arrow")) return;
   if (/^(w|a|s|d|arrow(up|down|left|right))$/i.test(e.key)) {
     toggle(false);
     keys.add(e.key.toLowerCase());
@@ -201,6 +311,11 @@ function point(e) {
     },
     cam,
   );
+  const lamp = lights.find((l) => ray.intersectObject(l.bulb).length);
+  if (lamp) {
+    goal = new V(lamp.x, 0, lamp.z);
+    return;
+  }
   goal = ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0)), new V());
 }
 r.domElement.onpointerdown = point;
@@ -226,7 +341,7 @@ function walk(dt) {
       target.x = bridge(target.x);
       target.z = Math.sign(pos.z || 1) * 2.1;
     }
-    if (goal.distanceTo(pos) < 0.32) {
+    if (target.distanceTo(pos) < 0.32) {
       goal = null;
       return;
     }
@@ -262,7 +377,17 @@ function walk(dt) {
     if (Math.hypot(l.x - pos.x, l.z - pos.z) < 1.2) {
       l.on = true;
       l.bulb.material.color.set(0xff9035);
-      if (lights.every((o) => o.on)) win = clock;
+      if (lights.every((o) => o.on)) {
+        win = clock;
+        ending = trees.at(-1)?.userData.kind ?? seed % 3;
+        if (trees.length) {
+          seen |= 1 << ending;
+          try {
+            localStorage.setItem(journalKey, String(seen));
+          } catch {}
+          updateJournal();
+        }
+      }
     }
   if (win && clock - win > 5) reset();
 }
@@ -295,7 +420,7 @@ void main(){
  vec2 p=v*grid;
  vec3 c=texture2D(tex,(floor(p)+.5)/grid).rgb;
  float b=max(c.r,max(c.g,c.b));
- float id=floor(clamp(pow(b,.35)*14.,0.,15.));
+ float id=floor(clamp(sqrt(b)*15.,0.,15.));
  float ink=texture2D(atlas,(fract(p)+vec2(id,0.))/vec2(16.,1.)).a;
  gl_FragColor=vec4((c*(.29+ink*2.4)+.003)*(1.-.85*dot(v-.5,v-.5)),1.);
  #include <colorspace_fragment>
@@ -305,8 +430,12 @@ void main(){
 );
 function resize() {
   r.setSize(innerWidth, innerHeight);
-  rt.setSize(innerWidth, innerHeight);
-  uniforms.grid.value.set(innerWidth, innerHeight).divideScalar(near ? 10 : 5);
+
+  uniforms.grid.value
+    .set(innerWidth, innerHeight)
+    .divideScalar(near ? 10 : 5)
+    .ceil();
+  rt.setSize(uniforms.grid.value.x, uniforms.grid.value.y);
   const h = (near ? 4 : 10) * Math.max(1, (0.85 * innerHeight) / innerWidth);
   cam.top = h;
   cam.bottom = -h;
@@ -322,6 +451,13 @@ r.setAnimationLoop((ms) => {
   last = ms;
   clock += dt;
   walk(dt);
+  festival(trees, clock, win, pos, ending);
+  for (const t of trees) {
+    const dx = t.position.x - pos.x,
+      dz = t.position.z - pos.z;
+    const hide = dz > -0.6 && dz < 4.6 && Math.abs(dx - 0.23 * dz) < 1.55;
+    t.scale.multiplyScalar(hide ? 0.28 : 1);
+  }
   const nearest = lights
     .filter((l) => !l.on)
     .sort(
@@ -339,7 +475,8 @@ r.setAnimationLoop((ms) => {
           8
       ]
     : "✦";
-  $("build").disabled = Math.abs(pos.z) < 2.5;
+  $("build").disabled = !!win || Math.abs(pos.z) < 2.5;
+  $("seed").disabled = !!win;
   $("build").textContent = trees.some((t) => t.position.distanceTo(pos) < 1.3)
     ? "移除樹"
     : trees.length >= 25
@@ -372,10 +509,17 @@ r.setAnimationLoop((ms) => {
     lights.filter((l) => l.on).length +
     "/6";
   $("hint").textContent = win
-    ? "六燈齊明 ✦ 即將啟程"
+    ? blooms[ending].event +
+      (trees.length ? " ✦ 已收入夜景冊" : " ✦ 下次種樹收藏")
     : (auto ? "巡遊中 ・ 點地面接手" : "WASD 或點地面") +
       "　靠近青燈點亮它　" +
       arrow;
+  if (!win)
+    $("hint").textContent +=
+      " ｜ " +
+      (trees.length
+        ? "今夜 " + blooms[trees.at(-1).userData.kind].event
+        : "種樹決定結局");
   r.setRenderTarget(rt);
   r.render(scene, cam);
   r.setRenderTarget(null);
