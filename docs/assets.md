@@ -22,6 +22,8 @@
 | `public/assets/hdri/pine_attic_1k.hdr` | 暖色室內 HDRI 環境光（IBL） | [Poly Haven — `pine_attic`](https://polyhaven.com/a/pine_attic) | **CC0 1.0**（可商用、免署名） | 1,606 KB (1K HDR) | 透過 `PMREMGenerator` 預濾為環境貼圖 |
 | `src/scene/mugFactory.ts`、`proceduralMaps.ts` | 芥末黃釉面馬克杯、窗外台北 101 夕陽天際線、雙分割電腦螢幕貼圖 | 本專案原創程式化建置 | 專案自有 | — | 嚴格不使用概念圖當背景 |
 
+> 《貓貓存錢屋》未新增任何外部素材：貓頭與前掌取自 `cat_shorthair_opt.glb`、人手取自 `owner_woman.glb`（執行時切出並重新綁骨），房子、硬幣與音效皆為程式生成。
+
 > 資產自動化壓縮與校準腳本位於 `scripts/optimize-assets.mjs`（使用 `@gltf-transform` + `meshoptimizer` + `sharp`）。
 
 ---

@@ -1,0 +1,94 @@
+:root {
+  --ink: #2f2417;
+  --paper: #fffaf0;
+  --leaf: #4c8a06;
+  --tray: #d9430f;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #e6c98f;
+  color: var(--ink);
+  font-family: 'Zen Maru Gothic', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  font-weight: 700;
+}
+#bank-stage {
+  position: fixed;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.is-ready #bank-stage { opacity: 1; }
+#bank-stage canvas { display: block; }
+#bank-ui {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+#bank-ui a, #bank-ui button { pointer-events: auto; }
+.is-clean #bank-ui { display: none; }
+.cb-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.cb-pill, .cb-btn {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cb-pill { font-size: 14px; }
+.cb-stats {
+  display: flex;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.cb-stats b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.cb-hint {
+  margin: 12px auto 0;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  text-align: center;
+}
+.cb-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.cb-btn { font-size: 15px; }
+.cb-btn:disabled { opacity: 0.55; cursor: default; }
+.cb-auto[aria-pressed='true'] { background: var(--leaf); color: #fff; }
+.cb-push { background: var(--tray); color: #fff; }
+.cb-pill:focus-visible, .cb-btn:focus-visible { outline: 3px solid #1566d6; outline-offset: 2px; }
+@media (max-width: 480px) {
+  .cb-stats { gap: 9px; padding: 8px 10px; font-size: 12px; }
+  .cb-stats b { font-size: 15px; }
+  .cb-pill { padding: 0 10px; font-size: 13px; }
+}

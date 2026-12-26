@@ -23,7 +23,7 @@ export interface PortalPlayableGame extends PortalGameBase {
   coverImageTall?: string;
   /** Optional localStorage personal best key */
   bestStorageKey?: string;
-  scoreUnit?: 'twd' | 'bites' | 'seconds';
+  scoreUnit?: 'twd' | 'bites' | 'seconds' | 'levels';
   copy: Record<
     PortalLocale,
     {
@@ -52,6 +52,69 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  * Modeled after kumao.app: concrete, warm, funny copy — zero AI hype!
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
+  {
+    id: 'bubble-rush',
+    status: 'playable',
+    size: 'half',
+    route: 'games/bubble-rush/',
+    coverImage: 'portal/thumb-bubble.jpg',
+    bestStorageKey: 'pawty_best_bubble',
+    scoreUnit: 'levels',
+    copy: {
+      'zh-TW': {
+        title: '啵啵快手機',
+        description:
+          '亮哪顆按哪顆！十顆矽膠泡泡、七種玩法，每一關燈型都重新洗牌。每次進場都換一間房子和一台新配色的機器，老厝、和室、太空艙、鬼屋都有。想放空也能切紓壓模式，或讓它自己一直玩。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '時間條歸零前，把亮著的泡泡全部按掉；手機直接點，鍵盤用 W E R／A S D F／Z X C 對應十顆泡泡。',
+          '有 ✕ 的是地雷不要按，有兩個點的要按兩次，記憶燈會先亮再熄，憑印象按。',
+          '挑戰模式有三顆心，每十關一個魔王，打贏補回一顆。',
+        ],
+        tip: '連擊 15、35、70 下分別是 2、3、5 倍分數，寧可慢一點也不要按錯！',
+      },
+      en: {
+        title: 'Pop Rush',
+        description:
+          'If it lights up, pop it! Ten squishy bubbles, seven level types, and a freshly shuffled pattern every level. Every visit opens in a different house with a new machine in new colours. Play it, chill with it, or let it play itself.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Pop every lit bubble before the bar runs out. Tap, or use W E R / A S D F / Z X C for the ten bubbles.',
+          'Never pop an ✕. Two dots means pop it twice. Memory lights go dark first, so press from memory.',
+          'Challenge mode gives you three hearts, with a boss every ten levels that restores one.',
+        ],
+        tip: 'Combos of 15, 35, and 70 multiply points by 2, 3, and 5. Clean beats fast!',
+      },
+      ja: {
+        title: 'ぷちぷちラッシュ',
+        description:
+          '光ったら押す！10個のぷにぷにバブルと7種類の遊び方。毎レベル配置がシャッフルされ、遊ぶたびに違う家と新しい色のマシンが登場します。のんびりモードや自動プレイも。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          'タイムバーがなくなる前に、光ったバブルを全部押します。タップ、または W E R／A S D F／Z X C キーで操作。',
+          '✕ は押さないこと。点が2つなら2回押し。記憶ライトは消えてから思い出して押します。',
+          'チャレンジはハート3つ。10レベルごとのボスに勝つと1つ回復します。',
+        ],
+        tip: '15・35・70コンボで得点が2・3・5倍。速さより正確さが大事！',
+      },
+      ko: {
+        title: '뽁뽁 러시',
+        description:
+          '불이 켜지면 눌러요! 말랑한 버블 10개와 7가지 방식, 매 단계 새로 섞이는 패턴. 들어올 때마다 다른 집과 새로운 색의 기계가 나옵니다. 힐링 모드와 자동 플레이도 있어요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '시간 막대가 끝나기 전에 켜진 버블을 모두 누르세요. 터치하거나 W E R / A S D F / Z X C 키를 사용합니다.',
+          '✕ 표시는 누르면 안 됩니다. 점 두 개는 두 번, 기억 불빛은 꺼진 뒤 외워서 누르세요.',
+          '도전 모드는 하트 3개, 10단계마다 나오는 보스를 이기면 하나 회복합니다.',
+        ],
+        tip: '15·35·70 콤보에서 점수가 2·3·5배! 빠르기보다 정확하게 누르세요.',
+      },
+    },
+  },
   {
     id: 'mrt-dash',
     status: 'playable',
@@ -299,6 +362,130 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '수업 끝나는 종이 울릴 때까지 버티면 완벽하게 성공!',
         ],
         tip: '감자칩은 소리가 크니까 짧게 끊어서 야금야금 먹는 게 핵심입니다!',
+      },
+    },
+  },
+  {
+    id: 'cat-bank',
+    status: 'playable',
+    size: 'half',
+    route: 'games/cat-bank/',
+    coverImage: 'portal/thumb-catbank.jpg',
+    copy: {
+      'zh-TW': {
+        title: '貓貓存錢屋',
+        description:
+          '放一枚硬幣在按鈕上，門就彈開、貓掌伸出來把錢拖進屋。不小心放了兩枚會卡在門口，得伸手戳進去。每一輪都不太一樣，可以一直看下去。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '預設會自動循環播放，放著看就好。',
+          '關掉自動循環後，點畫面或按空白鍵投幣，也可以故意投 2 枚。',
+          '兩枚卡在門口時，再點畫面伸手戳，有時要戳兩三下才會通。',
+        ],
+        tip: '直播當背景時，網址後面加上 ?clean=1 就會隱藏所有按鈕。',
+      },
+      en: {
+        title: 'Kitty Coin Bank',
+        description:
+          'Set a coin on the button, the doors pop open, and a paw drags it inside. Drop two by accident and they jam in the doorway until you poke them through. No two rounds play out quite the same.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'It loops on its own by default, so you can just watch.',
+          'Turn auto-loop off to feed coins yourself with a click or Spacebar, one or two at a time.',
+          'When two coins jam, click again to poke them in. It can take two or three tries.',
+        ],
+        tip: 'Streaming it as a background? Add ?clean=1 to the URL to hide every button.',
+      },
+      ja: {
+        title: 'にゃんこ貯金ハウス',
+        description:
+          'ボタンにコインを置くと扉が開き、猫の手が出てきて引きずり込みます。うっかり2枚置くと入口で詰まるので、指で押し込んであげましょう。毎回少しずつ動きが変わります。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '最初は自動ループ。眺めているだけで大丈夫です。',
+          '自動ループを切ると、クリックかスペースキーでコインを置けます。わざと2枚置くことも。',
+          '2枚詰まったら、もう一度クリックして指で押し込みます。2〜3回かかることもあります。',
+        ],
+        tip: '配信の背景に使うときは、URLの末尾に ?clean=1 を付けるとボタンが全部消えます。',
+      },
+      ko: {
+        title: '냥이 저금통 하우스',
+        description:
+          '버튼 위에 동전을 올리면 문이 열리고 고양이 발이 나와 끌고 들어갑니다. 실수로 두 개를 올리면 문 앞에 걸리니 손가락으로 밀어 넣어 주세요. 매번 움직임이 조금씩 달라요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '기본은 자동 반복이라 그냥 보고만 있어도 됩니다.',
+          '자동 반복을 끄면 클릭이나 스페이스바로 직접 동전을 넣고, 일부러 두 개를 넣을 수도 있어요.',
+          '두 개가 걸리면 다시 클릭해 밀어 넣으세요. 두세 번 찔러야 할 때도 있어요.',
+        ],
+        tip: '방송 배경으로 쓸 때는 주소 끝에 ?clean=1 을 붙이면 버튼이 모두 사라집니다.',
+      },
+    },
+  },
+  {
+    id: 'ring-sort',
+    status: 'playable',
+    size: 'half',
+    route: 'games/ring-sort/',
+    coverImage: 'portal/thumb-ring.jpg',
+    bestStorageKey: 'pawty_best_ring',
+    scoreUnit: 'levels',
+    copy: {
+      'zh-TW': {
+        title: '疊環大師',
+        description:
+          '把混在一起的彩色木環一顆顆分色疊好，叩、叩、叩超紓壓！每關配色、環形、燈光都隨機洗牌而且保證有解，還能讓 AI 自動播放，當直播待機畫面掛整晚。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '點一根桿拿起最上面的同色木環，再點另一根桿放下；鍵盤也能直接按桿子號碼。',
+          '只能放到空桿，或最上面是同色、而且還有空位的桿。',
+          '每種顏色各疊滿一整根就過關，卡住時可以復原、看提示，或加一根桿。',
+        ],
+        tip: '直播時讓聊天室喊「2 到 5」，你照著按數字鍵就好；網址加上 ?auto=1&ui=0 就是純淨的自動播放背景。',
+      },
+      en: {
+        title: 'Ring Stack Master',
+        description:
+          'Sort glossy wooden rings onto pegs, one satisfying clack at a time. Every level reshuffles colours, ring shapes, and lighting, and is always solvable. Or let the AI play all night as your stream’s idle screen.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Tap a peg to lift its top matching rings, then tap another peg to drop them. Number keys work too.',
+          'Rings only go on an empty peg, or on the same colour with room to spare.',
+          'Fill one whole peg per colour to clear the level. Stuck? Undo, take a hint, or add a peg.',
+        ],
+        tip: 'Let chat call out “2 to 5” and just press the numbers. Add ?auto=1&ui=0 to the URL for a clean auto-play background.',
+      },
+      ja: {
+        title: 'リング積みマスター',
+        description:
+          'ツヤツヤの木のリングを色ごとに積み分ける、コツコツ音が気持ちいいパズル。色・形・照明は毎回ランダムで、必ず解けます。AIの自動プレイを配信の待機画面にするのもおすすめ。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '棒をタップして一番上の同色リングを持ち上げ、別の棒をタップして置きます。数字キーでも操作できます。',
+          '置けるのは空の棒か、一番上が同じ色で空きのある棒だけです。',
+          '各色を1本ずつ満杯にすればクリア。詰まったら「元に戻す」「ヒント」「棒を追加」を使いましょう。',
+        ],
+        tip: '配信ではコメントに「2から5」と指示してもらい、数字キーを押すだけ。URLに ?auto=1&ui=0 を付けると自動プレイ背景になります。',
+      },
+      ko: {
+        title: '링 쌓기 마스터',
+        description:
+          '반짝이는 나무 링을 색깔별로 나눠 쌓는, 딸깍 소리가 기분 좋은 퍼즐! 색상·모양·조명이 매번 무작위로 바뀌고 반드시 풀 수 있어요. AI 자동 플레이를 방송 대기 화면으로 틀어 둘 수도 있습니다.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '기둥을 눌러 맨 위의 같은 색 링을 들고, 다른 기둥을 눌러 내려놓으세요. 숫자 키로도 됩니다.',
+          '빈 기둥이나, 맨 위가 같은 색이고 자리가 남은 기둥에만 놓을 수 있어요.',
+          '색마다 기둥 하나를 가득 채우면 클리어. 막히면 되돌리기, 힌트, 기둥 추가를 쓰세요.',
+        ],
+        tip: '방송에서 채팅으로 “2에서 5”라고 받아 숫자 키만 누르세요. 주소에 ?auto=1&ui=0을 붙이면 깔끔한 자동 플레이 배경이 됩니다.',
       },
     },
   },
