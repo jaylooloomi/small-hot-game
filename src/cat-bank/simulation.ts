@@ -22,6 +22,12 @@ export interface BankStats {
 const REFILL_AT = 5;
 const REFILL_TIME = 1.7;
 
+const PINCH_TIME = 0.6;
+/** 門開到多少算安全、多少算完美 */
+export const GOOD_OPEN = 0.5;
+export const PERFECT_OPEN = 0.9;
+export type PokeResult = 'pinch' | 'good' | 'perfect';
+
 export type BankPhase = 'idle' | 'playing' | 'stuck';
 
 /**
@@ -34,6 +40,12 @@ export class CatBankSimulation {
   pile: CoinRest[] = [];
   /** 補幣動畫經過秒數；大於 REFILL_TIME 代表已落定 */
   refillAge = 0;
+  /** 演出倍速；門的開合時機不受影響，反應難度才不會跟著亂跳 */
+  speed = 1;
+  /** 挑戰模式：戳的時機會影響成敗 */
+  skill = false;
+  /** 玩家預先點好的下一枚 */
+  nextPick: CoinRest | null = null;
 
   private rng: SeededRng;
   private cycle: Cycle | null = null;
@@ -46,6 +58,8 @@ export class CatBankSimulation {
   private bag: (1 | 2)[] = [1, 2, 1];
   private queue: BankEvent[] = [];
   private queued: 1 | 2 | null = null;
+  private swallowed: CoinKind[] = [];
+  private pinchLeft = 0;
 
   constructor(seed: number) {
     this.rng = new SeededRng(seed);
@@ -68,15 +82,67 @@ export class CatBankSimulation {
 
   /** 玩家動作：待機時投幣、卡住時伸手推。回傳是否有作用。 */
   act(coins?: 1 | 2): boolean {
-    if (this.waiting) {
-      this.passGate();
-      return true;
+    if (this.waiting) return this.poke() !== null;
+    return !this.cycle && !this.queued && this.feed(coins ?? this.nextCoins());
+  }
+
+  /** 餵硬幣。演出中也能先點好下一枚（只留一格，後點的蓋掉先點的）。 */
+  feed(coins: 1 | 2, pick: CoinRest | null = null): boolean {
+    if (pick && !(this.pile.includes(pick) && this.isFree(pick))) return false;
+    this.queued = coins;
+    this.nextPick = pick;
+    return true;
+  }
+
+  /** 卡住時戳一下。只有挑戰模式會失敗：門正在關就會夾到手。 */
+  poke(): PokeResult | null {
+    if (!this.waiting || this.pinchLeft > 0) return null;
+    const open = this.doorOpenness;
+    if (this.skill && open < GOOD_OPEN) {
+      this.pinchLeft = PINCH_TIME;
+      return 'pinch';
     }
-    if (!this.cycle && !this.queued) {
-      this.queued = coins ?? this.nextCoins();
-      return true;
-    }
-    return false;
+    this.passGate();
+    return this.skill && open >= PERFECT_OPEN ? 'perfect' : 'good';
+  }
+
+  /** 0 = 門夾緊、1 = 全開。每卡一次開合就快一點。 */
+  get doorOpenness(): number {
+    const hz = Math.min(1.15, 0.6 + this.stats.jams * 0.05);
+    return 0.5 - 0.5 * Math.cos(this.waited * hz * Math.PI * 2);
+  }
+
+  /** 夾到手的動畫進度 0..1，沒有夾到時為 0 */
+  get pinch(): number {
+    return this.pinchLeft > 0 ? 1 - this.pinchLeft / PINCH_TIME : 0;
+  }
+
+  /** 挑戰模式卡住、還沒戳之前，門會自己一開一合 */
+  get doorSwinging(): boolean {
+    return this.skill && this.waiting;
+  }
+
+  /** 清空進度重新開始（進出挑戰模式用） */
+  reset(): void {
+    this.cycle = null;
+    this.waiting = false;
+    this.pinchLeft = 0;
+    this.queued = this.nextPick = null;
+    this.queue = [];
+    this.swallowed = [];
+    this.idleLeft = 0.5;
+    Object.assign(this.stats, { eaten: 0, jams: 0, cycles: 0 });
+    this.refill();
+  }
+
+  cancelQueued(): void {
+    this.queued = this.nextPick = null;
+  }
+
+  drainSwallowed(): CoinKind[] {
+    const s = this.swallowed;
+    this.swallowed = [];
+    return s;
   }
 
   step(dt: number): void {
@@ -90,7 +156,7 @@ export class CatBankSimulation {
   }
 
   private tick(dt: number): void {
-    this.refillAge += dt;
+    this.refillAge += dt * this.speed;
     if (!this.cycle) {
       this.idleLeft -= dt;
       if (!this.settled) return;
@@ -101,10 +167,16 @@ export class CatBankSimulation {
     const c = this.cycle;
     if (this.waiting) {
       this.waited += dt;
+      if (this.pinchLeft > 0) {
+        this.pinchLeft -= dt;
+        // 收手後從「門剛關上」重新算，不會一恢復就又能亂按中
+        if (this.pinchLeft <= 0) this.waited = 0;
+        return;
+      }
       if (!this.auto || this.waited < c.gates[this.gateIdx].autoDelay) return;
       this.passGate();
     }
-    let next = this.clock + dt;
+    let next = this.clock + dt * this.speed;
     const gate = c.gates[this.gateIdx];
     if (gate && next >= gate.t) {
       next = gate.t;
@@ -113,8 +185,11 @@ export class CatBankSimulation {
     }
     this.clock = next;
     while (this.eventIdx < c.events.length && c.events[this.eventIdx].t <= this.clock) {
-      const name = c.events[this.eventIdx++].name;
-      if (name === 'clink') this.stats.eaten++;
+      const { name, coin } = c.events[this.eventIdx++];
+      if (name === 'clink') {
+        this.stats.eaten++;
+        this.swallowed.push(c.coinKinds[coin ?? 0]);
+      }
       if (name === 'jam') this.stats.jams++;
       this.queue.push(name);
     }
@@ -127,10 +202,10 @@ export class CatBankSimulation {
   }
 
   private start(coins: 1 | 2): void {
-    this.queued = null;
-    const picks = [this.takeTop()];
+    const picks = [this.nextPick ? this.take(this.nextPick) : this.takeTop()];
+    this.queued = this.nextPick = null;
     if (coins === 2) picks.push(this.takeNearest(picks[0]));
-    this.cycle = buildCycle(this.rng, createPlan(this.rng, coins), picks);
+    this.cycle = buildCycle(this.rng, createPlan(this.rng, coins, this.skill), picks);
     this.clock = 0;
     this.gateIdx = 0;
     this.eventIdx = 0;
@@ -153,22 +228,24 @@ export class CatBankSimulation {
     return this.bag.pop()!;
   }
 
+  private take(pick: CoinRest): CoinRest {
+    this.pile.splice(this.pile.indexOf(pick), 1);
+    return pick;
+  }
+
   /** 只拿最上層的硬幣，才不會從底下抽走一枚、讓上面的浮空 */
   private takeTop(): CoinRest {
     const free = this.pile.filter((p) => this.isFree(p));
-    const pick = free[this.rng.int(0, free.length - 1)];
-    this.pile.splice(this.pile.indexOf(pick), 1);
-    return pick;
+    return this.take(free[this.rng.int(0, free.length - 1)]);
   }
 
   private takeNearest(to: CoinRest): CoinRest {
     const d = (p: CoinRest): number => Math.hypot(p.x - to.x, p.z - to.z);
-    const pick = this.pile.filter((p) => this.isFree(p)).reduce((m, p) => (d(p) < d(m) ? p : m));
-    this.pile.splice(this.pile.indexOf(pick), 1);
-    return pick;
+    return this.take(this.pile.filter((p) => this.isFree(p)).reduce((m, p) => (d(p) < d(m) ? p : m)));
   }
 
-  private isFree(p: CoinRest): boolean {
+  /** 上面沒有壓著別的硬幣，才拿得起來 */
+  isFree(p: CoinRest): boolean {
     return !this.pile.some(
       (q) => q !== p && q.y > p.y + COIN_H * 0.5 && Math.hypot(q.x - p.x, q.z - p.z) < COIN_R * 2
     );
@@ -177,6 +254,7 @@ export class CatBankSimulation {
   /** 補滿桌上的錢堆：隨機散落，重疊的就往上疊一層 */
   private refill(): void {
     this.refillAge = 0;
+    this.queued = this.nextPick = null;
     this.pile = [];
     // 試太多次就放寬堆疊高度，保證一定補得滿、不會無窮迴圈
     for (let tries = 0; this.pile.length < PILE_CAPACITY; tries++) {
@@ -190,7 +268,8 @@ export class CatBankSimulation {
       }
       if (y > COIN_H * (3 + tries / 100)) continue;
       const k = this.rng.next();
-      const kind: CoinKind = k < 0.62 ? 'silver' : k < 0.88 ? 'gold' : 'copper';
+      // 第一枚最先落下、最容易被壓在底下：每堆恰好一枚幸運幣
+      const kind: CoinKind = this.pile.length === 0 ? 'lucky' : k < 0.62 ? 'silver' : k < 0.88 ? 'gold' : 'copper';
       this.pile.push({ x, y, z, rx: 0, ry: this.rng.range(0, Math.PI * 2), rz: 0, kind });
     }
   }
