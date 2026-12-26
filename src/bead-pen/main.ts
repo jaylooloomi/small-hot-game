@@ -380,6 +380,34 @@ let live = false;
 let hostStage: 'drawing' | 'holding' | 'revealing' | 'answer' = 'drawing';
 let liveNumber = 0;
 const host = $('host') as HTMLButtonElement;
+const autoHost = $('autoHost');
+let automatic = new URLSearchParams(location.search).get('auto') === '1';
+let countdown = 0;
+function showHosting() {
+  autoHost.textContent = automatic ? '自動主持 開' : '自動主持 關';
+  autoHost.setAttribute('aria-pressed', String(automatic));
+  autoHost.classList.toggle('active', automatic);
+}
+showHosting();
+autoHost.onclick = () => {
+  automatic = !automatic;
+  countdown = 0;
+  showHosting();
+  if (hostStage === 'holding' || hostStage === 'answer') updateCue();
+};
+function updateCue() {
+  const guessing = hostStage === 'holding';
+  const prompt = guessing
+    ? '留言猜 1、2、3'
+    : '答案是' + names[questions[round].answer];
+  const left = Math.ceil((guessing ? 10 : 4) - countdown);
+  const cue = automatic ? ` · ${left} 秒${guessing ? '揭曉' : '換題'}` : '';
+  const message = `第 ${liveNumber} 題 · ${prompt}${cue}`;
+  if ($('message').textContent !== message) {
+    $('message').textContent = message;
+    needsRender = true;
+  }
+}
 function nextLive() {
   if (++round === questions.length) {
     const previous = questions[round - 1].answer;
@@ -394,6 +422,7 @@ host.onclick = () => {
     return;
   }
   hostStage = 'revealing';
+  needsRender = true;
   host.disabled = true;
   host.textContent = '完成中';
   $('message').textContent = '答案即將揭曉…';
@@ -490,9 +519,9 @@ function reveal() {
     `${bonus ? '猜對了 +' + bonus : pick < 0 ? '時間到' : '差一點'} · ${names[answer]} · 共 ${score} 分`;
   progress.value = 1;
   if (live) {
-    $('message').textContent =
-      '第 ' + liveNumber + ' 題 · 答案是' + names[answer];
     hostStage = 'answer';
+    countdown = 0;
+    updateCue();
     host.disabled = false;
     host.textContent = '下一題';
   }
@@ -560,6 +589,18 @@ let contactId = -1;
 let contactHeight = 0;
 function advance(dt: number) {
   if (finished) return;
+  if (
+    live &&
+    automatic &&
+    (hostStage === 'holding' || hostStage === 'answer')
+  ) {
+    countdown += dt;
+    if (countdown >= (hostStage === 'holding' ? 10 : 4)) {
+      host.click();
+      return;
+    }
+    updateCue();
+  }
   if (live && hostStage === 'holding') return;
   if (live && hostStage === 'answer' && !wait) return;
   if (wait > 0) {
@@ -596,7 +637,8 @@ function advance(dt: number) {
     if (questionTime + dt >= holdAt) {
       hostStage = 'holding';
       needsRender = true;
-      $('message').textContent = '第 ' + liveNumber + ' 題 · 留言猜 1、2、3';
+      countdown = 0;
+      updateCue();
     }
   } else if (live && hostStage === 'revealing') dt *= 4;
   else if (playing && !live && pick !== -1) dt *= 3;
@@ -723,6 +765,7 @@ function mode(hand: boolean, pause = false) {
   canvas.tabIndex = hand ? 0 : -1;
   $('tools').classList.toggle('manual', hand);
   $('live').hidden = hand || playing || quizPreview;
+  autoHost.hidden = !live;
   $('redo').hidden = !hand;
   if (!hand) redoStack.length = 0;
   if (hand) contactId = -1;

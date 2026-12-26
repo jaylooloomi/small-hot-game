@@ -188,6 +188,22 @@
     #answers button:disabled {
       cursor: default;
     }
+    @media (max-width: 540px) {
+      .audience #line {
+        flex-wrap: nowrap;
+      }
+      .audience #message {
+        flex: 1;
+        min-height: 2.6em;
+        line-height: 1.3;
+        display: grid;
+        align-items: center;
+        text-wrap: balance;
+      }
+      .audience #host {
+        min-width: 4.8em;
+      }
+    }
     @media (max-width: 420px) {
       #line #message {
         font-size: 12px;
@@ -366,6 +382,14 @@
     >
     <nav aria-label="直播及顯示">
       <button id="live">直播猜圖</button>
+      <button
+        id="autoHost"
+        hidden
+        aria-pressed="false"
+        title="停筆後等 10 秒揭曉，展示答案 4 秒再換題"
+      >
+        自動主持 關
+      </button>
       <button id="project" title="開啟另一個視窗，只顯示珠板與直播題目">
         觀眾窗
       </button>
