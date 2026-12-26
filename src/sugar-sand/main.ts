@@ -1,3 +1,4 @@
+import { decode, encode, maxBytes } from './artwork';
 import { afterDragTap } from './tap';
 import { menu, recipe } from './recipes';
 import { Sketch } from './sketch';
@@ -187,10 +188,46 @@ function drawStatus() {
 const examples = el<HTMLSelectElement>('#examples');
 menu.forEach((name, i) => examples.add(new Option(name, String(i))));
 examples.add(new Option('甜點輪播', '-1'));
+const fileInput = document.createElement('input');
+fileInput.type = 'file';
+fileInput.accept = '.json,application/json';
+fileInput.onchange = async () => {
+  const file = fileInput.files?.[0];
+  fileInput.value = '';
+  if (!file || mode !== 'draw' || sketch.active) return;
+  const original = sketch.lines;
+  try {
+    if (file.size > maxBytes) throw Error('File too large');
+    const lines = decode(await file.text());
+    if (mode !== 'draw' || sketch.active || original !== sketch.lines) return;
+    sketch.commit(lines);
+    sketch.redraw(sand);
+    settle = 24;
+    drawStatus();
+    output.textContent = '已開啟 · 可按復原回到上一幅';
+  } catch {
+    if (mode === 'draw' && original === sketch.lines)
+      output.textContent = '無法開啟，請選擇有效的作品檔';
+  }
+};
 examples.onchange = () => {
-  const index = Number(examples.value);
+  const action = examples.value;
+  const index = Number(action);
   examples.value = '';
   if (sketch.active || mode !== 'draw') return;
+  if (action === 'import') return fileInput.click();
+  if (action === 'export') {
+    if (!sketch.lines.length) {
+      output.textContent = '先畫一筆或選擇甜點範本';
+      return;
+    }
+    const link = document.createElement('a');
+    link.download = 'sugar-' + Date.now() + '.sugar.json';
+    link.href = URL.createObjectURL(new Blob([encode(sketch.lines)], { type: 'application/json' }));
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    return;
+  }
   if (index === -1) {
     showSweets();
     return;
