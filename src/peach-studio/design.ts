@@ -1,6 +1,20 @@
 export type Point = { x: number; y: number };
 export type Slot = Point & { r: number };
 
+// Deal every design before repeating, including across the refill boundary.
+export function stickerDeck(pack: number, count: number) {
+  const kinds: number[] = [];
+  while (kinds.length < count) {
+    const bag = Array.from({ length: 8 }, (_, i) => pack * 8 + i);
+    while (bag.length && kinds.length < count) {
+      let index = Math.floor(Math.random() * bag.length);
+      if (bag[index] === kinds.at(-1)) index = (index + 1) % bag.length;
+      kinds.push(...bag.splice(index, 1));
+    }
+  }
+  return kinds;
+}
+
 export function layout(style: number): Slot[] {
   const slots: Slot[] = [{ x: 460, y: 140, r: 95 }];
   if (style === 1) {

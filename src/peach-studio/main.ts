@@ -13,6 +13,7 @@ import {
   bladeTilt,
   bubblePosition,
   layout,
+  stickerDeck,
   onSurface,
   pushFilm,
   type Point,
@@ -305,7 +306,36 @@ const names = [
   '星星',
   '蝴蝶結',
   '雲朵',
+  '小鯨魚',
+  '水母',
+  '珍珠貝',
+  '小丑魚',
+  '海龜',
+  '螃蟹',
+  '救生圈',
+  '帆船',
+  '冰淇淋',
+  '甜甜圈',
+  '杯子蛋糕',
+  '馬卡龍',
+  '巧克力餅乾',
+  '珍奶',
+  '糖果',
+  '草莓',
 ];
+const packs = document.querySelectorAll<HTMLButtonElement>('#packs button');
+let pack = 0;
+const lastPack = [-1, -1, -1];
+packs.forEach(
+  (button, index) =>
+    (button.onclick = () => {
+      if (pointer !== undefined || collage.moving || pack === index) return;
+      pack = index;
+      choice = pack * 8;
+      controls();
+      update();
+    }),
+);
 let style = 0,
   lacquer: CanvasGradient;
 type Action = {
@@ -325,7 +355,13 @@ function resize() {
   workbench.invalidate();
   const landscape = innerHeight <= 510 && innerWidth > innerHeight;
   const top = landscape ? 8 : 78,
-    bottom = landscape ? 8 : manual && !finished && mode !== 1 ? 174 : 112;
+    bottom = landscape
+      ? 8
+      : manual && !finished && mode !== 1
+        ? mode === 0
+          ? 224
+          : 174
+        : 112;
   center = (innerHeight + top - bottom) / (2 * innerHeight);
   span = Math.max(
     1730,
@@ -485,12 +521,17 @@ function reset() {
   background();
   if (mode === 2) naturalNail(base);
   style = (style + pick([1, 2])) % 3;
-  const motif = Math.floor(random(8));
-  pieces = layout(style).map(({ x, y, r }, i) => ({
+  pack = pick([0, 1, 2].filter((i) => i !== lastPack[mode]));
+  lastPack[mode] = pack;
+  const offset = pack * 8;
+  if (mode === 0) choice = offset;
+  const slots = layout(style);
+  const deck = stickerDeck(pack, slots.length);
+  pieces = slots.map(({ x, y, r }, i) => ({
     x: x + random(18) - 9,
     y: y + random(22) - 11,
     r: r * (0.94 + random(0.11)),
-    k: i % 3 === 0 ? motif : Math.floor(random(8)),
+    k: deck[i],
     a: random(0.76) - 0.38,
   }));
   lacquer = base.createLinearGradient(120, 200, 480, 1000);
@@ -505,12 +546,12 @@ function reset() {
     k: 0,
   }));
   if (mode === 1) {
-    stamp(base, { x: 300, y: 575, k: pick([0, 1, 2, 5, 7]), r: 219, a: -0.1 });
+    stamp(base, { x: 300, y: 575, k: deck[0], r: 209, a: -0.1 });
     for (let i = 0; i < 8; i++)
       stamp(base, {
         x: 85 + (i % 4) * 143,
         y: i < 4 ? 215 : 958,
-        k: i,
+        k: offset + i,
         r: 51,
         a: random(0.6) - 0.3,
       });
@@ -531,6 +572,10 @@ function reset() {
   controls();
 }
 function controls() {
+  el('packs').hidden = mode !== 0 || !manual || finished;
+  packs.forEach((button, i) =>
+    button.setAttribute('aria-pressed', String(pack === i)),
+  );
   el('compare').textContent = reference ? '看 A/B' : '留作 A';
   el('finish').textContent = reference ? '完成 B' : '完成';
   el('compare').title = reference
@@ -559,24 +604,25 @@ function controls() {
       for (let i = 0; i < 8; i++) {
         const swatch = surface(100, 100),
           button = document.createElement('button');
-        if (mode === 0) sticker(swatch, 50, 50, 35, 0, i, p);
+        const kind = mode === 0 ? pack * 8 + i : i;
+        if (mode === 0) sticker(swatch, 50, 50, 35, 0, kind, p);
         else dot(swatch, 50, 50, 39, colors[i]);
         button.setAttribute(
           'aria-label',
           mode === 0
-            ? names[i]
+            ? names[kind]
             : ['莓紅', '珊瑚', '奶黃', '薄荷', '晴藍', '紫藤', '葡萄', '奶白'][
                 i
               ],
         );
-        button.setAttribute('aria-pressed', String(choice === i));
+        button.setAttribute('aria-pressed', String(choice === kind));
         button.append(swatch.canvas);
         button.onclick = () => {
-          choice = i;
+          choice = kind;
           for (const child of Array.from(tray.children))
             child.setAttribute('aria-pressed', String(child === button));
         };
-        if (mode === 0) bindSticker(button, i);
+        if (mode === 0) bindSticker(button, kind);
         tray.append(button);
       }
   }

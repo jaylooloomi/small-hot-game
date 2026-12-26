@@ -112,15 +112,17 @@
       [hidden] {
         display: none !important;
       }
+      #packs button,
       #finish-tools button {
         font-size: 13px;
         padding: 7px 12px;
       }
+      #packs button[aria-pressed='true'],
       #finish-tools button[aria-pressed='true'] {
         background: #a34351;
         color: white;
       }
-      body:has(#finish-tools:not([hidden])) #hint {
+      body:has(#packs:not([hidden]),#finish-tools:not([hidden])) #hint {
         display: none;
       }
       #tray {
@@ -270,7 +272,19 @@
           align-items: flex-end;
         }
         #tray {
-          max-height: 90vh;
+          gap: 1px;
+        }
+        #tray button {
+          width: min(40px, calc((100dvh - 41px) / 8));
+          height: min(40px, calc((100dvh - 41px) / 8));
+        }
+        #packs {
+          position: fixed;
+          left: 8px;
+          bottom: 12px;
+        }
+        #case-tools button {
+          padding: 7px 6px;
         }
         #hint {
           display: none;
@@ -293,6 +307,9 @@
     </header>
     <footer>
       <div id="hint"></div>
+      <nav id="packs" hidden aria-label="貼紙系列">
+        <button>花園</button><button>海洋</button><button>甜點</button>
+      </nav>
       <nav id="case-tools" hidden aria-label="調整貼紙">
         <button data-edit="smaller" aria-label="縮小">－</button>
         <button data-edit="larger" aria-label="放大">＋</button>

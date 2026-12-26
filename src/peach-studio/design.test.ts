@@ -3,6 +3,7 @@ import {
   bladeTilt,
   bubblePosition,
   layout,
+  stickerDeck,
   nailWidth,
   touchesNail,
   onSurface,
@@ -10,6 +11,17 @@ import {
 } from './design';
 
 describe('Peach Studio', () => {
+  it('deals distinct designs from one pack without back-to-back repeats', () => {
+    for (const pack of [0, 1, 2]) {
+      const deck = stickerDeck(pack, 24);
+      expect(deck).toHaveLength(24);
+      expect(new Set(deck.slice(0, 8)).size).toBe(8);
+      deck.forEach((kind, i) => {
+        expect(Math.floor(kind / 8)).toBe(pack);
+        expect(kind).not.toBe(deck[i - 1]);
+      });
+    }
+  });
   it('matches the tapered gel surface and permits edge strokes', () => {
     expect(nailWidth(184)).toBe(0);
     expect(nailWidth(1016)).toBe(0);

@@ -65,12 +65,31 @@ async function run() {
       );
     }
     await tap('#make');
+    const labels = new Set();
+    for (let i = 0; i < 3; i++) {
+      await page.locator('#packs button').nth(i).tap();
+      for (const label of await page
+        .locator('#tray button')
+        .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label'))))
+        labels.add(label);
+    }
+    assert.equal(labels.size, 24);
     const sticker = page.locator('#tray button').nth(4);
     const box = await sticker.boundingBox();
     await drag(box.x + box.width / 2, box.y + box.height / 2, 180, 270);
     assert.equal(await sticker.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#preview').count(), 0);
     await tap('[data-edit=larger]');
+    await page.locator('#packs button').nth(1).tap();
+    await page.setViewportSize({ width: 568, height: 320 });
+    for (const button of await page
+      .locator('#tray button, #packs button, #case-tools button')
+      .all()) {
+      const rect = await button.boundingBox();
+      assert(rect && rect.y >= 0 && rect.y + rect.height <= 320);
+      if (await button.isEnabled()) await button.tap({ trial: true });
+    }
+    await page.setViewportSize(portrait);
     await drag(180, 270, 210, 344);
     await tap('[data-edit=remove]');
     assert(await page.isDisabled('#finish'));
