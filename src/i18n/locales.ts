@@ -44,6 +44,10 @@ export interface SkinLocaleCopy {
   itemsCountLabel: (n: number) => string;
   closeCallsLabel: (n: number) => string;
   percentileText: (pct: number) => string;
+  /** Shown instead of the percentile until the skin has real data (personal best only). */
+  personalBestText: (bestText: string) => string;
+  /** Share-copy phrase: real percentile when available, otherwise the personal best. */
+  shareProof: (pct: number | null, bestText: string) => string;
   countryAvgLabel: string;
   playAgain: string;
   saveCard: string;
@@ -53,7 +57,7 @@ export interface SkinLocaleCopy {
   noItemsText: string;
   bestLabel: string;
   switchSkinLabel: string;
-  shareTemplate: (scoreText: string, count: number, pct: number, escaped: boolean) => string;
+  shareTemplate: (scoreText: string, count: number, proof: string, escaped: boolean) => string;
   items: Record<string, string>;
   endings: Record<string, EndingCopy>;
   titles: Array<{ minScore: number; label: string }>;
@@ -102,6 +106,8 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       itemsCountLabel: (n) => `打破 ${n} 個物品`,
       closeCallsLabel: (n) => `千鈞一髮 ${n} 次`,
       percentileText: (pct) => `🌍 贏過 ${pct}% 的貓！`,
+      personalBestText: (best) => `🏆 個人最佳 ${best}`,
+      shareProof: (pct, best) => (pct === null ? `個人最佳 ${best}` : `贏過 ${pct}% 的貓`),
       countryAvgLabel: '各地貓平均',
       playAgain: '再來一次',
       saveCard: '下載戰績圖',
@@ -111,10 +117,10 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       noItemsText: '還沒推掉任何東西就露餡了…',
       bestLabel: '最高紀錄',
       switchSkinLabel: '切換試玩：上課偷吃（換皮範例）',
-      shareTemplate: (scoreText, count, pct, escaped) =>
+      shareTemplate: (scoreText, count, proof, escaped) =>
         escaped
-          ? `我造成 ${scoreText} 損失（打破 ${count} 個物品）還沒被抓，完美犯罪😼 贏過 ${pct}% 的貓，你呢？`
-          : `我造成 ${scoreText} 損失（打破 ${count} 個物品），最後被主人抓包了😼 贏過 ${pct}% 的貓，你家貓能拆多少？`,
+          ? `我造成 ${scoreText} 損失（打破 ${count} 個物品）還沒被抓，完美犯罪😼 ${proof}，你呢？`
+          : `我造成 ${scoreText} 損失（打破 ${count} 個物品），最後被主人抓包了😼 ${proof}，你家貓能拆多少？`,
       items: {
         eraser: '橡皮擦',
         pen: '原子筆',
@@ -214,6 +220,8 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       itemsCountLabel: (n) => `吃了 ${n} 份零食`,
       closeCallsLabel: (n) => `驚險閃過 ${n} 次`,
       percentileText: (pct) => `🌍 贏過 ${pct}% 的學生！`,
+      personalBestText: (best) => `🏆 個人最佳 ${best}`,
+      shareProof: (pct, best) => (pct === null ? `個人最佳 ${best}` : `贏過 ${pct}% 的學生`),
       countryAvgLabel: '各地學生平均',
       playAgain: '再偷吃一節',
       saveCard: '下載戰績圖',
@@ -223,10 +231,10 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       noItemsText: '一口都還沒吃到就被點名了…',
       bestLabel: '最高紀錄',
       switchSkinLabel: '切回第一款：喵的破壞王',
-      shareTemplate: (scoreText, _count, pct, escaped) =>
+      shareTemplate: (scoreText, _count, proof, escaped) =>
         escaped
-          ? `我在《上課偷吃零食》撐到下課，偷吃了 ${scoreText} 沒被抓！贏過 ${pct}% 的學生 🍪`
-          : `我在《上課偷吃零食》偷吃了 ${scoreText} 被老師抓包！贏過 ${pct}% 的學生 🍪`,
+          ? `我在《上課偷吃零食》撐到下課，偷吃了 ${scoreText} 沒被抓！${proof} 🍪`
+          : `我在《上課偷吃零食》偷吃了 ${scoreText} 被老師抓包！${proof} 🍪`,
       items: {
         gummy: '軟糖',
         cookie: '小餅乾',
@@ -297,6 +305,8 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       itemsCountLabel: (n) => (n === 1 ? '1 item broken' : `${n} items broken`),
       closeCallsLabel: (n) => (n === 1 ? '1 close call' : `${n} close calls`),
       percentileText: (pct) => `🌍 Beats ${pct}% of cats worldwide!`,
+      personalBestText: (best) => `🏆 Personal best ${best}`,
+      shareProof: (pct, best) => (pct === null ? `Personal best ${best}` : `Beat ${pct}% of cats`),
       countryAvgLabel: 'Regional Cat Avg',
       playAgain: 'Play Again',
       saveCard: 'Save 9:16 Card',
@@ -306,10 +316,10 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       noItemsText: 'Busted before knocking anything off...',
       bestLabel: 'BEST',
       switchSkinLabel: 'Try Skin Swap: Snack Sneak (Demo)',
-      shareTemplate: (scoreText, count, pct, escaped) =>
+      shareTemplate: (scoreText, count, proof, escaped) =>
         escaped
-          ? `I caused ${scoreText} in damage (${count} items broken) without getting caught in Paw-ty Crasher! Beat ${pct}% of cats 😼`
-          : `I caused ${scoreText} in damage (${count} items broken) before getting busted in Paw-ty Crasher! Beat ${pct}% of cats 😼`,
+          ? `I caused ${scoreText} in damage (${count} items broken) without getting caught in Paw-ty Crasher! ${proof} 😼`
+          : `I caused ${scoreText} in damage (${count} items broken) before getting busted in Paw-ty Crasher! ${proof} 😼`,
       items: {
         eraser: 'Eraser',
         pen: 'Ballpoint Pen',
@@ -409,6 +419,8 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       itemsCountLabel: (n) => `${n} snacks finished`,
       closeCallsLabel: (n) => (n === 1 ? '1 close call' : `${n} close calls`),
       percentileText: (pct) => `🌍 Beats ${pct}% of students!`,
+      personalBestText: (best) => `🏆 Personal best ${best}`,
+      shareProof: (pct, best) => (pct === null ? `Personal best ${best}` : `Beats ${pct}% of students`),
       countryAvgLabel: 'Regional Avg',
       playAgain: 'Sneak Again',
       saveCard: 'Save 9:16 Card',
@@ -418,10 +430,10 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       noItemsText: 'Caught before finishing a single bite...',
       bestLabel: 'BEST',
       switchSkinLabel: 'Back to Game #1: Paw-ty Crasher',
-      shareTemplate: (scoreText, _count, pct, escaped) =>
+      shareTemplate: (scoreText, _count, proof, escaped) =>
         escaped
-          ? `I ate ${scoreText} in Snack Sneak and survived until the bell! Beats ${pct}% of students 🍪`
-          : `I ate ${scoreText} in Snack Sneak before the teacher caught me! Beats ${pct}% of students 🍪`,
+          ? `I ate ${scoreText} in Snack Sneak and survived until the bell! ${proof} 🍪`
+          : `I ate ${scoreText} in Snack Sneak before the teacher caught me! ${proof} 🍪`,
       items: {
         gummy: 'Gummy Bear',
         cookie: 'Mini Cookie',
@@ -492,6 +504,8 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       itemsCountLabel: (n) => `落とした物 ${n} 個`,
       closeCallsLabel: (n) => `危機一髪 ${n} 回`,
       percentileText: (pct) => `🌍 世界の猫 ${pct}% 超え！`,
+      personalBestText: (best) => `🏆 自己ベスト ${best}`,
+      shareProof: (pct, best) => (pct === null ? `自己ベスト ${best}` : `世界の ${pct}% 超え`),
       countryAvgLabel: '各国の猫平均',
       playAgain: 'もう一回壊す',
       saveCard: '戦績画像を保存',
@@ -501,10 +515,10 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       noItemsText: '1個も落とす前にバレてしまった…',
       bestLabel: 'ベスト',
       switchSkinLabel: 'スキン切替テスト：授業中おやつ',
-      shareTemplate: (scoreText, count, pct, escaped) =>
+      shareTemplate: (scoreText, count, proof, escaped) =>
         escaped
-          ? `『ニャン破壊王』で被害額 ${scoreText}（${count}個破壊）＆完全犯罪達成😼 世界の ${pct}% 超え！`
-          : `『ニャン破壊王』で被害額 ${scoreText}（${count}個破壊）で現行犯逮捕😼 世界の ${pct}% 超え！`,
+          ? `『ニャン破壊王』で被害額 ${scoreText}（${count}個破壊）＆完全犯罪達成😼 ${proof}！`
+          : `『ニャン破壊王』で被害額 ${scoreText}（${count}個破壊）で現行犯逮捕😼 ${proof}！`,
       items: {
         eraser: '消しゴム',
         pen: 'ボールペン',
@@ -604,6 +618,8 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       itemsCountLabel: (n) => `${n} 個完食`,
       closeCallsLabel: (n) => `危機一髪 ${n} 回`,
       percentileText: (pct) => `🌍 世界の生徒 ${pct}% 超え！`,
+      personalBestText: (best) => `🏆 自己ベスト ${best}`,
+      shareProof: (pct, best) => (pct === null ? `自己ベスト ${best}` : `世界の ${pct}% 超え`),
       countryAvgLabel: '各国平均',
       playAgain: 'もう一コマ挑戦',
       saveCard: '戦績画像を保存',
@@ -613,10 +629,10 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
       noItemsText: '一口食べる前に見つかった…',
       bestLabel: 'ベスト',
       switchSkinLabel: '第1作へ戻る：ニャン破壊王',
-      shareTemplate: (scoreText, _count, pct, escaped) =>
+      shareTemplate: (scoreText, _count, proof, escaped) =>
         escaped
-          ? `『授業中こっそりおやつ』で ${scoreText} 完食＆完全逃走！世界の ${pct}% 超え 🍪`
-          : `『授業中こっそりおやつ』で ${scoreText} 食べて先生にバレた！世界の ${pct}% 超え 🍪`,
+          ? `『授業中こっそりおやつ』で ${scoreText} 完食＆完全逃走！${proof} 🍪`
+          : `『授業中こっそりおやつ』で ${scoreText} 食べて先生にバレた！${proof} 🍪`,
       items: {
         gummy: 'グミ',
         cookie: 'クッキー',

@@ -9,7 +9,9 @@ export interface ShareCardInput {
   completedItemIds: string[];
   itemMap: ReadonlyMap<string, SkinItemVisual>;
   closeCalls: number;
-  percentile: number;
+  /** Real global percentile, or null until the skin has enough runs (then the personal best is shown). */
+  percentile: number | null;
+  personalBest: number;
   escaped: boolean;
   endingEmoji: string;
   endingTitle: string;
@@ -181,7 +183,11 @@ export async function renderShareCardBlob(data: ShareCardInput): Promise<Blob | 
   ctx.stroke();
   ctx.fillStyle = '#fffaf0';
   ctx.font = '800 25px "Noto Sans TC", sans-serif';
-  ctx.fillText(t.percentileText(data.percentile), W / 2, nextY + 254);
+  const pillText =
+    data.percentile !== null
+      ? t.percentileText(data.percentile)
+      : t.personalBestText(formatSkinScore(data.personalBest, data.skinId, data.locale));
+  ctx.fillText(pillText, W / 2, nextY + 254);
 
   // Receipt box
   const counts = new Map<string, number>();

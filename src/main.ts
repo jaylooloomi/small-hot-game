@@ -566,7 +566,10 @@ class DontLookBackApp {
     document.getElementById('rule-hold')!.textContent = t.howToHold;
     document.getElementById('rule-release')!.textContent = t.howToRelease;
     document.getElementById('btn-start')!.textContent = t.startButton;
-    document.getElementById('btn-switch-skin')!.textContent = t.switchSkinLabel;
+    // The snack-skin entry is hidden from the official cat start screen. It stays reachable via ?skin=snack.
+    const switchSkinBtn = document.getElementById('btn-switch-skin')!;
+    switchSkinBtn.textContent = t.switchSkinLabel;
+    switchSkinBtn.style.display = this.skin.id === 'cat' ? 'none' : '';
 
     const backLabel = document.getElementById('back-portal-label');
     if (backLabel) {
@@ -971,7 +974,7 @@ class DontLookBackApp {
       score: ranking.verifiedScore,
       items: snap.itemsCompleted,
       escaped,
-      percentile: ranking.percentile,
+      percentile: ranking.percentile ?? 'none',
     });
   }
 
@@ -1004,12 +1007,18 @@ class DontLookBackApp {
             .join('');
 
     const colon = this.locale === 'en' ? ': ' : '：';
-    const countryHtml = ranking.countryBenchmarks
+    // Regional averages are shown only when the server returned real data for that country.
+    const personalBestText = formatSkinScore(ranking.personalBest, this.skin.id, this.locale);
+    const countryHtml = this.skin.countryBenchmarks
+      .filter((c) => ranking.countryAverages[c.code] !== undefined)
       .map(
         (c) =>
-          `<span class="country-item"><span class="cc-badge">${c.code}</span> ${c.names[this.locale]} <strong>${formatSkinScore(c.avgScore, this.skin.id, this.locale)}</strong></span>`
+          `<span class="country-item"><span class="cc-badge">${c.code}</span> ${c.names[this.locale]} <strong>${formatSkinScore(ranking.countryAverages[c.code] ?? 0, this.skin.id, this.locale)}</strong></span>`
       )
       .join('');
+    const countryStripHtml = countryHtml
+      ? `<div class="country-strip"><span class="country-label">${t.countryAvgLabel}${colon}</span>${countryHtml}</div>`
+      : '';
 
     this.lastShareCardInput = {
       skinId: this.skin.id,
@@ -1020,6 +1029,7 @@ class DontLookBackApp {
       itemMap: this.skin.itemMap,
       closeCalls: snap.closeCalls,
       percentile: ranking.percentile,
+      personalBest: ranking.personalBest,
       escaped,
       endingEmoji,
       endingTitle,
@@ -1081,8 +1091,12 @@ class DontLookBackApp {
           <span>·</span>
           <span>⚡ ${t.closeCallsLabel(snap.closeCalls)}</span>
         </div>
-        <div class="percentile-banner">${t.percentileText(ranking.percentile)}</div>
-        <div class="country-strip"><span class="country-label">${t.countryAvgLabel}${colon}</span>${countryHtml}</div>
+        <div class="percentile-banner">${
+          ranking.percentile !== null
+            ? t.percentileText(ranking.percentile)
+            : t.personalBestText(personalBestText)
+        }</div>
+        ${countryStripHtml}
       </div>
 
       <div class="receipt-box">
@@ -1135,7 +1149,10 @@ class DontLookBackApp {
       const shareText = t.shareTemplate(
         formatSkinScore(ranking.verifiedScore, this.skin.id, this.locale),
         snap.itemsCompleted,
-        ranking.percentile,
+        t.shareProof(
+          ranking.percentile,
+          formatSkinScore(ranking.personalBest, this.skin.id, this.locale)
+        ),
         escaped
       );
       const url = typeof window !== 'undefined' ? window.location.href : '';
