@@ -16,10 +16,20 @@ export interface SkinCountryBenchmark {
   avgScore: number;
 }
 
+export type PettingStyle = 'mochi_cheeks' | 'back_ruffle' | 'belly_huff';
+
 export interface GameSceneAdapter {
   render(dtSec: number, snapshot: EngineSnapshot): void;
   launchCompletedItem(itemId: string): void;
   triggerCaughtShake(): void;
+  triggerPetStruggle?(): { style: PettingStyle; intensity: number; struggleCount: number } | null;
+  getPettingState?(): {
+    style: PettingStyle;
+    elapsed: number;
+    active: boolean;
+    intensity: number;
+    struggleCount: number;
+  } | null;
   clearFallingFX(): void;
   setRoomTheme?(room: 'studio' | 'girls', time: 'day' | 'sunset' | 'night'): void;
   dispose(): void;

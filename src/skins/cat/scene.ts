@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { EngineSnapshot } from '../../engine';
-import { GameSceneAdapter, SkinItemVisual } from '../types';
+import { GameSceneAdapter, PettingStyle, SkinItemVisual } from '../types';
 import { RealisticAssetLoader, normalizeModelToHeight } from './assetLoader';
 import { CatAnimMode, RealisticCatController } from './catController';
 import { PreloadedItemModels, createCatItemMesh } from './itemModels';
@@ -36,13 +36,16 @@ interface FallingItem {
 }
 
 interface Particle3D {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   vel: THREE.Vector3;
   rotVel: THREE.Vector3;
   life: number;
   maxLife: number;
   gravity: number;
+  sharedMaterial?: boolean;
 }
+
+const PETTING_STYLES: readonly PettingStyle[] = ['mochi_cheeks', 'back_ruffle', 'belly_huff'];
 
 const TABLE_Y = 0.74;
 const DESK_RIGHT_EDGE = 0.215;
@@ -135,6 +138,31 @@ export class CatGameScene implements GameSceneAdapter {
   private particles: Particle3D[] = [];
   private shardGeom = new THREE.OctahedronGeometry(0.012, 0);
   private dropletGeom = new THREE.SphereGeometry(0.0065, 8, 8);
+  private furTuftGeom = new THREE.SphereGeometry(0.0075, 6, 5);
+  private furTuftMats: THREE.MeshBasicMaterial[] = [
+    new THREE.MeshBasicMaterial({ color: 0xf4a259, transparent: true, opacity: 0.78 }),
+    new THREE.MeshBasicMaterial({ color: 0xffebd2, transparent: true, opacity: 0.72 }),
+    new THREE.MeshBasicMaterial({ color: 0xe8833a, transparent: true, opacity: 0.74 }),
+  ];
+  private heart3DGeom: THREE.ExtrudeGeometry;
+  private heart3DMat = new THREE.MeshPhysicalMaterial({
+    color: 0xff5292,
+    emissive: 0xff2674,
+    emissiveIntensity: 0.38,
+    roughness: 0.18,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.08,
+  });
+  private angerArcGeom = new THREE.TorusGeometry(0.011, 0.0032, 8, 12, Math.PI * 0.55);
+  private anger3DMat = new THREE.MeshPhysicalMaterial({
+    color: 0xff2e44,
+    emissive: 0xd90429,
+    emissiveIntensity: 0.45,
+    roughness: 0.22,
+    clearcoat: 0.8,
+  });
+  private reaction3DTimer = 0;
 
   // State & timers
   private time = 0;
@@ -144,6 +172,16 @@ export class CatGameScene implements GameSceneAdapter {
   private lowFpsStrikes = 0;
   private shakeIntensity = 0;
   private caughtElapsed = 0;
+  private pettingStyle: PettingStyle = 'mochi_cheeks';
+  private lastPettingStyleIndex = -1;
+  private petPhase = 0;
+  private petIntensity = 1.0;
+  private struggleCount = 0;
+  private struggleBoost = 0;
+  private furSpawnTimer = 0;
+  private camPosCurrent = new THREE.Vector3(0.035, 0.965, 0.82);
+  private camTargetCurrent = new THREE.Vector3(0.015, 0.985, -1.35);
+  private camInitialized = false;
   private warnBlend = 0;
   private dangerBlend = 0;
   private disposed = false;
@@ -157,6 +195,23 @@ export class CatGameScene implements GameSceneAdapter {
   ) {
     this.container = container;
     this.onCrashImpact = onCrashImpact;
+
+    // Build genuine 3D extruded heart geometry for Three.js petting VFX (zero 2D stickers!)
+    const hShape = new THREE.Shape();
+    hShape.moveTo(0, -0.014);
+    hShape.bezierCurveTo(0.018, -0.002, 0.022, 0.016, 0.01, 0.02);
+    hShape.bezierCurveTo(0.004, 0.022, 0, 0.016, 0, 0.012);
+    hShape.bezierCurveTo(0, 0.016, -0.004, 0.022, -0.01, 0.02);
+    hShape.bezierCurveTo(-0.022, 0.016, -0.018, -0.002, 0, -0.014);
+    this.heart3DGeom = new THREE.ExtrudeGeometry(hShape, {
+      depth: 0.007,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.0025,
+      bevelThickness: 0.0025,
+    });
+    this.heart3DGeom.center();
 
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
@@ -1372,15 +1427,152 @@ export class CatGameScene implements GameSceneAdapter {
   triggerCaughtShake(): void {
     this.shakeIntensity = 0.036;
     this.caughtElapsed = 0;
+    this.petPhase = 0;
+    this.petIntensity = 1.0;
+    this.struggleCount = 0;
+    this.struggleBoost = 0;
+    this.furSpawnTimer = 0;
+
+    // Pick a random petting punishment style (avoiding immediate repeat so it stays hilarious!)
+    let idx = Math.floor(Math.random() * PETTING_STYLES.length);
+    if (idx === this.lastPettingStyleIndex) {
+      idx = (idx + 1 + Math.floor(Math.random() * (PETTING_STYLES.length - 1))) % PETTING_STYLES.length;
+    }
+    this.lastPettingStyleIndex = idx;
+    this.pettingStyle = PETTING_STYLES[idx];
+  }
+
+  triggerPetStruggle(): { style: PettingStyle; intensity: number; struggleCount: number } | null {
+    if (this.caughtElapsed < 0.36) return null;
+    this.struggleCount += 1;
+    this.petIntensity = Math.min(2.4, 1.0 + this.struggleCount * 0.16);
+    this.struggleBoost = Math.min(1.0, this.struggleBoost + 0.55);
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.016 + Math.min(0.022, this.struggleCount * 0.002));
+    if (this.cat) {
+      const origin = this.cat.root.position.clone().add(new THREE.Vector3(0, 0.2, 0));
+      this.spawnFurTufts(origin, 5);
+      this.spawnPetting3DReaction(origin, 'anger');
+      this.spawnPetting3DReaction(origin.clone().add(new THREE.Vector3(0.08, 0.12, -0.06)), 'heart');
+    }
+    return {
+      style: this.pettingStyle,
+      intensity: this.petIntensity,
+      struggleCount: this.struggleCount,
+    };
+  }
+
+  private spawnPetting3DReaction(origin: THREE.Vector3, kind: 'heart' | 'anger'): void {
+    let obj: THREE.Object3D;
+    if (kind === 'heart') {
+      const heart = new THREE.Mesh(this.heart3DGeom, this.heart3DMat);
+      heart.scale.setScalar(0.95 + Math.random() * 0.55);
+      obj = heart;
+    } else {
+      const grp = new THREE.Group();
+      const offsets: Array<[number, number, number]> = [
+        [0.013, 0.013, Math.PI],
+        [-0.013, 0.013, Math.PI * 1.5],
+        [-0.013, -0.013, 0],
+        [0.013, -0.013, Math.PI * 0.5],
+      ];
+      for (const [ox, oy, rz] of offsets) {
+        const arc = new THREE.Mesh(this.angerArcGeom, this.anger3DMat);
+        arc.position.set(ox, oy, 0);
+        arc.rotation.z = rz;
+        grp.add(arc);
+      }
+      grp.scale.setScalar(0.95 + Math.random() * 0.4);
+      obj = grp;
+    }
+
+    obj.position.set(
+      origin.x + (Math.random() - 0.5) * 0.22,
+      origin.y + 0.08 + Math.random() * 0.1,
+      origin.z + 0.06 + (Math.random() - 0.5) * 0.1
+    );
+    this.scene.add(obj);
+    this.particles.push({
+      mesh: obj,
+      vel: new THREE.Vector3(
+        (kind === 'heart' ? 0.12 : -0.12) + (Math.random() - 0.5) * 0.18,
+        0.34 + Math.random() * 0.22,
+        0.04 + (Math.random() - 0.5) * 0.08
+      ),
+      rotVel: new THREE.Vector3(
+        (Math.random() - 0.5) * 2.5,
+        kind === 'heart' ? 3.2 : (Math.random() - 0.5) * 2.5,
+        (Math.random() - 0.5) * 2.2
+      ),
+      life: 0,
+      maxLife: 0.95 + Math.random() * 0.35,
+      gravity: 0.08,
+      sharedMaterial: true,
+    });
+  }
+
+  getPettingState(): {
+    style: PettingStyle;
+    elapsed: number;
+    active: boolean;
+    intensity: number;
+    struggleCount: number;
+  } {
+    return {
+      style: this.pettingStyle,
+      elapsed: this.caughtElapsed,
+      active: this.caughtElapsed >= 0.72,
+      intensity: this.petIntensity,
+      struggleCount: this.struggleCount,
+    };
+  }
+
+  private spawnFurTufts(origin: THREE.Vector3, count: number): void {
+    for (let i = 0; i < count; i++) {
+      const mat = this.furTuftMats[Math.floor(Math.random() * this.furTuftMats.length)];
+      const tuft = new THREE.Mesh(this.furTuftGeom, mat);
+      tuft.position.set(
+        origin.x + (Math.random() - 0.5) * 0.18,
+        origin.y + (Math.random() - 0.3) * 0.14,
+        origin.z + (Math.random() - 0.5) * 0.16
+      );
+      const sx = 0.6 + Math.random() * 0.9;
+      tuft.scale.set(sx * 1.4, sx * 0.55, sx * 0.75);
+      this.scene.add(tuft);
+      this.particles.push({
+        mesh: tuft,
+        vel: new THREE.Vector3(
+          (Math.random() - 0.5) * 0.48,
+          0.18 + Math.random() * 0.36,
+          (Math.random() - 0.3) * 0.42
+        ),
+        rotVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10
+        ),
+        life: 0,
+        maxLife: 0.95 + Math.random() * 0.65,
+        gravity: 0.24,
+        sharedMaterial: true,
+      });
+    }
   }
 
   clearFallingFX(): void {
     this.caughtElapsed = 0;
+    this.petPhase = 0;
+    this.petIntensity = 1.0;
+    this.struggleCount = 0;
+    this.struggleBoost = 0;
+    this.furSpawnTimer = 0;
+    this.reaction3DTimer = 0;
     for (const f of this.fallingItems) this.scene.remove(f.mesh);
     this.fallingItems = [];
     for (const p of this.particles) {
       this.scene.remove(p.mesh);
-      (p.mesh.material as THREE.Material).dispose();
+      if (!p.sharedMaterial && p.mesh instanceof THREE.Mesh) {
+        (p.mesh.material as THREE.Material).dispose();
+      }
     }
     this.particles = [];
   }
@@ -1390,7 +1582,8 @@ export class CatGameScene implements GameSceneAdapter {
     this.time += dt;
 
     if (snapshot.status === 'ended' && snapshot.endReason === 'caught') {
-      this.caughtElapsed += dt;
+      // Advance caught punishment timeline smoothly even on low-FPS GPUs (capped at 0.1s per frame)
+      this.caughtElapsed += Math.min(dtSec, 0.1);
     } else {
       this.caughtElapsed = 0;
     }
@@ -1450,23 +1643,70 @@ export class CatGameScene implements GameSceneAdapter {
     else if (isPushing) catMode = 'pushing';
     else if (isLicking) catMode = 'lick_paw';
 
-    if (this.cat) {
-      this.cat.update(dt, catMode, snap.itemProgress);
+    // 0.00-0.36s: eye-contact freeze; 0.36-0.78s: owner rushes in; 0.72s+: frantic petting punishment!
+    const rawApproach = isCaught ? Math.max(0, Math.min(1, (this.caughtElapsed - 0.36) / 0.42)) : 0;
+    const approach = rawApproach * rawApproach * (3 - 2 * rawApproach); // smoothstep
+    const petActive = isCaught && this.caughtElapsed >= 0.72;
 
-      // Subtle weight-step follow only as item moves far right (paw does the real reaching!)
-      const lift = isCaught ? Math.max(0, Math.min(1, (this.caughtElapsed - 0.32) / 0.45)) : 0;
-      const targetX = isCaught
-        ? THREE.MathUtils.lerp(this.catBasePos.x, 0.02, lift)
-        : this.catBasePos.x + (isPushing ? snap.itemProgress * 0.055 : 0);
-      const targetY = isCaught ? TABLE_Y + 0.004 + lift * 0.28 : this.catBasePos.y;
-      const targetZ = isCaught
-        ? THREE.MathUtils.lerp(this.catBasePos.z, -0.35, lift)
-        : this.catBasePos.z;
-      const targetRotY = isCaught
-        ? THREE.MathUtils.lerp(1.72, 0.62, lift)
-        : isPushing
-          ? 1.94
-          : 1.72;
+    if (petActive) {
+      const freq = 21 + (this.petIntensity - 1) * 13;
+      this.petPhase += dt * freq;
+      this.struggleBoost = Math.max(0, this.struggleBoost - dt * 1.45);
+      this.furSpawnTimer += dt;
+      const furInterval = Math.max(0.055, 0.16 / this.petIntensity);
+      if (this.furSpawnTimer >= furInterval && this.cat) {
+        this.furSpawnTimer = 0;
+        const origin = this.cat.root.position.clone().add(new THREE.Vector3(0, 0.2, 0));
+        this.spawnFurTufts(origin, this.petIntensity > 1.5 ? 3 : 2);
+      }
+      this.reaction3DTimer += dt;
+      const reactionInterval = Math.max(0.18, 0.38 / this.petIntensity);
+      if (this.reaction3DTimer >= reactionInterval && this.cat) {
+        this.reaction3DTimer = 0;
+        const origin = this.cat.root.position.clone().add(new THREE.Vector3(0, 0.24, 0));
+        this.spawnPetting3DReaction(origin, Math.random() < 0.5 ? 'heart' : 'anger');
+      }
+    } else if (!isCaught) {
+      this.struggleBoost = 0;
+    }
+
+    if (this.cat) {
+      this.cat.update(dt, catMode, snap.itemProgress, {
+        active: petActive,
+        style: this.pettingStyle,
+        intensity: this.petIntensity,
+        phase: this.petPhase,
+        struggleKick: this.struggleBoost,
+      });
+
+      let targetX = this.catBasePos.x + (isPushing ? snap.itemProgress * 0.055 : 0);
+      let targetY = this.catBasePos.y;
+      let targetZ = this.catBasePos.z;
+      let targetRotY = isPushing ? 1.94 : 1.72;
+
+      if (isCaught) {
+        if (this.pettingStyle === 'belly_huff') {
+          // Owner scoops cat right up into both cupped hands at chest/chin level & huffs her fluffy belly!
+          const jiggleX = petActive ? Math.sin(this.petPhase) * 0.024 * Math.min(this.petIntensity, 2) : 0;
+          const jiggleY = petActive ? Math.cos(this.petPhase * 1.2) * 0.016 * Math.min(this.petIntensity, 2) : 0;
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.02, approach) + jiggleX;
+          targetY = THREE.MathUtils.lerp(this.catBasePos.y, 1.07, approach) + jiggleY;
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, -0.14, approach);
+          targetRotY = THREE.MathUtils.lerp(1.72, 0.35, approach);
+        } else if (this.pettingStyle === 'back_ruffle') {
+          // Cat pinned on walnut desk getting her back vigorously ruffled!
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, -0.02, approach);
+          targetY = this.catBasePos.y;
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.06, approach);
+          targetRotY = THREE.MathUtils.lerp(1.72, 1.25, approach);
+        } else {
+          // 'mochi_cheeks': Front-3/4 desk close-up so mochi cheeks & airplane ears shine!
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, -0.02, approach);
+          targetY = this.catBasePos.y;
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.06, approach);
+          targetRotY = THREE.MathUtils.lerp(1.72, 0.72, approach);
+        }
+      }
 
       const k = Math.min(1, dt * 10);
       this.cat.root.position.x += (targetX - this.cat.root.position.x) * k;
@@ -1476,15 +1716,40 @@ export class CatGameScene implements GameSceneAdapter {
     }
 
     if (this.owner) {
-      this.owner.update(dt, snap);
+      this.owner.update(dt, snap, {
+        active: petActive,
+        approach,
+        style: this.pettingStyle,
+        intensity: this.petIntensity,
+        phase: this.petPhase,
+      });
 
-      const lift = isCaught ? Math.max(0, Math.min(1, (this.caughtElapsed - 0.32) / 0.45)) : 0;
-      const targetOz = isCaught ? THREE.MathUtils.lerp(this.ownerBasePos.z, -0.68, lift) : this.ownerBasePos.z;
-      const targetOy = isCaught ? THREE.MathUtils.lerp(this.ownerBasePos.y, 0.02, lift) : this.ownerBasePos.y;
-      const targetOrot = isCaught ? THREE.MathUtils.lerp(Math.PI, 0, lift) : Math.PI;
-      const k = Math.min(1, dt * 8);
-      this.owner.root.position.z += (targetOz - this.owner.root.position.z) * k;
+      let targetOx = this.ownerBasePos.x;
+      let targetOy = this.ownerBasePos.y;
+      let targetOz = this.ownerBasePos.z;
+      let targetOrot = Math.PI;
+
+      if (isCaught) {
+        if (this.pettingStyle === 'belly_huff') {
+          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.18, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.45, approach);
+        } else if (this.pettingStyle === 'back_ruffle') {
+          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, -0.02, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.15, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.47, approach);
+        } else {
+          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, -0.02, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.12, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.48, approach);
+        }
+        targetOrot = THREE.MathUtils.lerp(Math.PI, 0, approach);
+      }
+
+      const k = Math.min(1, dt * 8.5);
+      this.owner.root.position.x += (targetOx - this.owner.root.position.x) * k;
       this.owner.root.position.y += (targetOy - this.owner.root.position.y) * k;
+      this.owner.root.position.z += (targetOz - this.owner.root.position.z) * k;
       this.owner.root.rotation.y += (targetOrot - this.owner.root.rotation.y) * k;
     }
   }
@@ -1588,16 +1853,56 @@ export class CatGameScene implements GameSceneAdapter {
 
     this.post.updateUniforms(this.time, this.warnBlend, this.dangerBlend);
 
-    // Subtle organic handheld camera breathing + dramatic zoom on look/caught
+    // Subtle organic handheld camera breathing + dramatic close-up swoop for petting punishment!
     const breathX = Math.sin(this.time * 0.7) * 0.0025;
     const breathY = Math.cos(this.time * 0.55) * 0.002;
-    const zoomZ = isCaught
-      ? -0.14
-      : snap.watcherState === 'look'
-        ? -0.045
-        : snap.acting && snap.currentItem.tier === 'jackpot'
-          ? -0.035
-          : 0;
+
+    const rawApproach = isCaught ? Math.max(0, Math.min(1, (this.caughtElapsed - 0.36) / 0.42)) : 0;
+    const approach = rawApproach * rawApproach * (3 - 2 * rawApproach);
+    const petActive = isCaught && this.caughtElapsed >= 0.72;
+
+    let desiredPosX = this.baseCameraPos.x + breathX;
+    let desiredPosY = this.baseCameraPos.y + breathY;
+    let desiredPosZ =
+      this.baseCameraPos.z +
+      (isCaught
+        ? -0.14
+        : snap.watcherState === 'look'
+          ? -0.045
+          : snap.acting && snap.currentItem.tier === 'jackpot'
+            ? -0.035
+            : 0);
+
+    let desiredTgtX = this.baseCameraTarget.x;
+    let desiredTgtY = isCaught ? this.baseCameraTarget.y + 0.1 : this.baseCameraTarget.y;
+    let desiredTgtZ = this.baseCameraTarget.z;
+
+    if (isCaught && approach > 0.001) {
+      const isBelly = this.pettingStyle === 'belly_huff';
+      const closeupPosX = isBelly ? 0.08 : 0.14;
+      const closeupPosY = isBelly ? 1.18 : 1.08;
+      const closeupPosZ = isBelly ? 0.64 : 0.68;
+      const closeupTgtX = isBelly ? 0.0 : -0.02;
+      const closeupTgtY = isBelly ? 1.12 : 0.96;
+      const closeupTgtZ = isBelly ? -0.18 : 0.0;
+
+      desiredPosX = THREE.MathUtils.lerp(desiredPosX, closeupPosX, approach);
+      desiredPosY = THREE.MathUtils.lerp(desiredPosY, closeupPosY, approach);
+      desiredPosZ = THREE.MathUtils.lerp(desiredPosZ, closeupPosZ, approach);
+      desiredTgtX = THREE.MathUtils.lerp(desiredTgtX, closeupTgtX, approach);
+      desiredTgtY = THREE.MathUtils.lerp(desiredTgtY, closeupTgtY, approach);
+      desiredTgtZ = THREE.MathUtils.lerp(desiredTgtZ, closeupTgtZ, approach);
+    }
+
+    if (!this.camInitialized) {
+      this.camPosCurrent.set(desiredPosX, desiredPosY, desiredPosZ);
+      this.camTargetCurrent.set(desiredTgtX, desiredTgtY, desiredTgtZ);
+      this.camInitialized = true;
+    } else {
+      const camLerp = Math.min(1, dt * (isCaught ? 7.5 : 10));
+      this.camPosCurrent.lerp(new THREE.Vector3(desiredPosX, desiredPosY, desiredPosZ), camLerp);
+      this.camTargetCurrent.lerp(new THREE.Vector3(desiredTgtX, desiredTgtY, desiredTgtZ), camLerp);
+    }
 
     let shakeX = 0;
     let shakeY = 0;
@@ -1608,14 +1913,18 @@ export class CatGameScene implements GameSceneAdapter {
     } else {
       this.shakeIntensity = 0;
     }
+    if (petActive) {
+      const petJolt = 0.0035 * Math.min(this.petIntensity, 2.2);
+      shakeX += Math.sin(this.petPhase * 1.1) * petJolt;
+      shakeY += Math.cos(this.petPhase * 1.4) * petJolt * 0.7;
+    }
 
     this.camera.position.set(
-      this.baseCameraPos.x + breathX + shakeX,
-      this.baseCameraPos.y + breathY + shakeY,
-      this.baseCameraPos.z + zoomZ
+      this.camPosCurrent.x + shakeX,
+      this.camPosCurrent.y + shakeY,
+      this.camPosCurrent.z
     );
-    const targetY = isCaught ? this.baseCameraTarget.y + 0.14 : this.baseCameraTarget.y;
-    this.camera.lookAt(this.baseCameraTarget.x, targetY, this.baseCameraTarget.z);
+    this.camera.lookAt(this.camTargetCurrent.x, this.camTargetCurrent.y, this.camTargetCurrent.z);
   }
 
   private updateCameraForViewport(width: number, height: number): void {
@@ -1652,6 +1961,12 @@ export class CatGameScene implements GameSceneAdapter {
     this.disposed = true;
     this.resizeObserver.disconnect();
     this.clearFallingFX();
+    this.furTuftGeom.dispose();
+    for (const m of this.furTuftMats) m.dispose();
+    this.heart3DGeom.dispose();
+    this.heart3DMat.dispose();
+    this.angerArcGeom.dispose();
+    this.anger3DMat.dispose();
     this.loader.dispose();
     this.post.dispose();
     this.renderer.dispose();

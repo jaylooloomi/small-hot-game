@@ -380,6 +380,18 @@ body,
   color: #ea580c;
 }
 
+.float-pop.kind-pet-love {
+  font-size: clamp(20px, 4.4vw, 29px);
+  color: #ff6ea8;
+  text-shadow: 0 2px 14px rgba(255, 80, 150, 0.72), 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.float-pop.kind-pet-anger {
+  font-size: clamp(20px, 4.4vw, 29px);
+  color: #ff595e;
+  text-shadow: 0 2px 14px rgba(255, 50, 50, 0.75), 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
 @keyframes floatUp {
   0% {
     opacity: 0;
@@ -1068,4 +1080,167 @@ body,
   color: #fff;
   font-size: 10px;
   font-weight: 900;
+}
+
+/* Caught Petting Punishment Overlay HUD */
+.petting-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: max(14px, env(safe-area-inset-top) + 10px) 16px max(18px, env(safe-area-inset-bottom) + 14px);
+  animation: fadeInFast 0.22s ease;
+}
+
+.petting-hud.hidden {
+  display: none;
+}
+
+@keyframes fadeInFast {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.petting-banner {
+  background: rgba(16, 18, 22, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1.5px solid rgba(255, 132, 178, 0.52);
+  border-radius: 18px;
+  padding: 9px 18px;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.petting-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ff9ec4;
+  text-transform: uppercase;
+}
+
+.petting-style-title {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 4.4vw, 24px);
+  font-weight: 900;
+  color: #fffaf0;
+  margin-top: 2px;
+}
+
+.petting-bottom {
+  width: min(410px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.petting-meter-wrap {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(14, 18, 22, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 182, 210, 0.3);
+  border-radius: 14px;
+  padding: 7px 12px;
+}
+
+.petting-meter-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffb8d2;
+  white-space: nowrap;
+}
+
+.petting-meter-track {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.petting-meter-fill {
+  height: 100%;
+  width: 40%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff85b3 0%, #ff595e 65%, #ffca3a 100%);
+  transition: width 0.08s ease-out;
+}
+
+.petting-actions-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.petting-struggle-btn {
+  flex: 1;
+  appearance: none;
+  border: 1.5px solid rgba(255, 166, 198, 0.65);
+  background: linear-gradient(135deg, rgba(255, 92, 141, 0.92), rgba(235, 68, 90, 0.92));
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 800;
+  padding: 11px 14px;
+  border-radius: 14px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(235, 68, 90, 0.38);
+  transition: transform 0.06s ease, filter 0.12s ease;
+}
+
+.petting-struggle-btn:active,
+.petting-struggle-btn.is-bounced {
+  transform: scale(0.95);
+  filter: brightness(1.12);
+}
+
+.petting-skip-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 240, 220, 0.25);
+  background: rgba(14, 18, 22, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 244, 228, 0.85);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 11px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.petting-skip-btn:hover {
+  background: rgba(255, 244, 228, 0.14);
+  color: #fff;
+}
+
+.petting-result-pill {
+  margin: 4px 0 2px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 110, 168, 0.12);
+  border: 1px solid rgba(255, 110, 168, 0.32);
+  color: #be185d;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: center;
 }

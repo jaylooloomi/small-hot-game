@@ -3,6 +3,14 @@ import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 
+export function resolveAssetUrl(url: string): string {
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  const base = import.meta.env.BASE_URL || './';
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const normalizedPath = url.replace(/^\/+/, '');
+  return `${normalizedBase}${normalizedPath}`;
+}
+
 export class RealisticAssetLoader {
   private gltfLoader: GLTFLoader;
   private rgbeLoader: RGBELoader;
@@ -22,15 +30,16 @@ export class RealisticAssetLoader {
   }
 
   loadGLB(url: string): Promise<GLTF> {
-    const cached = this.gltfCache.get(url);
+    const resolved = resolveAssetUrl(url);
+    const cached = this.gltfCache.get(resolved);
     if (cached) return cached;
-    const p = this.gltfLoader.loadAsync(url);
-    this.gltfCache.set(url, p);
+    const p = this.gltfLoader.loadAsync(resolved);
+    this.gltfCache.set(resolved, p);
     return p;
   }
 
   async loadHDRI(url: string, renderer: THREE.WebGLRenderer): Promise<THREE.Texture> {
-    const hdr = await this.rgbeLoader.loadAsync(url);
+    const hdr = await this.rgbeLoader.loadAsync(resolveAssetUrl(url));
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     const pmrem = new THREE.PMREMGenerator(renderer);
     pmrem.compileEquirectangularShader();
@@ -44,11 +53,12 @@ export class RealisticAssetLoader {
     url: string,
     opts?: { srgb?: boolean; repeatX?: number; repeatY?: number; maxAnisotropy?: number }
   ): THREE.Texture {
-    const key = `${url}|${opts?.srgb ? 1 : 0}|${opts?.repeatX ?? 1}|${opts?.repeatY ?? 1}`;
+    const resolved = resolveAssetUrl(url);
+    const key = `${resolved}|${opts?.srgb ? 1 : 0}|${opts?.repeatX ?? 1}|${opts?.repeatY ?? 1}`;
     const existing = this.textureCache.get(key);
     if (existing) return existing;
 
-    const tex = this.texLoader.load(url);
+    const tex = this.texLoader.load(resolved);
     tex.colorSpace = opts?.srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;

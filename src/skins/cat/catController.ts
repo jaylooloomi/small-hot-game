@@ -1,8 +1,17 @@
 import * as THREE from 'three';
 import { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { PettingStyle } from '../types';
 import { normalizeModelToHeight } from './assetLoader';
 
 export type CatAnimMode = 'idle' | 'pushing' | 'lick_paw' | 'caught';
+
+export interface CatPettingInput {
+  active: boolean;
+  style: PettingStyle;
+  intensity: number;
+  phase: number;
+  struggleKick: number;
+}
 
 /**
  * Shared GLSL anatomical GPU vertex-skinning deformation for `cat_shorthair.glb`:
@@ -23,6 +32,12 @@ const CAT_DEFORM_GLSL = /* glsl */ `
   uniform float uHeadYaw;
   uniform float uTailSway;
   uniform float uBreath;
+  uniform float uPetIntensity;
+  uniform float uPetStyle;
+  uniform float uPetPhase;
+  uniform float uAirplaneEars;
+  uniform float uStruggleKick;
+  uniform float uFurPuff;
 
   vec3 rodrigues(vec3 v, vec3 axis, float angle) {
     float c = cos(angle);
@@ -50,7 +65,8 @@ const CAT_DEFORM_GLSL = /* glsl */ `
 
     if (wPaw > 0.001) {
       const vec3 SHOULDER = vec3(-0.108, 0.215, 0.048);
-      float angle = uPawAngle * wPaw;
+      float kickR = uStruggleKick * sin(uPetPhase * 1.4) * 0.42;
+      float angle = (uPawAngle + kickR) * wPaw;
       vec3 rel = pos - SHOULDER;
       rel = rodrigues(rel, RIGHT, angle);
       // Slight inward curl when raising paw to mouth for licking or aiming toward mug center
@@ -61,15 +77,90 @@ const CAT_DEFORM_GLSL = /* glsl */ `
       nrm = normalize(rodrigues(rodrigues(nrm, RIGHT, angle), UP, uPawInward * wPaw));
     }
 
-    // 3. HEAD & NECK: expressive tilt down toward mug / playful nod while licking paw / shock look
+    // 2b. FRONT-LEFT PAW struggle paddling during aggressive petting / belly huff!
+    float wLeftSide = smoothstep(-0.036, -0.066, v);
+    float wLeftPaw = wLeftSide * wFrontHalf * wBelowShoulder;
+    if (wLeftPaw > 0.001 && uStruggleKick > 0.001) {
+      const vec3 L_SHOULDER = vec3(-0.025, 0.215, 0.112);
+      float kickL = (-0.22 + sin(uPetPhase * 1.4 + 2.6) * 0.44) * uStruggleKick * wLeftPaw;
+      vec3 lRel = pos - L_SHOULDER;
+      lRel = rodrigues(lRel, RIGHT, kickL);
+      pos = L_SHOULDER + lRel;
+      nrm = normalize(rodrigues(nrm, RIGHT, kickL));
+    }
+
+    // 3. HEAD & NECK + AGGRESSIVE PETTING MOCHI SQUISH & AIRPLANE EARS!
     float wHead = smoothstep(0.245, 0.315, pos.y) * smoothstep(0.04, 0.12, u);
     if (wHead > 0.001) {
+      // 3a. Classic Cat "Airplane Ears" (flatten both ears dramatically outward & downward!)
+      if (uAirplaneEars > 0.001) {
+        float wEar = smoothstep(0.392, 0.435, pos.y) * smoothstep(0.045, 0.105, u) * smoothstep(0.012, 0.028, abs(v));
+        if (wEar > 0.001) {
+          float sideSign = v >= 0.0 ? 1.0 : -1.0;
+          vec3 earPivot = vec3(-0.088, 0.405, 0.118) + RIGHT * (sideSign * 0.028);
+          float earFold = sideSign * uAirplaneEars * 0.96 * wEar;
+          vec3 eRel = pos - earPivot;
+          eRel = rodrigues(eRel, FWD, earFold);
+          eRel.y -= uAirplaneEars * 0.018 * wEar;
+          pos = earPivot + eRel;
+          nrm = normalize(rodrigues(nrm, FWD, earFold));
+        }
+      }
+
+      // 3b. Mochi-cheek squishing & head wobble when owner frantically rubs head/cheeks
+      if (uPetIntensity > 0.001) {
+        float isMochi = 1.0 - step(0.5, uPetStyle);
+        float isBack = step(0.5, uPetStyle) * (1.0 - step(1.5, uPetStyle));
+        float isBelly = step(1.5, uPetStyle);
+
+        float cheekMask = smoothstep(0.30, 0.36, pos.y) * smoothstep(0.44, 0.37, pos.y) * smoothstep(0.09, 0.16, u);
+        float crownMask = smoothstep(0.37, 0.44, pos.y) * smoothstep(0.08, 0.14, u);
+        float s1 = sin(uPetPhase);
+        float s2 = sin(uPetPhase * 2.0);
+        float sideSign = v >= 0.0 ? 1.0 : -1.0;
+
+        // Mochi cheeks: rapid cheek pinch/pull + top-of-head squash-and-stretch!
+        vec3 mochiOffset =
+          RIGHT * (s1 * 0.018 * wHead - sideSign * (0.010 + 0.008 * s2) * cheekMask) +
+          UP * (-0.012 * crownMask * (0.55 + 0.45 * s2) + 0.006 * cheekMask * s1) +
+          FWD * (0.008 * cheekMask * cos(uPetPhase));
+
+        // Back ruffle: cat ducks head low & vibrates grumpily
+        vec3 backHeadOffset = UP * (-0.018 * wHead) + RIGHT * (s1 * 0.009 * wHead);
+
+        // Belly huff: head bobbles helplessly while held up
+        vec3 bellyHeadOffset = RIGHT * (s1 * 0.014 * wHead) + UP * (cos(uPetPhase) * 0.008 * wHead);
+
+        pos += (mochiOffset * isMochi + backHeadOffset * isBack + bellyHeadOffset * isBelly) * min(uPetIntensity, 2.2);
+      }
+
       const vec3 NECK = vec3(-0.088, 0.285, 0.115);
       vec3 hRel = pos - NECK;
       hRel = rodrigues(hRel, RIGHT, uHeadPitch * wHead);
       hRel = rodrigues(hRel, UP, uHeadYaw * wHead);
       pos = NECK + hRel;
       nrm = normalize(rodrigues(rodrigues(nrm, RIGHT, uHeadPitch * wHead), UP, uHeadYaw * wHead));
+    }
+
+    // 3c. TORSO / BACK RUFFLE & BELLY JIGGLE DEFORMATION
+    if (uPetIntensity > 0.001) {
+      float isBack = step(0.5, uPetStyle) * (1.0 - step(1.5, uPetStyle));
+      float isBelly = step(1.5, uPetStyle);
+      float wBack = smoothstep(-0.14, -0.02, u) * smoothstep(0.14, 0.03, u) * smoothstep(0.12, 0.26, pos.y);
+      if (isBack > 0.5 && wBack > 0.001) {
+        float wave = sin(uPetPhase + u * 24.0);
+        float press = 0.55 + 0.45 * sin(uPetPhase * 1.5);
+        pos += (
+          -UP * (0.022 * press) +
+          RIGHT * (wave * 0.016) +
+          FWD * (cos(uPetPhase) * 0.012)
+        ) * wBack * min(uPetIntensity, 2.2);
+      }
+      if (isBelly > 0.5) {
+        float wTorso = smoothstep(0.06, 0.18, pos.y) * smoothstep(0.32, 0.22, pos.y) * smoothstep(-0.14, 0.12, u);
+        float jiggle = sin(uPetPhase * 1.25);
+        pos += (RIGHT * (jiggle * 0.015) + UP * (cos(uPetPhase * 1.25) * 0.012) + nrm * (0.007 * sin(uPetPhase * 2.0))) * wTorso * min(uPetIntensity, 2.2);
+      }
     }
 
     // 4. FLUFFY RINGED TAIL: graceful living side-to-side swish!
@@ -112,11 +203,16 @@ const SHELL_FUR_VERT = /* glsl */ `
     vec3 skinnedNrm = normal;
     deformCatMesh(skinnedPos, skinnedNrm);
 
-    float localFurLen = uFurLength * mix(1.0, 0.18, isFrontFace) * mix(0.38, 1.0, pawTrim);
+    float localFurLen = uFurLength * (1.0 + uFurPuff * 0.85) * mix(1.0, 0.18, isFrontFace) * mix(0.38, 1.0, pawTrim);
     float h = uShellHeight;
-    vec3 combDir = normalize(skinnedNrm + vec3(0.0, -0.35, 0.0));
+    vec3 ruffleJitter = vec3(
+      sin(position.y * 45.0 + uPetPhase) * 0.4,
+      0.28,
+      cos(position.x * 45.0 + uPetPhase * 1.3) * 0.4
+    ) * uFurPuff;
+    vec3 combDir = normalize(skinnedNrm + vec3(0.0, -0.35, 0.0) + ruffleJitter);
     vec3 displaced = skinnedPos + combDir * (h * localFurLen);
-    displaced.y -= h * h * localFurLen * 0.2;
+    displaced.y -= h * h * localFurLen * (0.2 * (1.0 - uFurPuff * 0.8));
 
     vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
     vWorldNormal = normalize(mat3(modelMatrix) * skinnedNrm);
@@ -245,6 +341,12 @@ export class RealisticCatController {
     uHeadYaw: { value: 0 },
     uTailSway: { value: 0 },
     uBreath: { value: 0 },
+    uPetIntensity: { value: 0 },
+    uPetStyle: { value: 0 },
+    uPetPhase: { value: 0 },
+    uAirplaneEars: { value: 0 },
+    uStruggleKick: { value: 0 },
+    uFurPuff: { value: 0 },
     uSunTint: { value: new THREE.Vector3(1.0, 0.8, 0.56) },
     uRimTint: { value: new THREE.Vector3(1.0, 0.74, 0.4) },
   };
@@ -253,6 +355,9 @@ export class RealisticCatController {
   private pushBlend = 0;
   private lickBlend = 0;
   private caughtBlend = 0;
+  private petBlend = 0;
+  private airplaneBlend = 0;
+  private furPuffBlend = 0;
 
   constructor(gltf: GLTF) {
     this.root = new THREE.Group();
@@ -306,7 +411,7 @@ export class RealisticCatController {
                 `vec3 transformed = _deformPos;`
               );
           };
-          baseMat.customProgramCacheKey = () => 'cat-gpu-skinned-base-v1';
+          baseMat.customProgramCacheKey = () => 'cat-gpu-skinned-base-v2';
           obj.material = baseMat;
 
           // Synchronized GPU-skinned shadow depth material so the walnut desk shadow ALSO lifts its paw!
@@ -325,7 +430,7 @@ export class RealisticCatController {
                 vec3 transformed = _dPos;`
               );
           };
-          depthMat.customProgramCacheKey = () => 'cat-gpu-skinned-depth-v1';
+          depthMat.customProgramCacheKey = () => 'cat-gpu-skinned-depth-v2';
           obj.customDepthMaterial = depthMat;
         }
       }
@@ -404,7 +509,12 @@ export class RealisticCatController {
     this.sharedUniforms.uRimTint.value.set(rimTint[0], rimTint[1], rimTint[2]);
   }
 
-  update(dtSec: number, mode: CatAnimMode, itemProgress = 0): void {
+  update(
+    dtSec: number,
+    mode: CatAnimMode,
+    itemProgress = 0,
+    petting?: CatPettingInput
+  ): void {
     const dt = Math.min(dtSec, 0.05);
     this.time += dt;
 
@@ -413,19 +523,32 @@ export class RealisticCatController {
     this.lickBlend += ((mode === 'lick_paw' ? 1 : 0) - this.lickBlend) * k;
     this.caughtBlend += ((mode === 'caught' ? 1 : 0) - this.caughtBlend) * k;
 
+    const isPetting = Boolean(petting?.active && mode === 'caught');
+    const petIntensityTarget = isPetting ? (petting?.intensity ?? 1.0) : 0;
+    const petStyleNum =
+      petting?.style === 'back_ruffle' ? 1 : petting?.style === 'belly_huff' ? 2 : 0;
+
+    this.petBlend += (petIntensityTarget - this.petBlend) * Math.min(1, dt * 10);
+    // Keep airplane ears & slightly ruffled fur even right after petting stops (resigned "done with life" look!)
+    const targetAirplane = mode === 'caught' ? (isPetting ? 1.0 : 0.72) : 0;
+    const targetFurPuff = mode === 'caught' ? (isPetting ? Math.min(1.3, 0.65 + (petting?.intensity ?? 1) * 0.28) : 0.48) : 0;
+    this.airplaneBlend += (targetAirplane - this.airplaneBlend) * Math.min(1, dt * 9);
+    this.furPuffBlend += (targetFurPuff - this.furPuffBlend) * Math.min(1, dt * 8);
+
     // Rhythmic cat paw-batting motion when pushing!
     const pawBatCycle = Math.sin(this.time * 14.0);
     const lickCycle = Math.sin(this.time * 8.5);
+    const petPhase = petting?.phase ?? this.time * 22.0;
 
     // Real front-right paw angle:
     // - idle: 0 (resting naturally on walnut desk!)
     // - pushing: lifts ~64 deg forward off the desk + rhythmic pushing bat onto the mug/item!
     // - lick_paw: lifts ~82 deg right up to her chin/mouth!
-    // - caught: dangles downward slightly (-0.22 rad)
+    // - caught: dangles/flails helplessly during petting!
     const targetPawAngle =
       this.pushBlend * (1.02 + pawBatCycle * 0.14) +
       this.lickBlend * (1.42 + lickCycle * 0.08) -
-      this.caughtBlend * 0.25;
+      this.caughtBlend * (petStyleNum === 2 ? 0.35 : 0.18);
 
     // Flush paw contact right against the left side of the mug/item (zero clipping!)
     const targetPawReach =
@@ -434,20 +557,32 @@ export class RealisticCatController {
     // Slight inward aim toward mug center (pushing) or mouth (licking)
     const targetPawInward = this.pushBlend * 0.08 + this.lickBlend * 0.42;
 
-    // Head: intently watches item when pushing, nods gently to lick raised paw when staring, looks at camera when caught!
+    // Head: intently watches item when pushing, nods to lick paw, resigned/squished wobble when being aggressively petted!
+    const petHeadNod = isPetting ? Math.sin(petPhase * 1.1) * 0.14 * Math.min(petIntensityTarget, 1.8) : 0;
+    const petHeadShake = isPetting ? Math.cos(petPhase * 0.9) * 0.22 * Math.min(petIntensityTarget, 1.8) : 0;
+    const backDuck = isPetting && petStyleNum === 1 ? -0.22 : 0;
+
     const targetHeadPitch =
       this.pushBlend * (-0.18 + pawBatCycle * 0.04) +
       this.lickBlend * (-0.36 + lickCycle * 0.14) +
-      this.caughtBlend * 0.12;
+      this.caughtBlend * (0.08 + backDuck + petHeadNod);
 
     const targetHeadYaw =
       Math.sin(this.time * 0.8) * 0.06 * (1 - this.pushBlend - this.caughtBlend) +
       this.lickBlend * -0.18 +
-      this.caughtBlend * -0.55;
+      this.caughtBlend * (-0.32 + petHeadShake);
 
-    // Fluffy ringed tail swishes excitedly when pushing, gently when idle!
-    const tailFreq = mode === 'pushing' ? 5.8 : mode === 'caught' ? 11.0 : 1.7;
-    const tailAmp = mode === 'pushing' ? 0.24 : mode === 'caught' ? 0.3 : 0.12;
+    // Fluffy ringed tail lashes furiously when being aggressively petted!
+    const tailFreq =
+      isPetting
+        ? 16.0 + Math.min(petIntensityTarget, 2.2) * 5.0
+        : mode === 'pushing'
+          ? 5.8
+          : mode === 'caught'
+            ? 11.0
+            : 1.7;
+    const tailAmp =
+      isPetting ? 0.42 : mode === 'pushing' ? 0.24 : mode === 'caught' ? 0.3 : 0.12;
 
     this.sharedUniforms.uTime.value = this.time;
     this.sharedUniforms.uPawAngle.value = targetPawAngle;
@@ -457,9 +592,44 @@ export class RealisticCatController {
     this.sharedUniforms.uHeadYaw.value = targetHeadYaw;
     this.sharedUniforms.uTailSway.value = Math.sin(this.time * tailFreq) * tailAmp;
     this.sharedUniforms.uBreath.value = Math.sin(this.time * 2.2);
+    this.sharedUniforms.uPetIntensity.value = this.petBlend;
+    this.sharedUniforms.uPetStyle.value = petStyleNum;
+    this.sharedUniforms.uPetPhase.value = petPhase;
+    this.sharedUniforms.uAirplaneEars.value = this.airplaneBlend;
+    this.sharedUniforms.uStruggleKick.value = isPetting
+      ? Math.min(1.4, (petStyleNum === 2 ? 0.85 : 0.25) + (petting?.struggleKick ?? 0))
+      : 0;
+    this.sharedUniforms.uFurPuff.value = this.furPuffBlend;
 
-    // Subtle torso weight transfer only (NO rigid statue wobble!)
-    this.bodyGroup.rotation.z = mode === 'caught' ? Math.sin(this.time * 9) * 0.06 : 0;
+    // Whole-body comedic jiggle & squash when aggressively petted
+    if (isPetting) {
+      const amp = Math.min(petIntensityTarget, 2.2);
+      const jiggle = Math.sin(petPhase);
+      if (petStyleNum === 2) {
+        // Belly huff: held sideways/tilted up and lovingly shaken!
+        this.bodyGroup.rotation.z = 0.55 + jiggle * 0.16 * amp;
+        this.bodyGroup.rotation.x = -0.35 + Math.cos(petPhase * 1.2) * 0.08 * amp;
+        this.bodyGroup.scale.set(1.0 + jiggle * 0.03, 1.0 - jiggle * 0.03, 1.0);
+      } else if (petStyleNum === 1) {
+        // Back ruffle: squashed flat onto desk!
+        this.bodyGroup.rotation.z = jiggle * 0.08 * amp;
+        this.bodyGroup.rotation.x = 0.04;
+        this.bodyGroup.scale.set(1.05 + Math.abs(jiggle) * 0.04, 0.88 - Math.abs(jiggle) * 0.05, 1.04);
+      } else {
+        // Mochi cheeks: bouncy head-and-cheek squish!
+        this.bodyGroup.rotation.z = jiggle * 0.11 * amp;
+        this.bodyGroup.rotation.x = Math.cos(petPhase) * 0.04 * amp;
+        this.bodyGroup.scale.set(1.0 + Math.abs(jiggle) * 0.035, 0.96 - Math.abs(jiggle) * 0.03, 1.02);
+      }
+    } else if (mode === 'caught') {
+      this.bodyGroup.rotation.z *= Math.max(0, 1 - dt * 10);
+      this.bodyGroup.rotation.x *= Math.max(0, 1 - dt * 10);
+      this.bodyGroup.scale.lerp(new THREE.Vector3(1.02, 0.96, 1.02), Math.min(1, dt * 8));
+    } else {
+      this.bodyGroup.rotation.z = 0;
+      this.bodyGroup.rotation.x = 0;
+      this.bodyGroup.scale.set(1, 1, 1);
+    }
 
     const haloMat = this.innocentHalo.material as THREE.MeshBasicMaterial;
     const targetHalo = this.lickBlend > 0.3 ? 0.8 : 0;

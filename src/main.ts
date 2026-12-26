@@ -8,6 +8,7 @@ import {
 import {
   LOCALES,
   Locale,
+  PETTING_PUNISHMENT_LABELS,
   ROOM_THEME_LABELS,
   detectInitialLocale,
   formatSkinScore,
@@ -20,7 +21,12 @@ import {
   saveRoomTheme,
 } from './skins/cat/roomThemes';
 import { SKIN_REGISTRY, resolveSkinFromQuery } from './skins/registry';
-import { GameSceneAdapter, GameSkinDefinition, SkinItemVisual } from './skins/types';
+import {
+  GameSceneAdapter,
+  GameSkinDefinition,
+  PettingStyle,
+  SkinItemVisual,
+} from './skins/types';
 import { trackEvent } from './ui/analytics';
 import { GameSoundEngine } from './ui/audio';
 import {
@@ -57,6 +63,13 @@ class DontLookBackApp {
   private endedAtMs = 0;
   private fakeoutBannerUntil = 0;
   private slowMoUntil = 0;
+  private pettingShowActive = false;
+  private pettingEndElapsedSec = 2.95;
+  private pettingMaxElapsedSec = 4.8;
+  private pettingNextAutoPopSec = 0.85;
+  private pettingPopToggle = false;
+  private resolvePettingWait: (() => void) | null = null;
+  private lastPettingSummary: { style: PettingStyle; struggleCount: number } | null = null;
   private lastRanking: RankingResponse | null = null;
   private lastShareCardInput: ShareCardInput | null = null;
   private lastRenderedItemId = '';
@@ -95,6 +108,13 @@ class DontLookBackApp {
   private themePickerEl!: HTMLElement;
   private startOverlayEl!: HTMLElement;
   private resultOverlayEl!: HTMLElement;
+  private pettingHudEl!: HTMLElement;
+  private pettingKickerEl!: HTMLElement;
+  private pettingStyleEl!: HTMLElement;
+  private pettingMeterLabelEl!: HTMLElement;
+  private pettingMeterFillEl!: HTMLElement;
+  private pettingStruggleBtnEl!: HTMLButtonElement;
+  private pettingSkipBtnEl!: HTMLButtonElement;
   private toastEl!: HTMLElement;
 
   constructor(initialSkin: GameSkinDefinition) {
@@ -172,6 +192,8 @@ class DontLookBackApp {
     this.startOverlayEl.classList.remove('hidden');
     this.resultOverlayEl.classList.add('hidden');
     this.bottomHudEl.classList.add('hidden');
+    this.finishPettingShow(true);
+    this.lastPettingSummary = null;
     this.applyRoomTheme(this.roomTheme.room, this.roomTheme.time, false);
     this.renderLocalizedStaticCopy();
     this.syncHud(this.engine.getSnapshot());
@@ -261,6 +283,25 @@ class DontLookBackApp {
         </div>
       </section>
 
+      <section class="petting-hud hidden" id="petting-hud" aria-label="Petting Punishment">
+        <div class="petting-banner">
+          <div class="petting-kicker" id="petting-kicker"></div>
+          <div class="petting-style-title" id="petting-style-title"></div>
+        </div>
+        <div class="petting-bottom">
+          <div class="petting-meter-wrap">
+            <span class="petting-meter-label" id="petting-meter-label"></span>
+            <div class="petting-meter-track">
+              <div class="petting-meter-fill" id="petting-meter-fill"></div>
+            </div>
+          </div>
+          <div class="petting-actions-row">
+            <button type="button" class="petting-struggle-btn" id="btn-pet-struggle"></button>
+            <button type="button" class="petting-skip-btn" id="btn-pet-skip"></button>
+          </div>
+        </div>
+      </section>
+
       <section class="overlay-backdrop result-backdrop hidden" id="result-overlay" aria-label="Result Screen">
         <div class="result-card" id="result-modal"></div>
       </section>
@@ -295,7 +336,24 @@ class DontLookBackApp {
     this.themePickerEl = document.getElementById('theme-picker')!;
     this.startOverlayEl = document.getElementById('start-overlay')!;
     this.resultOverlayEl = document.getElementById('result-overlay')!;
+    this.pettingHudEl = document.getElementById('petting-hud')!;
+    this.pettingKickerEl = document.getElementById('petting-kicker')!;
+    this.pettingStyleEl = document.getElementById('petting-style-title')!;
+    this.pettingMeterLabelEl = document.getElementById('petting-meter-label')!;
+    this.pettingMeterFillEl = document.getElementById('petting-meter-fill')!;
+    this.pettingStruggleBtnEl = document.getElementById('btn-pet-struggle') as HTMLButtonElement;
+    this.pettingSkipBtnEl = document.getElementById('btn-pet-skip') as HTMLButtonElement;
     this.toastEl = document.getElementById('toast')!;
+
+    this.pettingStruggleBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.handlePetStruggle();
+    });
+
+    this.pettingSkipBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.finishPettingShow();
+    });
 
     document.getElementById('btn-start')!.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -378,6 +436,12 @@ class DontLookBackApp {
 
     this.stageEl.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (this.pettingShowActive) {
+        e.preventDefault();
+        this.sound.unlock();
+        this.handlePetStruggle();
+        return;
+      }
       if (this.engine.getSnapshot().status !== 'playing') return;
       e.preventDefault();
       this.sound.unlock();
@@ -409,6 +473,11 @@ class DontLookBackApp {
         return;
       }
       if (status === 'ended') {
+        if (this.pettingShowActive) {
+          this.sound.unlock();
+          this.handlePetStruggle();
+          return;
+        }
         // 1.0s input lock per docs/game-spec-cat.md §2 so players don't accidentally skip the ending
         if (performance.now() - this.endedAtMs > 1_000) {
           this.startRound();
@@ -476,6 +545,8 @@ class DontLookBackApp {
     this.keyHeld = false;
     this.fakeoutBannerUntil = 0;
     this.slowMoUntil = 0;
+    this.finishPettingShow(true);
+    this.lastPettingSummary = null;
     this.lastRanking = null;
     this.lastShareCardInput = null;
     this.lastRenderedItemId = '';
@@ -512,6 +583,10 @@ class DontLookBackApp {
     const snap = this.engine.getSnapshot();
     if (snap.status === 'playing' && snap.acting && snap.spawnCooldownMs === 0) {
       this.sound.playActionTick(snap.itemProgress, this.skin.id === 'snack');
+    }
+
+    if (this.pettingShowActive) {
+      this.tickPettingShow();
     }
 
     this.scene.render(visualDelta / 1000, snap);
@@ -678,13 +753,113 @@ class DontLookBackApp {
     setTimeout(() => el.remove(), 980);
   }
 
+  private syncPettingHudText(style: PettingStyle, intensity: number, struggleCount: number): void {
+    const pCopy = PETTING_PUNISHMENT_LABELS[this.locale];
+    this.pettingKickerEl.textContent = pCopy.kicker;
+    this.pettingStyleEl.textContent = pCopy.styles[style];
+    this.pettingMeterLabelEl.textContent = pCopy.meterLabel;
+    this.pettingSkipBtnEl.textContent = pCopy.skipLabel;
+    this.pettingStruggleBtnEl.textContent =
+      struggleCount > 0 ? pCopy.struggleEscalated(struggleCount) : pCopy.strugglePrompt;
+    const pct = Math.min(100, Math.max(36, Math.round((intensity / 2.4) * 100)));
+    this.pettingMeterFillEl.style.width = `${pct}%`;
+  }
+
+  private handlePetStruggle(): void {
+    if (!this.pettingShowActive || !this.scene.triggerPetStruggle) return;
+    const res = this.scene.triggerPetStruggle();
+    if (!res) return;
+
+    this.sound.playStruggleMeow(res.struggleCount);
+    const curElapsed = this.scene.getPettingState?.()?.elapsed ?? 0.8;
+    this.pettingEndElapsedSec = Math.min(
+      this.pettingMaxElapsedSec,
+      Math.max(this.pettingEndElapsedSec, curElapsed + 0.75)
+    );
+
+    this.syncPettingHudText(res.style, res.intensity, res.struggleCount);
+    this.pettingStruggleBtnEl.classList.remove('is-bounced');
+    void this.pettingStruggleBtnEl.offsetWidth;
+    this.pettingStruggleBtnEl.classList.add('is-bounced');
+    setTimeout(() => this.pettingStruggleBtnEl.classList.remove('is-bounced'), 90);
+
+    const pCopy = PETTING_PUNISHMENT_LABELS[this.locale];
+    const catLine = pCopy.catPops[res.struggleCount % pCopy.catPops.length];
+    const ownerLine = pCopy.ownerPops[res.struggleCount % pCopy.ownerPops.length];
+    this.spawnFloatPop(catLine, 'kind-pet-anger', 40 + (Math.random() - 0.5) * 14, 52);
+    this.spawnFloatPop(ownerLine, 'kind-pet-love', 62 + (Math.random() - 0.5) * 14, 34);
+  }
+
+  private tickPettingShow(): void {
+    const state = this.scene.getPettingState?.();
+    if (!state) {
+      this.finishPettingShow();
+      return;
+    }
+
+    const elapsed = state.elapsed;
+
+    if (elapsed >= 0.4 && this.pettingHudEl.classList.contains('hidden')) {
+      this.syncPettingHudText(state.style, state.intensity, state.struggleCount);
+      this.pettingHudEl.classList.remove('hidden');
+    }
+
+    if (elapsed >= 0.72) {
+      this.sound.playPetRubTick(state.intensity);
+      if (elapsed >= this.pettingNextAutoPopSec) {
+        const pCopy = PETTING_PUNISHMENT_LABELS[this.locale];
+        this.pettingPopToggle = !this.pettingPopToggle;
+        if (this.pettingPopToggle) {
+          const txt = pCopy.ownerPops[Math.floor(Math.random() * pCopy.ownerPops.length)];
+          this.spawnFloatPop(txt, 'kind-pet-love', 58 + (Math.random() - 0.5) * 18, 32);
+        } else {
+          const txt = pCopy.catPops[Math.floor(Math.random() * pCopy.catPops.length)];
+          this.spawnFloatPop(txt, 'kind-pet-anger', 42 + (Math.random() - 0.5) * 18, 54);
+        }
+        this.pettingNextAutoPopSec = elapsed + Math.max(0.36, 0.62 / state.intensity);
+      }
+    }
+
+    if (elapsed >= this.pettingEndElapsedSec) {
+      this.finishPettingShow();
+    }
+  }
+
+  private finishPettingShow(aborted = false): void {
+    if (!aborted && this.scene.getPettingState) {
+      const st = this.scene.getPettingState();
+      if (st) {
+        this.lastPettingSummary = { style: st.style, struggleCount: st.struggleCount };
+      }
+    }
+    this.pettingShowActive = false;
+    this.pettingHudEl.classList.add('hidden');
+    const resolver = this.resolvePettingWait;
+    this.resolvePettingWait = null;
+    if (!aborted && resolver) resolver();
+  }
+
   private async showResultFlow(snap: EngineSnapshot): Promise<void> {
     this.bottomHudEl.classList.add('hidden');
     const escaped = snap.endReason === 'timeout';
     const endingKey = escaped ? 'perfect_escape' : snap.failEndingId;
 
-    // 1.1s comedic beat so player sees owner eye-contact freeze + picking up the innocent cat!
-    const beatMs = escaped ? 550 : 1_100;
+    const usePettingShow = !escaped && this.skin.id === 'cat' && Boolean(this.scene.getPettingState);
+    let waitPromise: Promise<void>;
+    if (usePettingShow) {
+      this.pettingShowActive = true;
+      this.pettingEndElapsedSec = 2.95;
+      this.pettingMaxElapsedSec = 4.8;
+      this.pettingNextAutoPopSec = 0.85;
+      this.pettingPopToggle = false;
+      waitPromise = new Promise<void>((resolve) => {
+        this.resolvePettingWait = resolve;
+      });
+    } else {
+      const beatMs = escaped ? 550 : 1_100;
+      waitPromise = new Promise<void>((resolve) => setTimeout(resolve, beatMs));
+    }
+
     const [ranking] = await Promise.all([
       submitRoundAndRank({
         skin: this.skin,
@@ -692,9 +867,10 @@ class DontLookBackApp {
         inputs: this.engine.getInputLog(),
         endingKey,
       }),
-      new Promise((resolve) => setTimeout(resolve, beatMs)),
+      waitPromise,
     ]);
 
+    if (this.engine.getSnapshot().status !== 'ended') return;
     this.lastRanking = ranking;
     this.renderLocalizedStaticCopy();
     this.renderResultModal(snap, ranking);
@@ -760,6 +936,15 @@ class DontLookBackApp {
     };
 
     const modal = document.getElementById('result-modal')!;
+    const pCopy = PETTING_PUNISHMENT_LABELS[this.locale];
+    const pettingSummaryHtml =
+      !escaped && this.skin.id === 'cat' && this.lastPettingSummary
+        ? `<div class="petting-result-pill">${pCopy.resultSummary(
+            pCopy.styles[this.lastPettingSummary.style],
+            this.lastPettingSummary.struggleCount
+          )}</div>`
+        : '';
+
     modal.innerHTML = `
       <div class="result-header">
         <div class="ending-avatar ${escaped ? 'is-escaped' : ''}">${endingEmoji}</div>
@@ -775,6 +960,7 @@ class DontLookBackApp {
           <p class="ending-desc">${endingDesc}</p>
         </div>
       </div>
+      ${pettingSummaryHtml}
 
       <div class="result-hero">
         <div class="result-hero-label">

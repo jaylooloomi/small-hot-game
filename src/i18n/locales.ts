@@ -646,6 +646,79 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
   },
 };
 
+export interface PettingPunishmentCopy {
+  kicker: string;
+  styles: {
+    mochi_cheeks: string;
+    back_ruffle: string;
+    belly_huff: string;
+  };
+  strugglePrompt: string;
+  struggleEscalated: (count: number) => string;
+  meterLabel: string;
+  skipLabel: string;
+  ownerPops: readonly string[];
+  catPops: readonly string[];
+  resultSummary: (styleName: string, struggleCount: number) => string;
+}
+
+export const PETTING_PUNISHMENT_LABELS: Record<Locale, PettingPunishmentCopy> = {
+  'zh-TW': {
+    kicker: '懲罰時間！被主人瘋狂嚕貓',
+    styles: {
+      mochi_cheeks: '雙手狂揉麻糬臉',
+      back_ruffle: '高速搓毛搓到炸',
+      belly_huff: '抱起來猛吸貓肚',
+    },
+    strugglePrompt: '🐾 狂點螢幕 / 空白鍵掙扎！（越掙扎嚕越兇！）',
+    struggleEscalated: (n) => `🐾 掙扎 ×${n} 失敗！主人嚕得更用力了！！`,
+    meterLabel: '嚕貓力道',
+    skipLabel: '看結果 ⏭',
+    ownerPops: ['💖 好軟好香！', '💕 吸爆！！', '💖 揉成麻糬！', '💕 可愛死！！', '💖 懲罰嚕爆！'],
+    catPops: ['💢 放開朕！！', '💢 耳朵要平了！', '🙀 生無可戀…', '💢 別揉臉！！', '💢 形象沒了！'],
+    resultSummary: (styleName, n) =>
+      n > 0
+        ? `🐾 懲罰：${styleName}（掙扎 ${n} 次失敗 → 被嚕更兇！）`
+        : `🐾 懲罰：${styleName}（全程飛機耳生無可戀）`,
+  },
+  en: {
+    kicker: 'PUNISHMENT: AGGRESSIVE PETTING!',
+    styles: {
+      mochi_cheeks: 'Mochi Cheek Squish',
+      back_ruffle: 'Turbo Fur Ruffle',
+      belly_huff: 'Emergency Belly Huff',
+    },
+    strugglePrompt: '🐾 Mash Tap / Space to struggle! (Makes owner pet HARDER!)',
+    struggleEscalated: (n) => `🐾 Struggled ×${n} — Backfired! Owner pets HARDER!!`,
+    meterLabel: 'PET POWER',
+    skipLabel: 'Results ⏭',
+    ownerPops: ['💖 SO FLUFFY!', '💕 SQUISH!!', '💖 GOOD KITTY!', '💕 SNIFF!!', '💖 MOCHI FACE!'],
+    catPops: ['💢 UNHAND ME!', '💢 MY EARS!!', '🙀 WHY ME…', '💢 NO SQUISH!', '💢 DIGNITY GONE!'],
+    resultSummary: (styleName, n) =>
+      n > 0
+        ? `🐾 Punishment: ${styleName} (Struggled ${n}× — petted even harder!)`
+        : `🐾 Punishment: ${styleName} (Full airplane-ears resignation)`,
+  },
+  ja: {
+    kicker: 'お仕置き：飼い主の全力もふもふ刑！',
+    styles: {
+      mochi_cheeks: 'ほっぺ餅こねの刑',
+      back_ruffle: '高速わしゃわしゃの刑',
+      belly_huff: '抱っこでお腹猫吸いの刑',
+    },
+    strugglePrompt: '🐾 連打 / Spaceで抵抗！（暴れるほどもっと撫でられる！）',
+    struggleEscalated: (n) => `🐾 抵抗 ×${n} 失敗！飼い主がさらに本気に！！`,
+    meterLabel: 'もふもふ度',
+    skipLabel: '結果へ ⏭',
+    ownerPops: ['💖 もふもふ！', '💕 猫吸い最高！', '💖 もちもち！', '💕 かわいすぎ！', '💖 わしゃわしゃ！'],
+    catPops: ['💢 離せー！', '💢 イカ耳限界！', '🙀 解せぬ…', '💢 顔やめろ！', '💢 威厳ゼロ！'],
+    resultSummary: (styleName, n) =>
+      n > 0
+        ? `🐾 お仕置き：${styleName}（${n}回暴れて逆効果！）`
+        : `🐾 お仕置き：${styleName}（完全イカ耳で虚無顔）`,
+  },
+};
+
 export const ROOM_THEME_LABELS: Record<
   Locale,
   {

@@ -8,6 +8,7 @@ export class GameSoundEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
   private lastTickTime = 0;
+  private lastPetTickTime = 0;
 
   isMuted(): boolean {
     return this.muted;
@@ -306,6 +307,76 @@ export class GameSoundEngine {
     mg.connect(ctx.destination);
     meow.start(now + 0.04);
     meow.stop(now + 0.34);
+  }
+
+  playPetRubTick(intensity: number): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const interval = Math.max(0.065, 0.145 / Math.max(0.8, intensity));
+    if (now - this.lastPetTickTime < interval) return;
+    this.lastPetTickTime = now;
+
+    // Soft rapid "shhh-shhh" fur ruffling brush noise
+    const dur = 0.055;
+    const bufSize = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const env = Math.sin((i / bufSize) * Math.PI);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 1250 + Math.min(800, intensity * 320) + (Math.random() - 0.5) * 240;
+    filter.Q.value = 1.6;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(Math.min(0.14, 0.065 * intensity), now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(g);
+    g.connect(ctx.destination);
+    noise.start(now);
+
+    // Subtle reluctant rumbling purr undertone
+    const purr = ctx.createOscillator();
+    const pg = ctx.createGain();
+    purr.type = 'triangle';
+    purr.frequency.setValueAtTime(115 + intensity * 24, now);
+    pg.gain.setValueAtTime(0.028, now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    purr.connect(pg);
+    pg.connect(ctx.destination);
+    purr.start(now);
+    purr.stop(now + 0.055);
+  }
+
+  playStruggleMeow(struggleCount: number): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    // Escalating comical annoyed protest "mrrrow~!"
+    const pitchBoost = Math.min(220, struggleCount * 24);
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(560 + pitchBoost, now);
+    osc.frequency.exponentialRampToValueAtTime(790 + pitchBoost * 1.15, now + 0.07);
+    osc.frequency.exponentialRampToValueAtTime(430 + pitchBoost * 0.7, now + 0.21);
+
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
   }
 
   playVictory(): void {
