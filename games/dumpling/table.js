@@ -1,3 +1,4 @@
+import { readPace, challengeLink, comparePace } from "./pace.js";
 import { rollStroke, rollingPose, fitGrip } from "./rolling.js";
 import { renderer, showFallback } from "./boot.js";
 import {
@@ -672,6 +673,12 @@ function choose(index) {
     row.steps
       .map((step, i) => action(i, row.id >= 12) + " " + step.points)
       .join(" · ");
+  if (run.pace) {
+    const benchmark = run.pace
+      .slice(index * 3, index * 3 + 3)
+      .reduce((a, b) => a + b, 0);
+    $("steps").textContent += "　這顆" + gapText(row.score - benchmark);
+  }
   $("tip").textContent = advice(row.steps);
 }
 function positionGrades() {
@@ -706,7 +713,12 @@ function reviewPlate(best) {
   );
   const change =
     previous?.code === run.code ? run.score - previous.score : null;
-  previous = { code: run.code, score: run.score };
+  previous = {
+    code: run.code,
+    score: run.score,
+    points: run.attempts.map((a) => a.points),
+  };
+  $("copy").textContent = "分享 " + run.score + " 分挑戰";
   $("summary").textContent = run.score + " / 1200　最佳 " + best;
   $("comparison").textContent =
     change === null
@@ -714,6 +726,10 @@ function reviewPlate(best) {
       : change === 0
         ? "同題平手"
         : "比上次 " + (change > 0 ? "+" : "") + change + " 分";
+  if (run.sharedTarget) {
+    const { total, delta } = comparePace(run.pace, 12, run.score);
+    $("comparison").textContent = "目標 " + total + " · " + gapText(delta);
+  }
   $("receipt").hidden = false;
   document.body.classList.add("finished");
   run.review.rows.forEach((row, i) => {
@@ -733,6 +749,7 @@ function hideReview() {
 const query = new URLSearchParams(location.search);
 const shared = query.get("order");
 const fixedOrder = /^R?[0-9]{6}$/.test(shared ?? "");
+const sharedPace = fixedOrder ? readPace(location.hash) : null;
 const instructions = [
   "白線到金色，點一下放餡",
   "左右滑動捏褶，金色放開",
@@ -742,17 +759,23 @@ let gesture = null;
 let toast;
 $("copy").onclick = async () => {
   $("copy").blur();
-  const link = new URL(location.href);
-  link.search = "";
-  link.hash = "";
-  link.searchParams.set("order", run.code);
+  const source = run;
+  const points = run.done
+    ? run.attempts.map((a) => a.points)
+    : run.code === shared
+      ? sharedPace
+      : null;
+  const link = challengeLink(location.href, run.code, points);
   clearTimeout(toast);
   try {
-    await navigator.clipboard.writeText(link.href);
-    $("shareStatus").textContent = "同題連結已複製";
+    await navigator.clipboard.writeText(link);
+    if (run !== source) return;
+    $("shareStatus").textContent = points
+      ? "已複製同題與分數目標"
+      : "同題連結已複製";
     toast = setTimeout(() => ($("shareStatus").textContent = ""), 2200);
   } catch {
-    $("shareStatus").textContent = link.href;
+    if (run === source) $("shareStatus").textContent = link;
   }
 };
 // Show the four actual folds on a smaller serving plate without mutating the
@@ -832,6 +855,12 @@ function start(code) {
   clearPlate();
   run = { piece: 1, stage: 0, score: 0, chain: 0, waiting: false, done: false };
   run.code = code ?? "R" + String(Math.floor(100000 + 900000 * R()));
+  run.sharedTarget = run.code === shared && !!sharedPace;
+  run.pace = run.sharedTarget
+    ? sharedPace
+    : previous?.code === run.code
+      ? previous.points
+      : null;
   run.attempts = [];
   run.order = orderFor(run.code);
   run.perfect = 0;
@@ -863,7 +892,28 @@ function paintSteps() {
     element.dataset.state = i < done ? "done" : i === done ? "now" : "later";
   }
 }
+function gapText(delta) {
+  return delta === 0
+    ? "平手"
+    : (delta > 0 ? "領先 " : "落後 ") + Math.abs(delta);
+}
 function updateScore() {
+  $("pace").hidden = !run.pace;
+  if (run.pace) {
+    const { total, delta, next } = comparePace(
+      run.pace,
+      run.attempts.length,
+      run.score,
+    );
+    $("goalScore").textContent = (run.sharedTarget ? "目標 " : "上次 ") + total;
+    $("gap").textContent = gapText(delta);
+    $("gap").dataset.lead = String(delta > 0);
+    $("nextScore").textContent = !next
+      ? ""
+      : next === 100
+        ? "拚滿分"
+        : (delta < 0 ? "可追 " : "可多拿 ") + (100 - next);
+  }
   paintSteps();
   $("score").textContent = run.score + " 分　" + run.chain + " 連擊";
   $("dish").textContent =

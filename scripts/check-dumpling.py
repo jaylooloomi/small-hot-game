@@ -9,8 +9,9 @@ def check(browser, url):
     page = browser.new_page(viewport={"width": 640, "height": 440})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.goto(url + "?quality=low&order=123456")
+    page.goto(url + "?quality=low&order=123456#pace=222222222222")
     page.wait_for_selector("#guide:visible")
+    assert page.inner_text("#goalScore") == "目標 1200"
     page.keyboard.press("Space")
     page.wait_for_selector("#guide:visible")
     before = page.inner_text("#score")
@@ -53,6 +54,8 @@ def check(browser, url):
     assert page.locator('#stages [data-state="done"]').count() == 2
     for width, height in [(320, 568), (390, 844), (844, 390), (1280, 800)]:
         page.set_viewport_size({"width": width, "height": height})
+        assert page.locator("#pace").evaluate("""el => el.scrollWidth <= el.clientWidth &&
+            [...el.children].every(child => child.offsetHeight <= 24)"""), width
         guide = page.locator("#guide").bounding_box()
         tap = page.locator("#tap").bounding_box()
         for box in (guide, tap):
