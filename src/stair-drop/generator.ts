@@ -18,6 +18,9 @@ export const EXIT_ROOM = PLAYER_HALF * 2 + STAND_TOL + 0.12;
 /** 同一層兩塊平台之間的最小間隙 */
 export const SIDE_GAP = 1.15;
 
+/** 尖刺首次登場的寬度；平常最寬 2.5 */
+const INTRO_SPIKE_W = 3;
+
 type Weights = Partial<Record<PlatformKind, number>>;
 
 /** 各主題的主路線平台偏重 */
@@ -140,11 +143,12 @@ export class TowerGenerator {
     if (intro && intro !== 'spike') kind = intro;
     let w = intro || calm ? 3.5 : 3.3 - 1.05 * d + r.range(-0.25, 0.25);
     if (kind === 'flip') w = Math.max(w, 2.7);
-    if (kind === 'bounce') w = Math.min(w, 2.7);
+    if (kind === 'bounce' && !intro) w = Math.min(w, 2.7);
     w = Math.round(w * 4) / 4;
 
     const amp = kind === 'moving' ? (intro ? 0.9 : r.range(0.9, 1.5)) : 0;
-    const x = this.placeRoute(prev, w, amp, gap);
+    let x = this.placeRoute(prev, w, amp, gap);
+    if (intro === 'spike') x = makeRoomForSpike(x, w, prev, this.lastSide);
     const route = this.make(floor, y, kind, x, w, true);
     route.amp = amp;
     route.intro = intro !== null && kind === intro;
@@ -164,7 +168,7 @@ export class TowerGenerator {
         let ek: PlatformKind = r.next() < spikeP ? 'spike' : calm ? 'normal' : this.pickKind(floor);
         if (intro === 'spike') ek = 'spike';
         if (ek === 'moving' || ek === 'flip') ek = 'normal';
-        const ew = Math.floor(Math.min(room, ek === 'spike' ? r.range(1.5, 2.6) : r.range(1.75, 2.9)) * 4) / 4;
+        const ew = intro === 'spike' ? INTRO_SPIKE_W : Math.floor(Math.min(room, ek === 'spike' ? r.range(1.5, 2.6) : r.range(1.75, 2.9)) * 4) / 4;
         const slack = Math.max(0, room - ew);
         const off = slack * r.next();
         const ex = useLeft ? -HALF + off + ew / 2 : HALF - off - ew / 2;
@@ -230,6 +234,19 @@ export class TowerGenerator {
     if (x + need > HALF && x - need < -HALF) x = clamp(x, -(HALF - need), HALF - need);
     return Math.round(x * 100) / 100;
   }
+}
+
+/**
+ * 首次登場的尖刺要夠寬，主路線得靠向一側讓出空間；
+ * 選離上一層出口較近的那側，玩家直直落下就踩得到主路線。
+ */
+function makeRoomForSpike(x: number, w: number, prev: Platform, side: -1 | 1): number {
+  const min = INTRO_SPIKE_W + SIDE_GAP + w / 2 - HALF + 0.01;
+  const exit = prev.x + side * (prev.w / 2 + STAND_TOL);
+  const miss = (c: number) => Math.max(0, Math.abs(exit - c) - w / 2);
+  const [a, b] = [Math.min(x, -min), Math.max(x, min)];
+  const d = miss(a) - miss(b) || Math.abs(a - x) - Math.abs(b - x);
+  return Math.round((d <= 0 ? a : b) * 100) / 100;
 }
 
 function clamp(v: number, a: number, b: number): number {

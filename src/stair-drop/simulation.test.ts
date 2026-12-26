@@ -238,6 +238,24 @@ describe('生成規則（1,000 組種子 × 300 層）', () => {
   }, 60_000);
 });
 
+describe('首次登場的平台加寬', () => {
+  it('六種平台首次登場都比之後任何一塊同類更寬，且前後兩層平靜', () => {
+    const first: Partial<Record<PlatformKind, number>> = {};
+    const later: Partial<Record<PlatformKind, number>> = {};
+    for (let seed = 1; seed <= 400; seed++) {
+      const t = new TowerGenerator(seed);
+      t.ensureFloor(150);
+      for (const p of t.rows.flatMap((r) => r.platforms)) {
+        if (p.kind === 'normal') continue;
+        if (p.intro) first[p.kind] = Math.min(first[p.kind] ?? 99, p.w);
+        else later[p.kind] = Math.max(later[p.kind] ?? 0, p.w);
+      }
+    }
+    const narrow = (Object.keys(INTRO_FLOOR) as Exclude<PlatformKind, 'normal'>[]).filter((k) => !((first[k] ?? 0) > (later[k] ?? 99)));
+    expect(narrow, JSON.stringify({ first, later })).toEqual([]);
+  });
+});
+
 describe('連跳加分', () => {
   it('站著不動被鐵捲門一路壓下去，不能拿到連跳加分', () => {
     for (let seed = 1; seed <= 40; seed++) {

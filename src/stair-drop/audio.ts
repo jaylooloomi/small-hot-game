@@ -54,6 +54,8 @@ export class StairDropAudio {
   private theme = 0;
   private tempo = 1;
   muted = false;
+  /** 遊戲暫停中：只有 resume() 能解除，其他按鈕的 unlock() 不行 */
+  private held = false;
 
   constructor() {
     try {
@@ -85,7 +87,7 @@ export class StairDropAudio {
       const d = this.noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+    this.apply();
   }
 
   setMuted(m: boolean): void {
@@ -298,10 +300,18 @@ export class StairDropAudio {
   }
 
   suspend(): void {
-    if (this.ctx?.state === 'running') void this.ctx.suspend();
+    this.held = true;
+    this.apply();
   }
 
   resume(): void {
-    if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    this.held = false;
+    this.apply();
+  }
+
+  /** 狀態切換是非同步的，不先看目前狀態，讓最後一次要求生效 */
+  private apply(): void {
+    if (!this.ctx) return;
+    void (this.held ? this.ctx.suspend() : this.ctx.resume()).catch(() => undefined);
   }
 }

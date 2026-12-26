@@ -5,9 +5,11 @@ import { StairDropAudio } from './audio';
 import { DT, MAX_HP, THEME_FLOORS, scrollSpeed, themeOf } from './config';
 import { COPY, LOCALES, LOCALE_LABEL, RANK_FLOORS, detectLocale } from './i18n';
 import type { Locale } from './i18n';
+import { HeldInput, KEY_DIR, duelPads, touchTarget } from './input';
+import { parseBest, parseSeen } from './storage';
 import { Duel } from './duel';
 import { Simulation, cloneState } from './simulation';
-import type { Dir, Platform, PlatformKind, SimEvent, SimState } from './types';
+import type { Dir, Platform, SimEvent, SimState } from './types';
 import { StairDropScene } from './view/scene';
 import { THEMES } from './view/themes';
 
@@ -29,12 +31,11 @@ const ICON = {
   heart: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.6 2.5 12 2.5 8.4A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.2c0 3.6-2.5 7.2-9.5 12.1z"/></svg>`,
 };
 
-function readJson<T>(key: string, fallback: T): T {
+function readRaw(key: string): string | null {
   try {
-    const v = window.localStorage.getItem(key);
-    return v ? (JSON.parse(v) as T) : fallback;
+    return window.localStorage.getItem(key);
   } catch {
-    return fallback;
+    return null;
   }
 }
 
@@ -45,8 +46,6 @@ function writeJson(key: string, v: unknown): void {
     // 無痕模式：不保存也能玩
   }
 }
-
-const KEY_DIR: Record<string, Dir> = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 
 /** 雙人的規則提示只在站在起點時出現，之後不能擋住平台 */
 const DUEL_HINT = 2.4;
@@ -80,11 +79,9 @@ class StairDropApp {
   private wins: [number, number] = [0, 0];
   private mode: Mode = 'title';
 
-  private best = readJson<{ floor: number; score: number }>(BEST_KEY, { floor: 0, score: 0 });
-  private seen = readJson<Partial<Record<PlatformKind, number>>>(SEEN_KEY, {});
-  /** 按住中的方向鍵，最後按下的排最後 */
-  private keys: string[] = [];
-  private pointers = new Map<number, { player: 0 | 1; dir: Dir }>();
+  private best = parseBest(readRaw(BEST_KEY));
+  private seen = parseSeen(readRaw(SEEN_KEY));
+  private held = new HeldInput();
   private acc = 0;
   private last = 0;
   private freeze = 0;
@@ -113,7 +110,7 @@ class StairDropApp {
     applyMotion();
     mq.addEventListener('change', applyMotion);
 
-    const q = this.q.get('q') ?? readJson<string>(QUALITY_KEY, '');
+    const q = this.q.get('q') ?? readRaw(QUALITY_KEY)?.replace(/"/g, '');
     if (q === 'low' || q === 'high') {
       this.autoQuality = false;
       this.view.setQuality(q);
@@ -126,7 +123,7 @@ class StairDropApp {
     this.onResize();
 
     document.addEventListener('visibilitychange', () => this.onVisibility());
-    window.addEventListener('blur', () => this.clearInput());
+    window.addEventListener('blur', () => this.held.clear());
 
     if (this.demo) {
       this.audio.unlock();
@@ -331,6 +328,12 @@ class StairDropApp {
     st.setProperty('--b', `${l.bottom}px`);
     st.setProperty('--w', `${l.right - l.left}px`);
     document.body.classList.toggle('sd-portrait', l.portrait);
+    // 雙人按鍵的位置與觸控判定共用同一份數字，畫面和操作才不會對不上
+    duelPads(this.stage.clientWidth, l.portrait).forEach((p, i) => {
+      const pad = this.$(['pad1L', 'pad1R', 'pad2L', 'pad2R'][i]).style;
+      pad.left = `${p.left}px`;
+      pad.width = `${p.width}px`;
+    });
   }
 
   // ---------- 流程 ----------
@@ -358,6 +361,7 @@ class StairDropApp {
   /** 標題畫面背後由 AI 示範，看一眼就懂玩法 */
   private toTitle(): void {
     this.audio.stopMusic();
+    this.audio.resume();
     this.duel = null;
     this.reset(generateSeed());
     this.bot = new Autopilot(this.sim.seed, SKILLS.demo);
@@ -375,6 +379,7 @@ class StairDropApp {
     this.hintLeft = this.hintRight = false;
     this.setMode('playing');
     this.audio.setMood(0, 1);
+    this.audio.resume();
     this.audio.startMusic();
   }
 
@@ -482,21 +487,12 @@ class StairDropApp {
   }
 
   // ---------- 輸入 ----------
-  private clearInput(): void {
-    this.keys = [];
-    this.pointers.clear();
-  }
-
   private bindInput(): void {
     window.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (KEY_DIR[e.code]) {
         e.preventDefault();
-        // 切回視窗後只會收到重複事件，沒記錄到的按鍵也要補上
-        if (!e.repeat || !this.keys.includes(e.code)) {
-          this.keys = this.keys.filter((k) => k !== e.code);
-          this.keys.push(e.code);
-        }
+        this.held.keyDown(e.code, e.repeat);
         return;
       }
       if (e.repeat) return;
@@ -521,18 +517,13 @@ class StairDropApp {
         else if (this.mode === 'paused') this.resume();
       }
     });
-    window.addEventListener('keyup', (e) => {
-      this.keys = this.keys.filter((k) => k !== e.code);
-    });
+    window.addEventListener('keyup', (e) => this.held.keyUp(e.code));
 
     const st = this.stage;
     // 單人：左右半邊各一個方向。雙人：左半邊歸 1P、右半邊歸 2P，各自再分左右；
     // 手指按下後就一直屬於同一位玩家，滑過中線也不會操作到對方
-    const aim = (e: PointerEvent, player: 0 | 1): Dir => {
-      const w = st.clientWidth;
-      const mid = this.duel ? (w * (player === 0 ? 1 : 3)) / 4 : w / 2;
-      return e.clientX < mid ? -1 : 1;
-    };
+    const aim = (e: PointerEvent, owner?: 0 | 1) =>
+      touchTarget(e.clientX, st.clientWidth, this.duel !== null, this.view.layout.portrait, owner);
     st.addEventListener('pointerdown', (e) => {
       if (this.mode !== 'playing' && this.mode !== 'resuming') return;
       e.preventDefault();
@@ -542,15 +533,14 @@ class StairDropApp {
       } catch {
         // 指標已失效時忽略
       }
-      this.pointers.delete(e.pointerId);
-      const player = this.duel && e.clientX >= st.clientWidth / 2 ? 1 : 0;
-      this.pointers.set(e.pointerId, { player, dir: aim(e, player) });
+      const { player, dir } = aim(e);
+      this.held.pointerDown(e.pointerId, player, dir);
     });
     st.addEventListener('pointermove', (e) => {
-      const p = this.pointers.get(e.pointerId);
-      if (p) p.dir = aim(e, p.player);
+      const owner = this.held.pointerOwner(e.pointerId);
+      if (owner !== null) this.held.pointerMove(e.pointerId, aim(e, owner).dir);
     });
-    const up = (e: PointerEvent) => this.pointers.delete(e.pointerId);
+    const up = (e: PointerEvent) => this.held.pointerUp(e.pointerId);
     st.addEventListener('pointerup', up);
     st.addEventListener('pointercancel', up);
     st.addEventListener('lostpointercapture', up);
@@ -558,14 +548,8 @@ class StairDropApp {
     if (window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('sd-touch');
   }
 
-  /** 單人時兩組按鍵都能用；雙人時 A D 歸 1P、方向鍵歸 2P */
   private input(player: 0 | 1): Dir {
-    let out: Dir = 0;
-    for (const k of this.keys) {
-      if (!this.duel || k.startsWith('Arrow') === (player === 1)) out = KEY_DIR[k];
-    }
-    for (const p of this.pointers.values()) if (p.player === player) out = p.dir;
-    return out;
+    return this.held.dir(player, this.duel !== null);
   }
 
   private syncPads(a: Dir, b: Dir): void {

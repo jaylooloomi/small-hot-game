@@ -114,13 +114,9 @@ body[data-sd='result'] .sd-duel { opacity: 0; }
 .sd-versus div div span { font-weight: 700; }
 .sd-pad2 { display: none; }
 .sd-two .sd-pad { display: none; }
-.sd-two .sd-pad2 { display: grid; place-items: center; position: absolute; bottom: calc(18px + var(--safe-b)); width: 80px; height: 92px; border-radius: 22px; background: rgba(42, 31, 51, 0.7); border: 3px solid var(--p); color: var(--p); }
+.sd-two .sd-pad2 { display: grid; place-items: center; position: absolute; bottom: calc(18px + var(--safe-b)); height: 92px; border-radius: 22px; background: rgba(42, 31, 51, 0.7); border: 3px solid var(--p); color: var(--p); }
 .sd-two .sd-pad2.on { background: var(--p); color: var(--ink); }
-#sd-pad1L { left: 14px; } #sd-pad1R { left: 102px; }
-#sd-pad2L { right: 102px; } #sd-pad2R { right: 14px; }
-.sd-portrait .sd-pad2 { width: calc(25% - 11px); height: clamp(76px, calc(100vh - var(--b) - 74px - var(--safe-b)), 118px); }
-.sd-portrait #sd-pad1L { left: 9px; } .sd-portrait #sd-pad1R { left: calc(25% + 2px); }
-.sd-portrait #sd-pad2L { right: calc(25% + 2px); } .sd-portrait #sd-pad2R { right: 9px; }
+.sd-portrait .sd-pad2 { height: clamp(76px, calc(100vh - var(--b) - 74px - var(--safe-b)), 118px); }
 
 /* ---- 場內文字 ---- */
 .sd-pop, .sd-bestTag { position: absolute; left: 0; top: 0; will-change: transform; visibility: hidden; }
