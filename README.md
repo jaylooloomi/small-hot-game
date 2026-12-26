@@ -6,6 +6,7 @@
 > - 🐍 **SERPENT//APEX 雙人／人機 3D 搶分貪食蛇**：https://jaylooloomi.github.io/vtuber-playbox/serpent-apex/
 > - 🍪 **上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/vtuber-playbox/games/snack-sneak/
 > - 🪙 **貓貓存錢屋（Kitty Coin Bank）**：https://jaylooloomi.github.io/vtuber-playbox/games/cat-bank/
+> - 🪵 **疊環大師（Ring Stack Master）**：https://jaylooloomi.github.io/vtuber-playbox/games/ring-sort/
 > - 🧰 **2am VTuber 直播配件庫**：https://github.com/jaylooloomi/vtuber-kit
 > - 🪵 **木軌彈珠沙盒（Marble Loop）**：https://jaylooloomi.github.io/vtuber-playbox/games/marble-loop/
 
@@ -38,6 +39,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
 - **試玩貓貓存錢屋**：打開 `/games/cat-bank/`（預設無限自動循環；`?clean=1` 隱藏介面給 OBS 用、`?seed=數字` 重現同一串演出；每次進場隨機換房子，可用 `?house=cottage|castle|mushroom|cat`、`?color=lime|pink|sky|grape|tangerine|cherry|mint|midnight` 固定）
+- **試玩疊環大師**：打開 `/games/ring-sort/`（直播待機背景：`?auto=1&ui=0&speed=2`，自動無限過關、隱藏介面）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
 
 ## 程式與資產結構
@@ -49,6 +51,7 @@ games/
   cat-bank/index.html          # 貓貓存錢屋獨立入口（投幣、貓掌拖走、卡幣伸手推）
   pawty-crasher/index.html     # #01 喵的破壞王獨立入口
   snack-sneak/index.html       # #02 上課偷吃零食獨立入口
+  ring-sort/index.html         # 疊環大師獨立入口（3D 木環分色解謎，無限隨機關卡＋AI 自動播放）
   serpent-apex/                # 雙人／1P vs AI 3D 貪食蛇原始碼（獨立專案，JavaScript + Three.js）
 public/
   portal/                      # 遊戲大廳封面圖（實機 3D 縮圖與向量封面）
@@ -60,6 +63,7 @@ public/
 src/
   portal/                      # 多遊戲大廳 UI 與 gamesCatalog.ts 作品目錄
   cat-bank/                    # 貓貓存錢屋：choreography.ts 亂數編舞、simulation.ts 循環導演、scene3d.ts 場景
+  ring-sort/                   # 疊環大師（puzzle.ts 求解器保證有解、rings.ts 漆面木環、pile.ts Rapier 環堆）
   engine/                      # 共用「躲視線引擎」（五態狀態機、3 秒線性難度內插、計分、重播驗算）
   i18n/                        # 集中多語系檔（繁體中文 / English / 日本語）
   skins/

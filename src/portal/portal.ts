@@ -143,6 +143,12 @@ function readBestScore(game: PortalPlayableGame, locale: PortalLocale): string |
     if (locale === 'ko') return `${sec}초`;
     return `${sec}s`;
   }
+  if (game.scoreUnit === 'levels') {
+    if (locale === 'zh-TW') return `第 ${raw} 關`;
+    if (locale === 'ja') return `レベル${raw}`;
+    if (locale === 'ko') return `레벨 ${raw}`;
+    return `Level ${raw}`;
+  }
   if (game.scoreUnit === 'bites') {
     if (locale === 'zh-TW') return `${raw} 片`;
     if (locale === 'ja') return `${raw} 枚`;
@@ -537,8 +543,10 @@ class StreamPlayboxPortal {
 
     const playable = PORTAL_GAMES.filter((g): g is PortalPlayableGame => g.status === 'playable');
     const comingSoon = PORTAL_GAMES.filter((g): g is PortalComingSoonGame => g.status === 'coming-soon');
+    // 三欄排版除不盡時，前 2 或前 4 張改成兩欄大卡，最後一列才不會落單
+    const rest = playable.length % 3;
     const gridClass =
-      playable.length === 4 ? 'is-four-grid' : playable.length >= 5 && playable.length % 3 === 2 ? 'has-featured-pair' : '';
+      playable.length < 4 || rest === 0 ? '' : rest === 1 ? 'has-featured-four' : 'has-featured-pair';
 
     const playableHtml = playable.map((g) => renderPlayableCard(g, this.locale)).join('');
     const soonHtml = comingSoon.map((g) => renderComingSoonCard(g, this.locale)).join('');
