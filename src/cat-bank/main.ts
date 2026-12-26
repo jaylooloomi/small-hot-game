@@ -4,6 +4,7 @@ import { BankSound } from './audio';
 import type { CoinRest } from './choreography';
 import { HouseDesign, parseStyle, parseTheme, pickDesign } from './designs';
 import { CatBankScene } from './scene3d';
+import { Banter, dailySeed, type Mood } from './banter';
 import { GreedChallenge } from './challenge';
 import { CatBankSimulation, GOOD_OPEN } from './simulation';
 
@@ -80,6 +81,7 @@ ui.innerHTML = `
     <div class="cb-time"><i id="cb-time-fill"></i><b id="cb-time-text">60</b></div>
     <div class="cb-score"><b id="cb-score">0</b><span id="cb-mult">×1</span></div>
   </div>
+  <p class="cb-say" id="cb-say" aria-hidden="true" hidden></p>
   <p class="cb-hint" id="cb-hint" role="status">載入貓貓中…</p>
   <footer class="cb-bottom" id="cb-game" hidden>
     <button class="cb-btn cb-pick" id="cb-safe" type="button" aria-pressed="true"><b>穩拿 1 枚</b><small>不會卡</small></button>
@@ -89,6 +91,7 @@ ui.innerHTML = `
   </footer>
   <footer class="cb-bottom" id="cb-free">
     <button class="cb-btn cb-start" id="cb-start" type="button">🏆 60 秒貪心挑戰<small id="cb-best"></small></button>
+    <button class="cb-btn" id="cb-daily" type="button">📅 今日同題</button>
     <button class="cb-btn cb-auto" id="cb-auto" type="button" aria-pressed="true"></button>
     <button class="cb-btn" id="cb-one" type="button">投 1 枚</button>
     <button class="cb-btn" id="cb-two" type="button">不小心投 2 枚</button>
@@ -124,6 +127,8 @@ let total = readNum(TOTAL_KEY);
 let best = readNum(BEST_KEY);
 let game: GreedChallenge | null = null;
 let greedy = false;
+/** 正在玩每日同題時是當天日期，否則為空 */
+let daily = '';
 let uiKey = '';
 
 function setText(el: HTMLElement, s: string): void {
@@ -226,11 +231,23 @@ async function boot(): Promise<void> {
     uiKey = '';
     refreshUi();
   };
-  const startGame = (): void => {
+  const banter = new Banter();
+  const sayEl = $('cb-say');
+  let sayLeft = 0;
+  let quiet = 0;
+  const say = (mood: Mood): void => {
+    sayEl.textContent = banter.say(mood);
+    sayEl.hidden = false;
+    sayLeft = 1.5;
+    quiet = 0;
+  };
+  const startGame = (mode: 'free' | 'daily'): void => {
     sound.unlock();
     game?.dispose();
     greedy = false;
-    game = new GreedChallenge(sim);
+    const today = dailySeed(new Date());
+    daily = mode === 'daily' ? today.label : '';
+    game = new GreedChallenge(sim, daily ? today.seed : undefined);
     showMode();
   };
   const leaveGame = (): void => {
@@ -260,8 +277,9 @@ async function boot(): Promise<void> {
       if (!resultEl.hidden) $('cb-again').focus();
     }, 600);
   };
-  $('cb-start').addEventListener('click', startGame);
-  $('cb-again').addEventListener('click', startGame);
+  $('cb-start').addEventListener('click', () => startGame('free'));
+  $('cb-daily').addEventListener('click', () => startGame('daily'));
+  $('cb-again').addEventListener('click', () => startGame(daily ? 'daily' : 'free'));
   $('cb-quit').addEventListener('click', leaveGame);
   $('cb-leave').addEventListener('click', leaveGame);
   $('cb-poke').addEventListener('pointerdown', () => act());
@@ -271,7 +289,7 @@ async function boot(): Promise<void> {
   $('cb-greed').addEventListener('click', () => (greedy = true));
   $('cb-share').addEventListener('click', () => {
     if (!game) return;
-    const text = `我在《貓貓存錢屋》60 秒貪心挑戰拿到 ${game.score} 分（${rankOf(game.score)}），夾到手 ${game.pinches} 次。換你：${location.origin}${location.pathname}`;
+    const text = `我在《貓貓存錢屋》${daily ? `${daily} 今日同題` : '60 秒貪心挑戰'}拿到 ${game.score} 分（${rankOf(game.score)}），夾到手 ${game.pinches} 次。換你：${location.origin}${location.pathname}`;
     navigator.clipboard.writeText(text).then(
       () => setText($('cb-share'), '已複製'),
       () => setText($('cb-share'), '無法複製')
@@ -334,7 +352,10 @@ async function boot(): Promise<void> {
     for (const e of sim.drainEvents()) {
       sound.play(e);
       if (e === 'clink') writeNum(TOTAL_KEY, ++total);
-      if (e === 'jam') scene.jolt(0.05);
+      if (e === 'jam') {
+        scene.jolt(0.05);
+        if (Math.random() < 0.5) say('jam');
+      }
       if (e === 'pop') scene.burst(14, [0xffd34d, 0xffffff]);
     }
     if (game) {
@@ -342,19 +363,33 @@ async function boot(): Promise<void> {
       game.step(dt);
       const now2 = Math.ceil(game.timeLeft);
       if (now2 !== before && now2 <= 10 && now2 > 0) sound.tick();
+      if (now2 !== before && now2 === 10) say('late');
+      if (game.state === 'ready' || game.state === 'running') {
+        quiet = sim.phase === 'idle' ? quiet + dt : 0;
+        if (quiet > 5) say('bored');
+      }
       for (const n of game.drainNotes()) {
         if (n.type === 'score') {
           popup(`+${n.points}`, n.kind === 'lucky' ? 'is-lucky' : '');
           sound.streak(game.streak);
-          if (n.kind === 'lucky') scene.burst(40, [0xff5fa2, 0xffd34d, 0xffffff]);
+          if (n.kind === 'lucky') {
+            scene.burst(40, [0xff5fa2, 0xffd34d, 0xffffff]);
+            say('lucky');
+          } else if (game.streak === 8) {
+            say('fever');
+          }
         } else if (n.type === 'perfect') {
           popup(`完美 +${n.points}`, 'is-perfect');
           sound.perfect();
           scene.burst(22, [0x7bd94e, 0xffd34d]);
+          scene.react('wow');
+          if (Math.random() < 0.4) say('perfect');
         } else if (n.type === 'pinch') {
           popup(`好痛！−${n.seconds} 秒`, 'is-pinch');
           sound.pinch();
           scene.jolt(0.14);
+          scene.react('laugh');
+          say('pinch');
           if (navigator.vibrate) navigator.vibrate(90);
         } else {
           finishGame(game);
@@ -363,6 +398,13 @@ async function boot(): Promise<void> {
     }
     refreshUi();
     scene.update(sim, dt);
+    if (sayLeft > 0) {
+      const at = scene.doorPoint();
+      sayEl.style.left = `${at.x}px`;
+      sayEl.style.top = `${at.y}px`;
+      sayLeft -= dt;
+      if (sayLeft <= 0 || !resultEl.hidden) sayEl.hidden = true;
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

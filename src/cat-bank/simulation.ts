@@ -48,6 +48,8 @@ export class CatBankSimulation {
   nextPick: CoinRest | null = null;
 
   private rng: SeededRng;
+  /** 錢堆用獨立亂數：每日同題時，不管怎麼玩，每次補的錢都一樣 */
+  private pileRng: SeededRng;
   private cycle: Cycle | null = null;
   private clock = 0;
   private gateIdx = 0;
@@ -63,6 +65,7 @@ export class CatBankSimulation {
 
   constructor(seed: number) {
     this.rng = new SeededRng(seed);
+    this.pileRng = new SeededRng(seed ^ 0x2f6b1d);
     this.idleLeft = 0.5;
     this.refill();
   }
@@ -123,7 +126,11 @@ export class CatBankSimulation {
   }
 
   /** 清空進度重新開始（進出挑戰模式用） */
-  reset(): void {
+  reset(seed?: number): void {
+    if (seed !== undefined) {
+      this.rng = new SeededRng(seed);
+      this.pileRng = new SeededRng(seed ^ 0x2f6b1d);
+    }
     this.cycle = null;
     this.waiting = false;
     this.pinchLeft = 0;
@@ -258,8 +265,8 @@ export class CatBankSimulation {
     this.pile = [];
     // 試太多次就放寬堆疊高度，保證一定補得滿、不會無窮迴圈
     for (let tries = 0; this.pile.length < PILE_CAPACITY; tries++) {
-      const ang = this.rng.range(0, Math.PI * 2);
-      const rad = Math.sqrt(this.rng.next());
+      const ang = this.pileRng.range(0, Math.PI * 2);
+      const rad = Math.sqrt(this.pileRng.next());
       const x = 0.75 + Math.cos(ang) * rad * 1.75;
       const z = 2.42 + Math.sin(ang) * rad * 0.6;
       let y = COIN_H / 2;
@@ -267,10 +274,10 @@ export class CatBankSimulation {
         if (Math.hypot(q.x - x, q.z - z) < COIN_R * 2) y = Math.max(y, q.y + COIN_H);
       }
       if (y > COIN_H * (3 + tries / 100)) continue;
-      const k = this.rng.next();
+      const k = this.pileRng.next();
       // 第一枚最先落下、最容易被壓在底下：每堆恰好一枚幸運幣
       const kind: CoinKind = this.pile.length === 0 ? 'lucky' : k < 0.62 ? 'silver' : k < 0.88 ? 'gold' : 'copper';
-      this.pile.push({ x, y, z, rx: 0, ry: this.rng.range(0, Math.PI * 2), rz: 0, kind });
+      this.pile.push({ x, y, z, rx: 0, ry: this.pileRng.range(0, Math.PI * 2), rz: 0, kind });
     }
   }
 

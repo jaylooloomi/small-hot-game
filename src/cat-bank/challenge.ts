@@ -32,8 +32,8 @@ export class GreedChallenge {
   private notes: ChallengeNote[] = [];
   private greedy = false;
 
-  constructor(private sim: CatBankSimulation) {
-    sim.reset();
+  constructor(private sim: CatBankSimulation, seed?: number) {
+    sim.reset(seed);
     sim.auto = false;
     sim.skill = true;
     sim.speed = 1.75;
