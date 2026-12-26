@@ -116,7 +116,7 @@ class App {
   private build(): void {
     const t = this.t;
     document.documentElement.lang = this.locale === 'zh-TW' ? 'zh-Hant' : this.locale;
-    document.title = `${t.title} — Stream Playbox`;
+    document.title = `${t.title} — VTuber Playbox`;
     const panel = (i: number) => `
       <section class="panel p${i}" data-k="panel${i}">
         <div class="who"><b data-k="name${i}"></b><span class="pips" data-k="pips${i}"><i></i><i></i></span></div>
@@ -281,7 +281,7 @@ class App {
     this.screen(`
       <div class="sheet p${who}">
         <div class="top"><h2>${this.mode === 'duo' ? t.pickP(who + 1) : t.pick}</h2>
-          <button type="button" class="chip" data-act="plates"><span class="face" data-face="${who}"></span>${this.plates[who].img ? '' : ICON.face}<span>${t.plates}</span></button></div>
+          <button type="button" class="chip" data-act="plates" aria-label="${t.plates}"><span class="face" data-face="${who}"></span>${this.plates[who].img ? '' : ICON.face}<span>${t.plates}</span></button></div>
         <div class="cards">${TOP_IDS.map((x) => `
           <button type="button" class="card" data-act="top" data-v="${x}" aria-pressed="${x === id}">
             <img src="${this.portraits[x]}" width="80" height="80" alt="" /><b>${t.tops[x].name}</b><span>${t.tops[x].role}</span>

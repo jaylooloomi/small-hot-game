@@ -254,6 +254,7 @@ body:not(.portrait)[data-mode='duo'] .pad.p0 { right: auto; left: 16px; }
   .cue, .cue.warn { top: auto; bottom: 10px; max-width: 400px; padding: 4px 12px; font-size: 16px; }
   body[data-phase='launch'] .cue { bottom: 96px; }
   .sheet .top { padding-right: 116px; }
+  .sheet .top .chip > span:last-child { display: none; }
   .tag .face { width: 44px; height: 44px; }
   .card b { font-size: 13px; }
   .sheet .row { position: sticky; bottom: -12px; margin-top: auto; padding: 6px 0; background: #0f0b14; }

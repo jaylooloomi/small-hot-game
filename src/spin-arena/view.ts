@@ -489,25 +489,27 @@ export class ArenaView {
 
   /** Follows measured frame time downwards only, so quality never oscillates mid-match. */
   private tune(realDt: number): void {
-    // Shader compilation and tab switches are not evidence of a slow GPU.
+    // One long frame is a shader compile or a tab switch; several in a row are a slow GPU.
+    const spike = realDt > 0.12 && !this.wasLong;
+    this.wasLong = realDt > 0.12;
     this.warm += realDt;
-    if (realDt > 0.12 || this.warm < 2.5) return;
-    this.frameAvg += (realDt * 1000 - this.frameAvg) * 0.04;
+    if (spike || this.warm < 2.5) return;
+    this.frameAvg += (realDt * 1000 - this.frameAvg) * Math.min(0.3, realDt * 2.4);
     if (!this.autoQuality) return;
+    this.rest -= realDt;
     if (this.trial > 0) {
-      // Judge the last step down by what it bought. If resolution was not the bottleneck,
-      // take the sharper picture back and stop trying.
+      // Judge a step by what it bought. One step may be lost in the noise of a busy GPU, so go on
+      // down before concluding that resolution is not the bottleneck and taking the sharp picture back.
       this.trial -= realDt;
-      if (this.trial <= 0 && this.frameAvg > 18.1 && this.frameAvg > this.beforeStep * 0.93) {
-        this.step--;
-        this.autoQuality = false;
-        this.applyStep();
-      }
+      if (this.trial > 0 || this.frameAvg <= 18.1 || this.frameAvg <= this.beforeStep * 0.93) return;
+      if (this.step < STEPS.length - 1) { this.step++; this.trial = 2.5; } else { this.step = this.fromStep; this.rest = 40; }
+      this.applyStep();
       return;
     }
     this.slowFor = this.frameAvg > 18.1 ? this.slowFor + realDt : 0;
-    if (this.slowFor > 1.6 && this.step < STEPS.length - 1) {
+    if (this.slowFor > 1.6 && this.rest <= 0 && this.step < STEPS.length - 1) {
       this.beforeStep = this.frameAvg;
+      this.fromStep = this.step;
       this.trial = 2.5;
       this.slowFor = 0;
       this.step++;
@@ -516,6 +518,10 @@ export class ArenaView {
   }
   private trial = 0;
   private beforeStep = 0;
+  private fromStep = 0;
+  /** After a fruitless search, leave the picture alone for a while. */
+  private rest = 0;
+  private wasLong = false;
 
   setQuality(q: Quality | 'auto'): void {
     this.autoQuality = q === 'auto';
@@ -523,6 +529,7 @@ export class ArenaView {
     this.frameAvg = 16;
     this.slowFor = 0;
     this.trial = 0;
+    this.rest = 0;
     this.applyStep();
   }
   get stats(): { fps: number; step: number; quality: Quality; calls: number; triangles: number; geometries: number; textures: number } {

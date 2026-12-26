@@ -70,7 +70,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '方向鍵／WASD 或拖曳走位，空白鍵衝刺。主動撞上去的一方占便宜，但會耗轉速。',
           '氣條滿了按 E 放必殺。對手蓄力時衝刺撞他，可以打斷！三戰兩勝。',
         ],
-        tip: '三門擂台的閘門 8 秒後才打開。先搶中間，等鑼一響再把對手往缺口撞！',
+        tip: '三門擂台的閘門 8 秒後才打開。先搶中間，等鑼一響再把對手往缺口撞！場上的道具滾過去就吃得到，陀螺頭上還能掛自己的小頭貼。',
       },
       en: {
         title: 'Last Top Spinning',
@@ -83,7 +83,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           'Steer with arrows / WASD or by dragging, and dash with Space. Ramming first hits harder but costs spin.',
           'Press E when the gauge is full. Dash into a charging rival to break their special. Best of three!',
         ],
-        tip: 'At Three Gates the exits only open after 8 seconds. Take the middle, wait for the gong, then shove!',
+        tip: 'At Three Gates the exits only open after 8 seconds. Take the middle, wait for the gong, then shove! Roll over items to use them, and pin your own picture above your top.',
       },
       ja: {
         title: 'けんかゴマ土俵',
@@ -96,7 +96,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '矢印・WASD・ドラッグで移動、スペースでダッシュ。先にぶつけた方が有利ですが回転を使います。',
           'ゲージが満タンならEで必殺技。ため中の相手はダッシュで崩せます。二本先取！',
         ],
-        tip: '三門の台は8秒たつと門が開きます。真ん中を取って、銅鑼が鳴ったら押し出そう！',
+        tip: '三門の台は8秒たつと門が開きます。真ん中を取って、銅鑼が鳴ったら押し出そう！アイテムは上を通れば使え、コマの上に自分のアイコンも出せます。',
       },
       ko: {
         title: '팽이 한판',
@@ -109,7 +109,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '방향키·WASD·드래그로 이동, 스페이스로 돌진. 먼저 받는 쪽이 유리하지만 회전을 씁니다.',
           '게이지가 차면 E로 필살기! 기 모으는 상대는 돌진으로 끊을 수 있어요. 3판 2선승.',
         ],
-        tip: '세 문 경기장은 8초 뒤에 문이 열립니다. 가운데를 지키다 징이 울리면 밀어내세요!',
+        tip: '세 문 경기장은 8초 뒤에 문이 열립니다. 가운데를 지키다 징이 울리면 밀어내세요! 아이템은 지나가면 쓸 수 있고, 팽이 위에 내 사진도 달 수 있어요.',
       },
     },
   },
