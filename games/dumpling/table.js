@@ -1,4 +1,6 @@
-﻿import { createHand } from "./hand.js";
+import { kitchenAudio } from "./kitchen.js";
+import { orderFor, progressFor, previewTime } from "./order.js";
+import { createHand } from "./hand.js";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { judge, cursor } from "./timing.js";
@@ -359,7 +361,10 @@ let total = 5,
 function begin() {
   work.visible = true;
   hands.forEach((hand) => (hand.visible = true));
-  state = sample(total + 1 + (run?.piece ?? 0));
+  if (run) {
+    const spec = run.order[run.piece - 1];
+    state = { ...spec, recipe: recipes[spec.flavor] };
+  } else state = sample(total + 1);
   const [name, dough, meat] = state.recipe;
   skin.material.color.set(dough);
   core.material.color.set(meat);
@@ -469,16 +474,95 @@ function frame(t) {
 }
 
 const $ = (id) => document.getElementById(id);
+const playSound = kitchenAudio($("sound"));
 const actions = ["放餡", "捏褶", "封口"];
 const stops = [0.215, 0.38, 0.55];
 let run = null;
-const recordKey = "dumpling.best.v1";
+const recordKey = "dumpling.best.v2";
+const query = new URLSearchParams(location.search);
+const shared = query.get("order");
+const fixedOrder = /^[0-9]{6}$/.test(shared ?? "");
+const instructions = [
+  "白線到金色，點一下放餡",
+  "左右滑動捏褶，金色放開",
+  "按住料理台，金色放開",
+];
+let gesture = null;
+let toast;
+$("copy").onclick = async () => {
+  $("copy").blur();
+  const link = new URL(location.href);
+  link.search = "";
+  link.hash = "";
+  link.searchParams.set("order", run.code);
+  clearTimeout(toast);
+  try {
+    await navigator.clipboard.writeText(link.href);
+    $("shareStatus").textContent = "同題連結已複製";
+    toast = setTimeout(() => ($("shareStatus").textContent = ""), 2200);
+  } catch {
+    $("shareStatus").textContent = link.href;
+  }
+};
+// Show the four actual folds on a smaller serving plate without mutating the
+// automatic tray. The display meshes share the slots' geometry and materials.
+const plate = dish(0, 0, 2.86);
+plate.visible = false;
+plate.position.y = 0.23;
+plate.children[1].material.color.set(0x23565a);
+plate.children[1].material.roughness = 0.29;
+for (const radius of [2.52, 2.59]) {
+  const band = mesh(
+    plate,
+    new T.TorusGeometry(radius, 0.012, 6, 96),
+    0xf1c37a,
+    0,
+    0.619,
+    0,
+  );
+  band.rotation.x = PI / 2;
+}
+const servings = slots.slice(0, 4).map((source, i) => {
+  const copy = new T.Mesh(source.geometry, source.material);
+  copy.add(source.userData.lip.clone());
+  copy.castShadow = copy.receiveShadow = true;
+  copy.position.set(((i % 2) - 0.5) * 2.24, 0.63, i < 2 ? -0.91 : 0.91);
+  plate.add(copy);
+  return copy;
+});
+function clearPlate() {
+  plate.visible = false;
+  tray.visible = true;
+}
+function present() {
+  tray.visible = false;
+  plate.visible = true;
+  servings.forEach((copy, i) => {
+    copy.rotation.y = slots[i].rotation.y + (i < 2 ? 0 : PI);
+    copy.scale.setScalar(run.order[i].round ? 0.98 : 0.79);
+  });
+  run.reveal = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0;
+  reveal(0);
+}
+function reveal(dt) {
+  run.reveal = Math.min(1, run.reveal + dt * 1.8);
+  const progress = smooth(run.reveal, 0, 1);
+  plate.position.z = -3.8 * (1 - progress) - 0.06;
+  plate.rotation.y = (progress - 1) * 0.22;
+}
 function start() {
+  clearPlate();
   run = { piece: 1, stage: 0, score: 0, chain: 0, waiting: false, done: false };
+  run.code = fixedOrder ? shared : String(Math.floor(100000 + 900000 * R()));
+  run.order = orderFor(run.code);
+  run.perfect = 0;
+  $("ticket").hidden = false;
+  $("shareStatus").textContent = "";
+  $("copy").textContent = "複製同題 #" + run.code;
   document.body.classList.add("playing");
   $("panel").hidden = false;
-  $("rail").hidden = false;
-  $("result").textContent = "白線進入金色區時點按，或按空白鍵";
+
+  $("result").textContent = "白線到金色時點按，或按空白鍵";
   paused = false;
   $("pause").textContent = "暫停";
   slots.forEach((m) => (m.visible = false));
@@ -500,6 +584,7 @@ function updateScore() {
     " / 4";
 }
 function finish() {
+  playSound(3);
   run.done = true;
   seat(slot, state);
   slot++;
@@ -514,7 +599,11 @@ function finish() {
   $("result").textContent = "個人最佳 " + best + " 分";
   $("tap").textContent = "再包一盤";
   $("tap").disabled = false;
-  $("rail").hidden = true;
+  $("dish").textContent =
+    run.perfect === 12
+      ? "十二次完美・滿分出餐"
+      : "完美 " + run.perfect + " / 12　・　四味拼盤";
+  present();
 }
 function advance(dt) {
   if (run.done) return;
@@ -524,24 +613,83 @@ function advance(dt) {
       time = stops[run.stage];
       run.waiting = true;
       run.elapsed = 0;
-      run.center = 0.32 + 0.36 * R();
-      $("zone").style.left = run.center * 100 + "%";
+      run.center = state.targets[run.stage];
+      $("guide").hidden = false;
+      $("guide").style.setProperty("--target", run.center * 100 + "%");
+      $("instruction").textContent = instructions[run.stage];
+      $("result").textContent = "也可等白線到金色，點按鈕或按空白鍵";
+
       $("tap").disabled = false;
       $("tap").textContent =
         actions[run.stage] + "　·　" + (run.stage + 1) + " / 3";
     } else return;
   }
+  if (gesture) {
+    gesture.seconds += dt;
+    run.position = progressFor(
+      run.stage,
+      gesture.dx,
+      gesture.seconds,
+      innerWidth,
+      run.piece,
+    );
+    $("guide").style.setProperty("--position", run.position * 100 + "%");
+    return;
+  }
   run.elapsed += dt;
   run.position = cursor(run.elapsed, run.piece);
-  $("needle").style.left = run.position * 100 + "%";
+  $("guide").style.setProperty("--position", run.position * 100 + "%");
 }
+const canvas = renderer.domElement;
+canvas.onpointerdown = (e) => {
+  if (!run?.waiting || gesture || !e.isPrimary || e.button !== 0) return;
+  e.preventDefault();
+  if (run.stage === 0) return tap();
+  canvas.setPointerCapture(e.pointerId);
+  gesture = { id: e.pointerId, x: e.clientX, dx: 0, seconds: 0 };
+  $("instruction").textContent =
+    run.stage === 1 ? "滑到金色區放開" : "保持按壓，金色放開";
+  $("tap").disabled = true;
+  advance(0);
+};
+canvas.onpointermove = (e) => {
+  if (gesture?.id === e.pointerId) gesture.dx = e.clientX - gesture.x;
+};
+function resetGesture() {
+  if (!gesture) return;
+  gesture = null;
+  $("tap").disabled = false;
+  $("instruction").textContent = instructions[run.stage];
+  frame(time);
+  renderer.render(scene, camera);
+}
+canvas.onpointerup = (e) => {
+  if (gesture?.id !== e.pointerId) return;
+  gesture.dx = e.clientX - gesture.x;
+  advance(0);
+  if (run.position < 0.04) {
+    resetGesture();
+    $("result").textContent = "再試一次，或用下方按鈕";
+    return;
+  }
+  time = previewTime(run.stage, run.position);
+  gesture = null;
+  tap();
+};
+canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
+  if (gesture?.id === e.pointerId) resetGesture();
+};
+window.addEventListener("blur", resetGesture);
 function tap() {
   if (!run) return;
   if (run.done) return start();
-  if (!run.waiting) return;
+  if (!run.waiting || gesture) return;
+  $("guide").hidden = true;
+  playSound(run.stage);
   const points = judge(run.position, run.center);
   run.chain = points >= 70 ? run.chain + 1 : 0;
   run.score += points;
+  if (points === 100) run.perfect++;
   const quality = points / 100;
   if (run.stage === 0) state.fullness = 0.68 + 0.38 * quality;
   if (run.stage === 1) state.count = Math.round(5 + 8 * quality);
@@ -563,7 +711,7 @@ function tap() {
       [{ transform: "scale(1.18)", color: "white" }, { transform: "scale(1)" }],
       { duration: 360 },
     );
-    $("rail").animate(
+    $("tap").animate(
       [
         {
           boxShadow:
@@ -589,6 +737,10 @@ function tap() {
 $("tap").onclick = tap;
 $("play").onclick = start;
 $("exit").onclick = () => {
+  clearPlate();
+  gesture = null;
+  $("ticket").hidden = true;
+  $("guide").hidden = true;
   run = null;
   document.body.classList.remove("playing");
   $("panel").hidden = true;
@@ -599,10 +751,29 @@ begin();
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.08);
-  if (paused || run?.done) return;
+  if (paused) return;
+  if (run?.done) {
+    if (run.reveal < 1) {
+      reveal(dt);
+      renderer.render(scene, camera);
+    }
+    return;
+  }
   const holding = run?.waiting;
   if (run) advance(dt);
-  else time += (dt * speed) / state.duration;
+  else {
+    const before = time;
+    time += (dt * speed) / state.duration;
+    for (const [index, mark] of [0.23, 0.45, 0.65, 0.88].entries()) {
+      if (before < mark && time >= mark) playSound(index);
+    }
+  }
+  if (gesture) {
+    const preview = previewTime(run.stage, run.position);
+    frame(preview);
+    renderer.render(scene, camera);
+    return;
+  }
   if (holding) return;
   if (run && !run.done && time >= 0.98 && run.piece === 4) {
     time = 0.98;
@@ -640,7 +811,10 @@ ondblclick = (e) => {
 };
 onkeydown = (e) => {
   if (run) {
-    if (e.code === "Space" && e.target !== $("exit")) {
+    if (
+      e.code === "Space" &&
+      ![$("exit"), $("sound"), $("copy")].includes(e.target)
+    ) {
       e.preventDefault();
       if (!e.repeat) tap();
     }
@@ -649,4 +823,5 @@ onkeydown = (e) => {
   }
   if (e.key.toLowerCase() === "h") toggle();
 };
-if (new URLSearchParams(location.search).get("clean") === "1") toggle();
+if (query.get("clean") === "1") toggle();
+else if (fixedOrder) start();

@@ -375,12 +375,12 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       'zh-TW': {
         title: '日日餃子', description: '六色麵皮，兩種包法。挑戰連續四顆完美收口，或看餃子慢慢裝滿一盤。',
         playLabel: '開始包餃子', howToLabel: '玩法說明',
-        howToSteps: ['選「挑戰包四顆」，白線進入金色區時點按或按空白鍵，依序放餡、捏褶、封口。', '每盤滿分 1200 分。回到自動模式可調倍速，按 H 隱藏控制列。'],
+        howToSteps: ['點一下放餡、左右滑動捏褶、按住封口。白線進入金色區時放開，也能全程用空白鍵。', '每盤滿分 1200 分。複製同題連結，邀觀眾挑戰相同四顆餃子。'],
         tip: '直播時加上 ?clean=1，雙擊畫面即可恢復按鈕。',
       },
       en: {
         title: 'Daily Dumplings', description: 'Watch six colorful dumplings take shape, one pleat at a time.',
-        playLabel: 'Watch', howToLabel: 'Controls',
+        playLabel: 'Play', howToLabel: 'Controls',
         howToSteps: ['Try the four-dumpling challenge. Tap or press Space when the marker reaches gold.', 'Change speed or press H to hide the controls.'],
         tip: 'Use ?clean=1 for streaming.',
       },
