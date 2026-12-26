@@ -1,4 +1,4 @@
-﻿"""Optional Chromium endurance check. Requires Python Playwright and a local dev server."""
+"""Optional Chromium endurance check. Requires Python Playwright and a local dev server."""
 import argparse
 import time
 
@@ -59,4 +59,3 @@ if __name__ == '__main__':
     if args.seconds < 30 or args.seconds % 30:
         parser.error('--seconds must be a positive multiple of 30')
     play(args.url, args.seconds, args.accelerated)
-
