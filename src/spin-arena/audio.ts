@@ -1,3 +1,4 @@
+import { ItemId } from './items';
 import { TopId } from './specs';
 
 /** Everything is synthesised: struck metal is a handful of inharmonic partials plus a noise tick. */
@@ -155,6 +156,31 @@ export class SpinAudio {
     if (!this.live) return;
     [98, 147, 233, 311, 415, 587].forEach((f, i) => this.tone(f * 1.02, f, (big ? 2.6 : 1.3) / (1 + i * 0.25), 0.26 / (1 + i * 0.4)));
     this.hiss(2400, 0.4, big ? 0.9 : 0.4, 0.16);
+  }
+  itemDrop(): void { if (this.live) { this.tone(1320, 1760, 0.12, 0.08, 'triangle'); this.tone(1760, 1760, 0.18, 0.06, 'triangle', 0.09); } }
+  item(id: ItemId): void {
+    if (!this.live) return;
+    [660, 880, 1175].forEach((f, i) => this.tone(f, f, 0.14, 0.12, 'triangle', i * 0.05));
+    switch (id) {
+      case 'spark': for (let i = 0; i < 7; i++) this.tone(1800 + Math.random() * 2600, 1500, 0.16, 0.08, 'triangle', i * 0.04); this.hiss(4200, 0.8, 0.4, 0.35); break;
+      case 'fire':
+        this.hiss(300, 0.5, 0.7, 0.8, 0, 1400);
+        for (let i = 0; i < 4; i++) this.hiss(520, 0.6, 0.95, 0.28, 0.3 + i * 0.7);
+        for (let i = 0; i < 22; i++) this.hiss(1800 + Math.random() * 2600, 4, 0.03, 0.3, 0.2 + Math.random() * 2.7);
+        break;
+      case 'tea': for (let i = 0; i < 5; i++) this.tone(240 + i * 50, 420 + i * 60, 0.08, 0.2, 'sine', 0.1 + i * 0.08); break;
+      case 'bun': this.tone(90, 230, 0.5, 0.5, 'triangle', 0.05); break;
+      case 'ice': for (let i = 0; i < 8; i++) this.tone(2400 + Math.random() * 1800, 2300, 0.3, 0.05, 'sine', i * 0.05); this.hiss(6000, 1, 0.6, 0.25, 0, 2500); break;
+      case 'charm': [523, 784, 1047].forEach((f, i) => this.tone(f, f, 0.9, 0.1, 'sine', 0.1 + i * 0.08)); break;
+      case 'bang': this.hiss(5200, 1.5, 0.95, 0.22, 0.1, 7000); this.hiss(5200, 1.5, 0.5, 0.25, 0.95, 7600); break;
+      case 'swap': this.tone(300, 1500, 0.28, 0.2, 'triangle'); this.tone(1500, 300, 0.28, 0.16, 'triangle', 0.1); break;
+    }
+  }
+  charm(): void { if (this.live) [1047, 1568, 2093].forEach((f, i) => this.tone(f, f, 0.7, 0.12, 'sine', i * 0.03)); }
+  bang(): void {
+    if (!this.live) return;
+    for (let i = 0; i < 9; i++) { const at = i * 0.045 + Math.random() * 0.03; this.hiss(1600 + Math.random() * 1500, 0.6, 0.07, 0.7, at); this.tone(220, 70, 0.08, 0.3, 'triangle', at); }
+    this.tone(120, 34, 0.5, 0.8);
   }
   shatter(): void { if (this.live) { for (let i = 0; i < 12; i++) this.tone(1200 + Math.random() * 3200, 900 + Math.random() * 900, 0.12 + Math.random() * 0.2, 0.09, 'triangle', Math.random() * 0.25); this.hiss(2600, 0.4, 0.5, 0.8); this.tone(110, 34, 0.5, 0.9); } }
   win(): void { if (this.live) [523, 659, 784, 1047, 1319].forEach((f, i) => { this.tone(f, f, 0.42, 0.13, 'triangle', i * 0.09); this.tone(f / 2, f / 2, 0.3, 0.08, 'square', i * 0.09); }); }

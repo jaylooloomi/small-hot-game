@@ -4,6 +4,9 @@ import { Difficulty, DuelAi } from './ai';
 import { SpinAudio } from './audio';
 import { DASH_COOLDOWN, DT, Duel, DuelEvent, HARD_LIMIT, LaunchPlan, OVERTIME_AT, PERFECT_PULL, TopInput, pullQuality } from './duel';
 import { COPY, Copy, LOCALES, LOCALE_LABEL, Locale, loadLocale, saveLocale } from './i18n';
+import { ItemId } from './items';
+import { ITEM_COLORS } from './itemModels';
+import { NAME_MAX, cleanName, loadPlates, readPicture, savePlates, withLink } from './plates';
 import { Rng } from './rng';
 import { TOPS, TOP_IDS, TopId } from './specs';
 import { ArenaView, Quality } from './view';
@@ -14,6 +17,7 @@ type ArenaChoice = ArenaId | 'random';
 const DIFFS: readonly Difficulty[] = ['easy', 'normal', 'hard'];
 const BEST_KEY = 'spin_arena_best_streak';
 const SEEN_KEY = 'spin_arena_seen';
+const ITEMS_KEY = 'spin_arena_items';
 
 interface Pull { state: 'idle' | 'pulling' | 'locked'; t: number; pull: number; aim: number; tick: number }
 interface Pad { id: number; ox: number; oy: number; x: number; y: number }
@@ -34,6 +38,7 @@ const ICON = {
   sound: svg('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>'),
   muted: svg('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m16 9.5 5 5m0-5-5 5"/>'),
   pause: svg('<path d="M8 5v14M16 5v14"/>'),
+  face: svg('<circle cx="12" cy="9" r="4"/><path d="M4.5 20c1-4 4-6 7.5-6s6.5 2 7.5 6"/>'),
 };
 
 class App {
@@ -79,6 +84,10 @@ class App {
   private el: Record<string, HTMLElement> = {};
   private hudCache: Record<string, string> = {};
   private demoTimer = 0;
+  private withItems = q.get('items') !== '0' && store.get(ITEMS_KEY, { on: true }).on;
+  /** Saved on this device, and what is on show (the address can override it for one visit). */
+  private own = loadPlates();
+  private plates = withLink(this.own, q);
 
   constructor() {
     this.view = new ArenaView(document.getElementById('stage')!);
@@ -94,10 +103,10 @@ class App {
     this.bind();
     if (DEMO) { this.audio.unlock(); this.audio.setMusic(true); this.demoMatch(); } else this.title();
     requestAnimationFrame(this.frame);
-    if (DEBUG) (window as unknown as Record<string, unknown>).__view = this.view;
+    if (DEBUG) Object.assign(window, { __view: this.view, __app: this });
     if (DEMO || DEBUG) {
       (window as unknown as Record<string, unknown>).__spin = () => ({
-        phase: this.phase, matches: this.matches, score: [...this.score], round: this.round, time: this.duel?.time ?? 0, paused: this.paused,
+        phase: this.phase, matches: this.matches, items: this.duel?.items.map((x) => x.id) ?? [], fire: this.duel?.fireT ?? 0, score: [...this.score], round: this.round, time: this.duel?.time ?? 0, paused: this.paused,
         tops: this.duel?.tops.map((s) => ({ id: s.spec.id, x: s.x, z: s.z, spin: s.spin, armor: s.armor, gauge: s.gauge })), pulls: this.pulls.map((p) => ({ ...p })), ...this.view.stats,
       });
     }
@@ -114,6 +123,7 @@ class App {
         <div class="bar spin" role="img" aria-label="${t.spin}"><i data-k="spin${i}"></i><em>${t.spin}</em></div>
         <div class="bar armor" role="img" aria-label="${t.armor}"><i data-k="armor${i}"></i></div>
         <div class="bar gauge" role="img" aria-label="${t.specialLabel}"><i data-k="gauge${i}"></i></div>
+        <p class="fxs" data-k="fxs${i}"></p>
       </section>`;
     const controls = (i: number) => `
       <div class="pad p${i}" data-k="pad${i}">
@@ -133,7 +143,8 @@ class App {
         ${panel(1)}
       </div>
       ${controls(0)}${controls(1)}
-      <div class="tag p0" data-k="tag0"></div><div class="tag p1" data-k="tag1"></div>
+      ${[0, 1].map((i) => `<div class="itag" data-k="itag${i}"></div>`).join('')}
+      ${[0, 1].map((i) => `<div class="tag p${i}" data-k="tag${i}"><span class="face" data-face="${i}"></span><b data-k="tagName${i}"></b></div>`).join('')}
       <p class="cue" data-k="cue" aria-live="polite"></p>
       <p class="keys" data-k="keys"></p>
       <div class="banner" data-k="banner"><strong></strong><span></span></div>
@@ -149,8 +160,27 @@ class App {
     this.el = {};
     this.hudCache = {};
     this.ui.querySelectorAll<HTMLElement>('[data-k]').forEach((e) => { this.el[e.dataset.k!] = e; });
+    this.paintFaces();
     this.renderMute();
     this.layout();
+  }
+
+  /** Pictures and names are the player's own content: always set as properties, never as markup. */
+  private paintFaces(root: HTMLElement = this.ui): void {
+    root.querySelectorAll<HTMLElement>('[data-face]').forEach((e) => {
+      const i = Number(e.dataset.face);
+      const src = this.plates[i].img;
+      if (!src) { e.replaceChildren(); return; }
+      if (e.querySelector('img')?.getAttribute('src') === src) return;
+      const img = new Image();
+      img.alt = '';
+      img.draggable = false;
+      img.referrerPolicy = 'no-referrer';
+      // A dead link leaves just the name, not a broken-image icon.
+      img.onerror = () => { if (this.plates[i].img === src) { this.plates[i].img = ''; this.paintFaces(); } };
+      img.src = src;
+      e.replaceChildren(img);
+    });
   }
 
   private renderMute(): void {
@@ -187,7 +217,7 @@ class App {
     else if (this.phase === 'select') Object.assign(i, p ? { top: 0.05, bottom: 0.6, left: 0, right: 0 } : { top: 0.05, bottom: 0.08, left: 0, right: 0.5 });
     else if (this.mode === 'duo' && touch) Object.assign(i, p ? { top: 0.22, bottom: 0.2, left: 0, right: 0 } : { top: 0.18, bottom: 0.05, left: 0.1, right: 0.1 });
     else if (this.phase === 'verdict') Object.assign(i, p ? { top: 0.3, bottom: 0.12, left: 0, right: 0 } : { top: 0.36, bottom: 0.02, left: 0, right: 0 });
-    else Object.assign(i, p ? { top: 0.14, bottom: 0.2, left: 0, right: 0 } : { top: 0.16, bottom: 0.06, left: 0, right: 0 });
+    else Object.assign(i, p ? { top: 0.2, bottom: 0.18, left: 0, right: 0 } : { top: 0.23, bottom: 0.06, left: 0, right: 0 });
   }
 
   private setPhase(p: Phase): void {
@@ -218,7 +248,7 @@ class App {
           <button type="button" class="btn main" data-act="solo">${t.solo}</button>
           <button type="button" class="btn" data-act="duo">${t.duo}</button>
         </div>
-        <button type="button" class="link" data-act="how">${t.howTo}</button>
+        <p class="links"><button type="button" class="link" data-act="how">${t.howTo}</button><button type="button" class="link" data-act="plates">${t.plates}</button></p>
         ${top > 0 ? `<p class="record">${t.best} <b>${top}</b></p>` : ''}
       </div>`);
   }
@@ -250,7 +280,8 @@ class App {
     const last = this.mode === 'solo' || who === 1;
     this.screen(`
       <div class="sheet p${who}">
-        <h2>${this.mode === 'duo' ? t.pickP(who + 1) : t.pick}</h2>
+        <div class="top"><h2>${this.mode === 'duo' ? t.pickP(who + 1) : t.pick}</h2>
+          <button type="button" class="chip" data-act="plates"><span class="face" data-face="${who}"></span>${this.plates[who].img ? '' : ICON.face}<span>${t.plates}</span></button></div>
         <div class="cards">${TOP_IDS.map((x) => `
           <button type="button" class="card" data-act="top" data-v="${x}" aria-pressed="${x === id}">
             <img src="${this.portraits[x]}" width="80" height="80" alt="" /><b>${t.tops[x].name}</b><span>${t.tops[x].role}</span>
@@ -263,7 +294,8 @@ class App {
         ${last ? `
           ${this.mode === 'solo' ? `<div class="opt"><span>${t.difficulty}</span>${seg('diff', DIFFS.map((d) => [d, t.diff[d], d === this.diff] as const))}</div>` : ''}
           <div class="opt"><span>${t.arena}</span>${seg('arena', [...ARENA_IDS.map((a) => [a, t.arenas[a].name, a === this.arenaChoice] as const), ['random', t.random, this.arenaChoice === 'random'] as const])}</div>
-          <p class="note">${this.arenaChoice === 'random' ? '&nbsp;' : t.arenas[this.arenaChoice].note}</p>` : ''}
+          <div class="opt"><p class="note">${this.arenaChoice === 'random' ? '' : t.arenas[this.arenaChoice].note}</p>
+            <button type="button" class="chip" data-act="items" aria-pressed="${this.withItems}">${t.itemsLabel}<b>${this.withItems ? t.on : t.off}</b></button></div>` : ''}
         <div class="row">
           <button type="button" class="btn ghost" data-act="home">${t.home}</button>
           <button type="button" class="btn main" data-act="go">${t.start}</button>
@@ -277,6 +309,7 @@ class App {
     const key = focus ? `[data-act="${focus.dataset.act}"]${focus.dataset.v ? `[data-v="${focus.dataset.v}"]` : ''}` : '';
     s.innerHTML = html;
     s.classList.toggle('on', html !== '');
+    this.paintFaces(s);
     if (key) s.querySelector<HTMLElement>(key)?.focus({ preventScroll: true });
   }
 
@@ -301,7 +334,7 @@ class App {
     const seed = (this.rng.next() * 2 ** 31) | 0;
     this.view.setArena(this.arena);
     this.view.setTops(tops);
-    this.duel = new Duel(ARENAS[this.arena], [TOPS[tops[0]], TOPS[tops[1]]], seed);
+    this.duel = new Duel(ARENAS[this.arena], [TOPS[tops[0]], TOPS[tops[1]]], seed, this.withItems);
     this.ais = skills.map((s, i) => (s ? new DuelAi(i, s, seed + i * 977) : null));
     this.plans = this.ais.map((a) => a?.launchPlan() ?? { pull: 0.5, aim: 0 });
     this.view.snapshot(this.duel);
@@ -327,7 +360,7 @@ class App {
     const names = this.names();
     names.forEach((n, i) => {
       this.setText(`name${i}`, `${n} ${t.tops[this.picks[i]].name}`);
-      this.setText(`tag${i}`, n);
+      this.setText(`tagName${i}`, n);
       this.setText(`spName${i}`, t.specials[TOPS[this.picks[i]].special].name);
       this.el[`pips${i}`].querySelectorAll('i').forEach((p, k) => p.classList.toggle('on', k < this.score[i]));
       this.el[`meter${i}`].classList.toggle('on', !this.ais[i]);
@@ -339,9 +372,11 @@ class App {
     this.renderMeters();
   }
 
+  private get colon(): string { return this.locale === 'en' || this.locale === 'ko' ? ': ' : '：'; }
   private names(): [string, string] {
     const t = this.t;
-    return this.mode === 'solo' ? [t.you, t.ai] : this.mode === 'duo' ? [t.p(1), t.p(2)] : [`${t.ai} 1`, `${t.ai} 2`];
+    const plain: [string, string] = this.mode === 'solo' ? [t.you, t.ai] : this.mode === 'duo' ? [t.p(1), t.p(2)] : [`${t.ai} 1`, `${t.ai} 2`];
+    return [this.plates[0].name || plain[0], this.plates[1].name || plain[1]];
   }
 
   private updateLaunch(dt: number): void {
@@ -471,7 +506,7 @@ class App {
       case 'windup': {
         this.audio.windup();
         const sp = t.specials[d.tops[e.who].spec.special];
-        if (human(1 - e.who) && this.mode === 'solo') this.cue(`${sp.name}：${sp.dodge}`, 1.5, 'warn');
+        if (human(1 - e.who) && this.mode === 'solo') this.cue(`${sp.name}${this.colon}${sp.dodge}`, 1.5, 'warn');
         else this.cue(`${this.names()[e.who]} ${sp.name}`, 1.2, `p${e.who}`);
         break;
       }
@@ -484,6 +519,17 @@ class App {
           if (this.mode === 'solo') this.cue(t.specialReady(document.body.classList.contains('touch') ? '' : 'E').trim(), 1.4, 'p0');
         }
         break;
+      case 'itemSpawn': this.audio.itemDrop(); break;
+      case 'item': {
+        this.audio.item(e.item);
+        const it = t.items[e.item];
+        const text = `${it.name}${this.colon}${it.what}`;
+        const all = e.item === 'fire' || e.item === 'bang';
+        this.cue(this.mode === 'solo' && e.who === 0 ? text : `${this.names()[e.who]} ${text}`, 1.7, all ? 'warn' : `p${e.who}`);
+        break;
+      }
+      case 'charm': this.audio.charm(); this.cue(t.blocked, 0.9, `p${e.who}`); break;
+      case 'bomb': this.audio.bang(); break;
       case 'gates': this.audio.gong(false); this.cue(t.gatesOpen, 1.6, 'warn'); break;
       case 'overtime': this.audio.gong(false); this.audio.heat = 1; this.cue(t.overtime, 1.5, 'warn'); break;
       case 'end': this.verdict(e.reason); break;
@@ -551,10 +597,11 @@ class App {
     }
     if (this.won) this.audio.win(); else this.audio.lose();
     const head = this.mode === 'solo' ? (this.won ? t.win : t.lose) : t.pWins(this.mode === 'demo' ? `${this.names()[w]} ${t.tops[this.picks[w]].name}` : this.names()[w]);
+    const face = `<span class="face big" data-face="${w}"></span>`;
     const row = (k: string, v: string, hot = false) => `<div${hot ? ' class="hot"' : ''}><dt>${k}</dt><dd>${v}</dd></div>`;
     this.screen(`
       <div class="result ${this.won ? 'won' : 'lost'} p${w}">
-        <h2>${head}</h2>
+        ${face}<h2>${esc(head)}</h2>
         <p class="scoreline"><b>${this.score[0]}</b><i>:</i><b>${this.score[1]}</b></p>
         <dl>
           ${this.mode === 'solo' ? row(`${t.streak}（${t.diff[this.diff]}）`, String(this.streak)) + row(fresh ? t.newBest : t.best, String(this.best[this.diff]), fresh) : ''}
@@ -648,6 +695,8 @@ class App {
         this.setStyle(`pad${i}`, '--cd', (1 - s.dashCd / DASH_COOLDOWN).toFixed(2));
         this.setStyle(`pad${i}`, '--gauge', s.gauge.toFixed(2));
       }
+      const on = (k: ItemId, sec: number) => (sec > 0 ? `${this.t.items[k].name} ${Math.ceil(sec)}` : '');
+      this.setText(`fxs${i}`, live ? [on('spark', s.sparkT), on('bun', s.bunT), on('charm', s.charmT)].filter(Boolean).join('　') : '');
       const p = this.view.project(i);
       const show = p && (this.phase === 'launch' || (this.phase === 'fight' && !s.falling));
       this.setStyle(`tag${i}`, 'opacity', show ? '1' : '0');
@@ -659,6 +708,17 @@ class App {
         this.el[`stick${i}`].style.transform = `translate(${pad.ox}px, ${pad.oy}px)`;
         (this.el[`stick${i}`].firstElementChild as HTMLElement).style.transform = `translate(${dx / l}px, ${dy / l}px)`;
       }
+    }
+    const burning = this.phase === 'fight' && !!d && d.fireT > 0;
+    if (this.hudCache.burn !== String(burning)) { this.hudCache.burn = String(burning); this.el.hud.classList.toggle('burn', burning); }
+    for (let i = 0; i < 2; i++) {
+      const it = this.phase === 'fight' ? d?.items[i] : undefined;
+      this.setStyle(`itag${i}`, 'opacity', it ? '1' : '0');
+      if (!it) continue;
+      this.setText(`itag${i}`, this.t.items[it.id].name);
+      this.setStyle(`itag${i}`, '--c', `#${ITEM_COLORS[it.id].toString(16).padStart(6, '0')}`);
+      const p = this.view.projectItem(it.x, it.z);
+      this.el[`itag${i}`].style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -100%)`;
     }
     if (d && live) {
       this.setText('clock', String(Math.max(0, Math.ceil(HARD_LIMIT - d.time))));
@@ -716,7 +776,44 @@ class App {
     this.el.veil.classList.add('on');
     this.el.veil.querySelector<HTMLElement>('button')?.focus();
   }
-  private closeVeil(): void { this.el.veil.classList.remove('on'); this.el.veil.innerHTML = ''; }
+  private platesBox(): void {
+    const t = this.t;
+    this.el.veil.innerHTML = `
+      <div class="box" role="dialog" aria-modal="true" aria-label="${t.plates}">
+        <h2>${t.plates}</h2>
+        ${[0, 1].map((i) => `
+          <div class="plate p${i}">
+            <label class="pick" title="${t.platePick}"><input type="file" accept="image/*" data-file="${i}" aria-label="${t.plateSlots[i]} ${t.platePick}" />${ICON.face}<span class="face" data-face="${i}"></span></label>
+            <label class="name"><span>${t.plateSlots[i]}</span><input type="text" data-name="${i}" maxlength="${NAME_MAX * 2}" placeholder="${t.plateName}" autocomplete="off" spellcheck="false" enterkeyhint="done" /></label>
+            <button type="button" class="link" data-act="plateClear" data-v="${i}" aria-label="${t.plateSlots[i]} ${t.plateClear}">${t.plateClear}</button>
+          </div>`).join('')}
+        <p class="ctl" data-tip>${t.platesTip}</p>
+        <button type="button" class="btn main" data-act="closeHow">${t.done}</button>
+      </div>`;
+    this.el.veil.querySelectorAll<HTMLInputElement>('[data-name]').forEach((e) => { e.value = this.plates[Number(e.dataset.name)].name; });
+    this.paintFaces(this.el.veil);
+    this.el.veil.classList.add('on');
+  }
+  private setPlate(i: number, change: { name?: string; img?: string }): void {
+    Object.assign(this.own[i], change);
+    Object.assign(this.plates[i], change);
+    savePlates(this.own);
+    this.paintFaces();
+  }
+  private async takePicture(e: HTMLInputElement): Promise<void> {
+    const file = e.files?.[0];
+    e.value = '';
+    if (!file) return;
+    const tip = this.el.veil.querySelector('[data-tip]');
+    let img = '';
+    try { img = await readPicture(file); } catch { /* not a picture */ }
+    if (img) this.setPlate(Number(e.dataset.file), { img });
+    if (tip) tip.textContent = img ? this.t.platesTip : this.t.plateBad;
+  }
+  private closeVeil(): void {
+    this.el.veil.classList.remove('on'); this.el.veil.innerHTML = '';
+    if (this.phase === 'select') this.select();
+  }
 
   // ---------- input ----------
   private keyDir(i: number): { x: number; y: number } {
@@ -751,6 +848,9 @@ class App {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       this.audio.unlock();
       const c = e.code;
+      const field = e.target instanceof HTMLInputElement;
+      if (field && c === 'Enter' && !e.isComposing && (e.target as HTMLInputElement).type === 'text') { this.closeVeil(); e.preventDefault(); return; }
+      if (field && c !== 'Escape') return;
       if (c === 'Escape' || c === 'KeyP') {
         if (this.el.veil.querySelector('[data-act="closeHow"]')) this.closeVeil(); else this.setPaused(!this.paused);
         return;
@@ -819,6 +919,8 @@ class App {
         b.addEventListener('pointercancel', end);
       }
     });
+    this.ui.addEventListener('change', (e) => { const f = e.target as HTMLInputElement; if (f.dataset.file) void this.takePicture(f); });
+    this.ui.addEventListener('input', (e) => { const f = e.target as HTMLInputElement; if (f.dataset.name) this.setPlate(Number(f.dataset.name), { name: cleanName(f.value) }); });
     this.ui.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
       if (!b || b.classList.contains('act')) return;
@@ -836,6 +938,9 @@ class App {
         this.select();
         break;
       case 'how': this.how(); break;
+      case 'plates': this.platesBox(); break;
+      case 'plateClear': this.setPlate(Number(v), { name: '', img: '' }); this.el.veil.querySelector<HTMLInputElement>(`[data-name="${v}"]`)!.value = ''; break;
+      case 'items': this.withItems = !this.withItems; store.set(ITEMS_KEY, { on: this.withItems }); this.select(); break;
       case 'closeHow': this.closeVeil(); break;
       case 'top': this.picks[this.pickTurn] = v as TopId; this.audio.tick(); this.select(); break;
       case 'diff': if (this.diff !== v) this.streak = 0; this.diff = v as Difficulty; this.select(); break;
@@ -873,6 +978,7 @@ class App {
 const IDLE: TopInput = blank();
 function blank(): TopInput { return { x: 0, z: 0, dash: false, special: false }; }
 function newPull(): Pull { return { state: 'idle', t: 0, pull: 0, aim: 0, tick: -1 }; }
+function esc(s: string): string { return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); }
 function clamp(v: number, a: number, b: number): number { return Math.max(a, Math.min(b, v)); }
 document.documentElement.style.setProperty('--sweet', `${PERFECT_PULL * 100}%`);
 

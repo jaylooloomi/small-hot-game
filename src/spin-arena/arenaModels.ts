@@ -9,7 +9,8 @@ export interface ArenaModel {
   drums: THREE.Group[];
   /** Kick a drum skin so it visibly recoils. */
   beat(index: number): void;
-  update(dt: number, time: number): void;
+  /** `ducked` sinks the drums out of a giant's way. */
+  update(dt: number, time: number, ducked: boolean): void;
   dispose(): void;
 }
 
@@ -92,6 +93,7 @@ export function buildArena(id: ArenaId): ArenaModel {
   const root = new THREE.Group();
   const drums: THREE.Group[] = [];
   const kicks: number[] = [];
+  let duck = 0;
   const add = (g: THREE.BufferGeometry, m: THREE.Material, cast = false) => { const x = new THREE.Mesh(g, m); x.castShadow = cast; x.receiveShadow = true; root.add(x); return x; };
   const edge = spec.height(ARENA_R);
 
@@ -157,7 +159,8 @@ export function buildArena(id: ArenaId): ArenaModel {
   return {
     root, drums,
     beat: (i) => { kicks[i] = 1; },
-    update(dt, time) {
+    update(dt, time, ducked) {
+      duck += ((ducked ? 1 : 0) - duck) * (1 - Math.exp(-dt * 9));
       if (doors) {
         const sunk = THREE.MathUtils.smoothstep(time, spec.gatesOpenAt - 0.12, spec.gatesOpenAt + 0.35);
         doors.position.y = -1.1 * sunk;
@@ -169,7 +172,7 @@ export function buildArena(id: ArenaId): ArenaModel {
         const a = Math.PI / 2 + (i * Math.PI * 2) / b.count + time * b.speed;
         kicks[i] = Math.max(0, kicks[i] - dt * 4.5);
         const s = 1 + Math.sin(kicks[i] * 14) * kicks[i] * 0.12;
-        g.position.set(Math.cos(a) * b.orbit, spec.height(b.orbit) - 0.03, Math.sin(a) * b.orbit);
+        g.position.set(Math.cos(a) * b.orbit, spec.height(b.orbit) - 0.03 - 1.5 * duck, Math.sin(a) * b.orbit);
         g.scale.set(2 - s, s, 2 - s);
       });
       if (halo) (halo.material as THREE.MeshBasicMaterial).color.setScalar(0.75 + 0.25 * Math.sin(time * 3)).multiply(HALO);

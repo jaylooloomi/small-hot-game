@@ -3,6 +3,7 @@ import { ARENAS, ArenaId } from './arenas';
 import { ArenaModel, buildArena, buildReflectionScene, buildSurroundings, disposeTree } from './arenaModels';
 import { Duel, DuelEvent, QUAKE_RADIUS, SIPHON_RADIUS, TopState, WINDUP } from './duel';
 import { Effects, Trail } from './effects';
+import { ITEM_COLORS, ItemLayer } from './itemModels';
 import { TOPS, TOP_IDS, TopId } from './specs';
 import { TopModel, buildTop } from './topModels';
 import { glowMap } from './textures';
@@ -34,6 +35,8 @@ export class ArenaView {
   private arena: ArenaModel | null = null;
   private arenaId: ArenaId = 'bowl';
   readonly fx = new Effects();
+  readonly items = new ItemLayer();
+  private grind = [0, 0];
   private models = new Map<string, TopModel>();
   private actors: Actor[] = [];
   private prev: Pose[] = [];
@@ -88,7 +91,7 @@ export class ArenaView {
     this.scene.add(this.key, this.key.target);
     const rim = new THREE.DirectionalLight(0x7fb2ff, 0.8);
     rim.position.set(7, 5, -9);
-    this.scene.add(rim, buildSurroundings(), this.fx.root);
+    this.scene.add(rim, buildSurroundings(), this.items.root, this.fx.root);
 
     const glow = glowMap();
     for (let i = 0; i < 2; i++) {
@@ -158,6 +161,7 @@ export class ArenaView {
     this.arenaId = id;
     this.arena = buildArena(id);
     this.scene.add(this.arena.root);
+    this.items.setFloor(ARENAS[id].height);
   }
 
   setTops(ids: readonly [TopId, TopId]): void {
@@ -177,6 +181,7 @@ export class ArenaView {
 
   resetRound(): void {
     this.fx.clear();
+    this.items.clear();
     for (const a of this.actors) { a.trail.reset(); a.hidden = false; a.pivot.visible = true; a.model.setGlow(WHITE, 0); }
     this.shake = this.punch = 0;
   }
@@ -203,6 +208,11 @@ export class ArenaView {
     switch (e.type) {
       case 'hit': {
         this.fx.sparks(e.x, e.y, e.z, e.nx, e.nz, e.power, SPARK);
+        if (duel.tops.some((t) => t.sparkT > 0)) {
+          // The spark ring's promise: every clash showers metal.
+          this.fx.sparks(e.x, e.y + 0.1, e.z, -e.nx, -e.nz, 9 + e.power, SPARK);
+          this.fx.ring(e.x, floor(e.x, e.z), e.z, 1.5, 0.3, 0xffb03a);
+        }
         this.fx.flash(e.x, e.y, e.z, 0.7 + Math.min(2.4, e.power * 0.17), 0.16, 0xffd9a0);
         if (e.power > 8) this.fx.ring(e.x, floor(e.x, e.z), e.z, 1.2 + e.power * 0.1, 0.32, 0xffb066);
         this.kick(e.power);
@@ -230,6 +240,35 @@ export class ArenaView {
       case 'interrupt': case 'riposte': {
         const t = duel.tops[e.who];
         this.fx.ring(t.x, t.y + 0.4, t.z, 1.9, 0.34, e.type === 'riposte' ? 0xffe08a : 0xffffff);
+        break;
+      }
+      case 'itemSpawn': this.fx.ring(e.x, floor(e.x, e.z), e.z, 0.9, 0.5, ITEM_COLORS[e.item]); break;
+      case 'item': {
+        const t = duel.tops[e.who];
+        this.fx.ring(t.x, floor(t.x, t.z), t.z, 1.7, 0.42, ITEM_COLORS[e.item]);
+        this.fx.flash(t.x, t.y + 0.5, t.z, 1.7, 0.3, ITEM_COLORS[e.item]);
+        if (e.item === 'spark') this.fx.sparks(t.x, t.y + 0.5, t.z, 1, 0, 12, SPARK);
+        if (e.item === 'swap') {
+          const o = duel.tops[1 - e.who];
+          this.fx.ring(o.x, floor(o.x, o.z), o.z, 1.7, 0.42, ITEM_COLORS.swap);
+          for (const a of this.actors) a.trail.reset();
+        }
+        if (e.item === 'fire') this.fx.ring(0, floor(0, 0) + 0.1, 0, 5, 0.6, 0xff6a2a);
+        break;
+      }
+      case 'charm': {
+        const t = duel.tops[e.who];
+        this.fx.ring(t.x, t.y + 0.4, t.z, 1.6, 0.4, 0xffd84a);
+        this.fx.ring(t.x, floor(t.x, t.z), t.z, 2.2, 0.5, 0xffd84a);
+        break;
+      }
+      case 'bomb': {
+        const y = floor(e.x, e.z);
+        this.fx.ring(e.x, y, e.z, 2.3, 0.4, 0xffb066);
+        this.fx.ring(e.x, y, e.z, 1.4, 0.3, 0xff5a36);
+        this.fx.flash(e.x, y + 0.4, e.z, 3, 0.32, 0xffb870);
+        for (let i = 0; i < 3; i++) { const a = i * 2.1; this.fx.sparks(e.x, y + 0.2, e.z, Math.cos(a), Math.sin(a), 11, SPARK); }
+        this.kick(10);
         break;
       }
       case 'end': {
@@ -268,6 +307,10 @@ export class ArenaView {
     let lz = p.lz + (t.leanZ - p.lz) * alpha;
     const m = Math.hypot(lx, lz);
     a.pivot.position.set(x, y, z);
+    const big = t.r / t.spec.radius;
+    a.pivot.scale.setScalar(big);
+    a.ring.scale.setScalar(t.r + 0.1);
+    a.blob.scale.setScalar(t.r);
     if (m > 1e-5) { lx /= m; lz /= m; a.pivot.quaternion.setFromAxisAngle(AXIS.set(lz, 0, -lx), m); } else a.pivot.quaternion.identity();
     a.angle += t.spin * 52 * dt;
     a.model.setSpin(t.spin, a.angle);
@@ -287,6 +330,14 @@ export class ArenaView {
     const sp = Math.hypot(t.vx, t.vz);
     if (grounded) a.trail.update(dt, x, fy, z, Math.min(1, (t.dashT > 0 ? 0.7 : 0) + (t.phase === 'active' ? 0.5 : 0) + sp * 0.03));
     else a.trail.reset();
+
+    // Catches up after a slow frame, so the shower is as dense at 20 fps as at 60.
+    this.grind[i] = t.sparkT > 0 && grounded && duel.winner < 0 ? Math.min(0.12, this.grind[i] + dt) : 0;
+    while (this.grind[i] > 0.03) {
+      this.grind[i] -= 0.03;
+      const g = a.angle * 1.7 + this.grind[i] * 60;
+      this.fx.sparks(x + Math.cos(g) * t.r, y + 0.42 * big, z + Math.sin(g) * t.r, Math.cos(g), Math.sin(g), 1.5, SPARK);
+    }
 
     let glow = 0;
     if (duel.winner >= 0) glow = 0;
@@ -321,7 +372,7 @@ export class ArenaView {
 
   render(duel: Duel | null, alpha: number, dt: number, realDt: number): void {
     this.tune(realDt);
-    this.arena?.update(dt, duel?.time ?? performance.now() / 1000);
+    this.arena?.update(dt, duel?.time ?? performance.now() / 1000, duel?.drumsDown ?? false);
     const cam = this.camera;
     let tx = 0;
     let tz = 0;
@@ -366,6 +417,11 @@ export class ArenaView {
       for (const a of this.actors) { a.pivot.visible = a.ring.visible = a.blob.visible = false; }
     }
 
+    this.items.calm = this.reducedMotion;
+    this.items.update(this.showcase ? null : duel, dt, ARENAS[this.arenaId].height, (i) => this.actors[i].pivot.position);
+    // The whole scene takes on the colour of the fire or the ice, without any flicker.
+    this.key.color.copy(SUN).lerp(EMBER, this.items.fire * 0.75).lerp(FROST, this.items.ice * 0.6);
+
     const f = 1 - Math.exp(-realDt * 5.5);
     this.closeNow += (this.closeUp - this.closeNow) * (1 - Math.exp(-realDt * 6));
     this.target.x += (tx - this.target.x) * f;
@@ -398,9 +454,15 @@ export class ArenaView {
     const a = this.actors[i];
     if (a.hidden) return null;
     V.copy(a.pivot.position);
-    V.y += 1.15;
+    V.y += 1.15 * a.pivot.scale.y;
     V.project(this.camera);
     if (V.z > 1) return null;
+    return { x: (V.x * 0.5 + 0.5) * this.w, y: (0.5 - V.y * 0.5) * this.h };
+  }
+
+  /** Screen position above an item on the floor. */
+  projectItem(x: number, z: number): { x: number; y: number } {
+    V.set(x, ARENAS[this.arenaId].height(Math.hypot(x, z)) + 1.35, z).project(this.camera);
     return { x: (V.x * 0.5 + 0.5) * this.w, y: (0.5 - V.y * 0.5) * this.h };
   }
 
@@ -477,7 +539,7 @@ export class ArenaView {
       this.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if (m && 'needsUpdate' in m) m.needsUpdate = true; });
     }
     if (on && this.key.shadow.mapSize.x !== s.shadow) { this.key.shadow.mapSize.set(s.shadow, s.shadow); this.key.shadow.map?.dispose(); this.key.shadow.map = null as never; }
-    this.fx.density = s.q === 'low' ? 0.5 : 1;
+    this.fx.density = this.items.density = s.q === 'low' ? 0.5 : 1;
     this.resize();
   }
 
@@ -493,5 +555,8 @@ export class ArenaView {
 }
 const AXIS = new THREE.Vector3();
 const V = new THREE.Vector3();
+const SUN = new THREE.Color(0xffe0b5);
+const EMBER = new THREE.Color(0xff7a35);
+const FROST = new THREE.Color(0xa8dcff);
 const WHITE = new THREE.Color(0xffffff);
 const SPARK = new THREE.Color(1, 0.62, 0.24);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARENA_IDS, ARENA_R, ARENAS } from './arenas';
 import { DT, Duel, NO_INPUT, PERFECT_PULL, TopInput, WINDUP, pullQuality } from './duel';
 import { BUN_SCALE, BUN_TIME, FIRE_DPS, FIRE_TIME, ItemId } from './items';
+import { NAME_MAX, Plates, cleanName, linkedImage, storedImage, withLink } from './plates';
 import { COPY, LOCALES } from './i18n';
 import { TOPS, TOP_IDS, TopId } from './specs';
 
@@ -177,6 +178,26 @@ describe('items', () => {
     d.launch(0, { pull: 1, aim: 0 }); d.launch(1, { pull: 1, aim: 0 });
     run(d, 12);
     expect(d.events.some((e) => e.type === 'itemSpawn')).toBe(false);
+  });
+});
+
+describe('name plates', () => {
+  it('keeps names short, whole and free of control characters', () => {
+    expect(cleanName('  星野\u202e\nみお ')).toBe('星野みお');
+    expect([...cleanName('🐯'.repeat(30))]).toHaveLength(NAME_MAX);
+    expect(cleanName(42)).toBe('');
+  });
+  it('accepts only its own data images from storage and https links from the address', () => {
+    expect(storedImage('data:image/webp;base64,AAAA')).not.toBe('');
+    for (const bad of ['javascript:alert(1)', 'data:text/html;base64,AAAA', 'data:image/svg+xml;base64,AAAA', 'https://x.test/a.png', null]) expect(storedImage(bad)).toBe('');
+    expect(linkedImage('https://x.test/a.png')).toBe('https://x.test/a.png');
+    for (const bad of ['http://x.test/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'nonsense', null]) expect(linkedImage(bad)).toBe('');
+  });
+  it('lets the address override saved plates without touching them', () => {
+    const own: Plates = [{ name: '甲', img: '' }, { name: '乙', img: 'data:image/png;base64,AA' }];
+    const shown = withLink(own, new URLSearchParams('p1name=Mio&p1img=https://x.test/a.png'));
+    expect(shown).toEqual([{ name: 'Mio', img: 'https://x.test/a.png' }, own[1]]);
+    expect(own[0].name).toBe('甲');
   });
 });
 

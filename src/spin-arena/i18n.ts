@@ -1,6 +1,7 @@
 import { Difficulty } from './ai';
 import { ArenaId } from './arenas';
 import { EndReason } from './duel';
+import { ItemId } from './items';
 import { SpecialId, TopId } from './specs';
 
 export type Locale = 'zh-TW' | 'en' | 'ja' | 'ko';
@@ -10,7 +11,7 @@ export const LOCALE_LABEL: Record<Locale, string> = { 'zh-TW': '繁中', en: 'EN
 export interface Copy {
   title: string; tagline: string; back: string;
   solo: string; duo: string; howTo: string;
-  rules: readonly [string, string, string];
+  rules: readonly [string, string, string, string];
   pick: string; pickP: (n: number) => string; difficulty: string; arena: string; start: string; random: string;
   diff: Record<Difficulty, string>;
   arenas: Record<ArenaId, { name: string; note: string }>;
@@ -29,13 +30,16 @@ export interface Copy {
   next: string; rematch: string; change: string; home: string;
   streak: string; best: string; bestHit: string; hits: string; time: string; newBest: string; sec: string;
   pause: string; resume: string; restart: string; mute: string; unmute: string; quality: string; auto: string; high: string; low: string;
+  items: Record<ItemId, { name: string; what: string }>;
+  itemsLabel: string; on: string; off: string; blocked: string;
+  plates: string; platesTip: string; plateSlots: readonly [string, string]; plateName: string; platePick: string; plateClear: string; plateBad: string; done: string;
   demo: string; controlsSolo: string; controlsDuo: string; close: string;
 }
 
 const zh: Copy = {
   title: '陀螺擂台', tagline: '撞停它、撞飛它、撞碎它。最後還在轉的贏。', back: '遊戲大廳',
   solo: '單人挑戰', duo: '雙人同機', howTo: '玩法',
-  rules: ['按住拉繩，指針到亮區放手，陀螺轉得最久。', '走位和衝刺都會耗轉速。主動撞上去的一方占便宜。', '氣條滿了放必殺。對手蓄力時衝刺撞他，可以打斷。'],
+  rules: ['按住拉繩，指針到亮區放手，陀螺轉得最久。', '走位和衝刺都會耗轉速。主動撞上去的一方占便宜。', '氣條滿了放必殺。對手蓄力時衝刺撞他，可以打斷。', '滾過去就能吃到道具。火盆會燒全場，鞭炮落地要快閃。'],
   pick: '選一顆陀螺', pickP: (n) => `${n}P 選陀螺`, difficulty: '難度', arena: '場地', start: '上場', random: '隨機',
   diff: { easy: '簡單', normal: '普通', hard: '困難' },
   arenas: {
@@ -67,12 +71,24 @@ const zh: Copy = {
   streak: '連勝', best: '最佳連勝', bestHit: '最重一擊', hits: '命中', time: '用時', newBest: '新紀錄', sec: '秒',
   pause: '暫停', resume: '繼續', restart: '重新開始', mute: '關閉聲音', unmute: '開啟聲音', quality: '畫質', auto: '自動', high: '高', low: '低',
   demo: '展示模式：電腦對戰', controlsSolo: 'WASD／方向鍵 走位　空白鍵 衝刺　E 必殺', controlsDuo: '1P：WASD、F 衝刺、G 必殺　｜　2P：方向鍵、K 衝刺、L 必殺', close: '知道了',
+  items: {
+    spark: { name: '火花鋼圈', what: '撞擊更重，火花四濺' },
+    fire: { name: '火盆', what: '全場著火 3 秒，大家都扣耐久' },
+    tea: { name: '珍奶', what: '轉速回升' },
+    bun: { name: '大肉包', what: '變大變重' },
+    ice: { name: '剉冰', what: '地面結冰，全場打滑' },
+    charm: { name: '平安符', what: '擋下一擊' },
+    bang: { name: '鞭炮', what: '快閃，要炸了！' },
+    swap: { name: '乾坤圈', what: '雙方換位' },
+  },
+  itemsLabel: '道具', on: '開', off: '關', blocked: '擋下了！',
+  plates: '小頭貼', platesTip: '會顯示在陀螺頭上。圖片只存在這台裝置，不會上傳。', plateSlots: ['1P', '2P／對手'], plateName: '名字', platePick: '選圖片', plateClear: '清除', plateBad: '這個檔案讀不出圖片，請換一張', done: '完成',
 };
 
 const en: Copy = {
   title: 'Last Top Spinning', tagline: 'Stall it, shove it out, or smash it. Last top spinning wins.', back: 'All games',
   solo: 'Challenge', duo: 'Two players', howTo: 'How to play',
-  rules: ['Hold to pull the cord. Let go in the bright zone for the longest spin.', 'Steering and dashing cost spin. Whoever rams first gets the better hit.', 'Fill the gauge to use your special. Dash into a charging rival to break it.'],
+  rules: ['Hold to pull the cord. Let go in the bright zone for the longest spin.', 'Steering and dashing cost spin. Whoever rams first gets the better hit.', 'Fill the gauge to use your special. Dash into a charging rival to break it.', 'Roll over an item to use it. The brazier burns everyone, and firecrackers blow up fast.'],
   pick: 'Pick your top', pickP: (n) => `P${n}: pick a top`, difficulty: 'Level', arena: 'Arena', start: 'Enter', random: 'Random',
   diff: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
   arenas: {
@@ -104,12 +120,24 @@ const en: Copy = {
   streak: 'Streak', best: 'Best streak', bestHit: 'Hardest hit', hits: 'Hits', time: 'Time', newBest: 'New best', sec: 's',
   pause: 'Paused', resume: 'Resume', restart: 'Restart', mute: 'Mute', unmute: 'Unmute', quality: 'Graphics', auto: 'Auto', high: 'High', low: 'Low',
   demo: 'Demo: CPU vs CPU', controlsSolo: 'WASD / arrows: steer   Space: dash   E: special', controlsDuo: 'P1: WASD, F dash, G special   |   P2: arrows, K dash, L special', close: 'Got it',
+  items: {
+    spark: { name: 'Spark Ring', what: 'Harder hits, sparks everywhere' },
+    fire: { name: 'Brazier', what: 'Floor burns 3 s, everyone loses armor' },
+    tea: { name: 'Bubble Tea', what: 'Spin restored' },
+    bun: { name: 'Big Bun', what: 'Bigger and heavier' },
+    ice: { name: 'Shaved Ice', what: 'Floor freezes, everyone slides' },
+    charm: { name: 'Lucky Charm', what: 'Blocks one hit' },
+    bang: { name: 'Firecracker', what: 'Run, it will blow!' },
+    swap: { name: 'Twin Rings', what: 'Both tops trade places' },
+  },
+  itemsLabel: 'Items', on: 'On', off: 'Off', blocked: 'Blocked!',
+  plates: 'Name tags', platesTip: 'Shown above the tops. Pictures stay on this device and are never uploaded.', plateSlots: ['P1', 'P2 / rival'], plateName: 'Name', platePick: 'Choose picture', plateClear: 'Clear', plateBad: 'That file could not be read as a picture. Try another', done: 'Done',
 };
 
 const ja: Copy = {
   title: 'けんかゴマ土俵', tagline: '止める、落とす、砕く。最後まで回っていた方の勝ち。', back: 'ゲーム一覧',
   solo: 'ひとりで挑戦', duo: 'ふたりで対戦', howTo: '遊び方',
-  rules: ['長押しで紐を引き、光る所で離すと一番長く回る。', '移動もダッシュも回転を使う。先にぶつけた方が有利。', 'ゲージが満タンで必殺技。ため中の相手はダッシュで崩せる。'],
+  rules: ['長押しで紐を引き、光る所で離すと一番長く回る。', '移動もダッシュも回転を使う。先にぶつけた方が有利。', 'ゲージが満タンで必殺技。ため中の相手はダッシュで崩せる。', 'アイテムは上を通れば使える。火鉢は全員を焼き、爆竹はすぐ爆発する。'],
   pick: 'コマを選ぶ', pickP: (n) => `${n}P コマを選ぶ`, difficulty: '強さ', arena: '土俵', start: '勝負', random: 'ランダム',
   diff: { easy: 'やさしい', normal: 'ふつう', hard: '強い' },
   arenas: {
@@ -141,12 +169,24 @@ const ja: Copy = {
   streak: '連勝', best: '最高連勝', bestHit: '最大の一撃', hits: '命中', time: '時間', newBest: '新記録', sec: '秒',
   pause: '一時停止', resume: '続ける', restart: '最初から', mute: '音を消す', unmute: '音を出す', quality: '画質', auto: '自動', high: '高', low: '低',
   demo: 'デモ：CPU対戦', controlsSolo: 'WASD・矢印 移動　スペース ダッシュ　E 必殺', controlsDuo: '1P：WASD、F ダッシュ、G 必殺　｜　2P：矢印、K ダッシュ、L 必殺', close: 'わかった',
+  items: {
+    spark: { name: '火花リング', what: '当たりが重くなり火花が散る' },
+    fire: { name: '火鉢', what: '土俵が3秒炎上、全員の耐久が減る' },
+    tea: { name: 'タピオカ', what: '回転が回復' },
+    bun: { name: '大肉まん', what: '大きく重くなる' },
+    ice: { name: 'かき氷', what: '床が凍って全員すべる' },
+    charm: { name: 'お守り', what: '一撃を防ぐ' },
+    bang: { name: '爆竹束', what: '逃げろ、爆発する！' },
+    swap: { name: '入れ替え輪', what: '二人の位置が入れ替わる' },
+  },
+  itemsLabel: 'アイテム', on: 'あり', off: 'なし', blocked: '防いだ！',
+  plates: '名札', platesTip: 'コマの上に表示。画像はこの端末だけに保存され、送信されません。', plateSlots: ['1P', '2P／相手'], plateName: '名前', platePick: '画像を選ぶ', plateClear: '消す', plateBad: '画像として読めません。別のファイルを選んでください', done: '完了',
 };
 
 const ko: Copy = {
   title: '팽이 한판', tagline: '멈추게 하고, 밀어내고, 부숴라. 끝까지 도는 팽이가 이긴다.', back: '게임 목록',
   solo: '혼자 도전', duo: '둘이서 대결', howTo: '방법',
-  rules: ['길게 눌러 줄을 당기고 밝은 곳에서 놓으면 가장 오래 돈다.', '이동과 돌진은 회전을 쓴다. 먼저 들이받는 쪽이 유리하다.', '게이지가 차면 필살기. 기 모으는 상대는 돌진으로 끊는다.'],
+  rules: ['길게 눌러 줄을 당기고 밝은 곳에서 놓으면 가장 오래 돈다.', '이동과 돌진은 회전을 쓴다. 먼저 들이받는 쪽이 유리하다.', '게이지가 차면 필살기. 기 모으는 상대는 돌진으로 끊는다.', '아이템은 지나가면 쓴다. 화로는 모두를 태우고 폭죽은 곧 터진다.'],
   pick: '팽이 고르기', pickP: (n) => `${n}P 팽이 고르기`, difficulty: '난이도', arena: '경기장', start: '입장', random: '무작위',
   diff: { easy: '쉬움', normal: '보통', hard: '어려움' },
   arenas: {
@@ -178,6 +218,18 @@ const ko: Copy = {
   streak: '연승', best: '최고 연승', bestHit: '최강 일격', hits: '적중', time: '시간', newBest: '신기록', sec: '초',
   pause: '일시정지', resume: '계속', restart: '다시 시작', mute: '소리 끄기', unmute: '소리 켜기', quality: '화질', auto: '자동', high: '높음', low: '낮음',
   demo: '데모: CPU 대결', controlsSolo: 'WASD·방향키 이동   스페이스 돌진   E 필살', controlsDuo: '1P: WASD, F 돌진, G 필살   |   2P: 방향키, K 돌진, L 필살', close: '알겠어요',
+  items: {
+    spark: { name: '불꽃 고리', what: '충돌이 강해지고 불꽃이 튄다' },
+    fire: { name: '화로', what: '3초간 불바다, 모두 내구 감소' },
+    tea: { name: '버블티', what: '회전 회복' },
+    bun: { name: '왕만두', what: '커지고 무거워진다' },
+    ice: { name: '빙수', what: '바닥이 얼어 모두 미끄러진다' },
+    charm: { name: '부적', what: '한 방을 막는다' },
+    bang: { name: '폭죽 다발', what: '피해, 곧 터진다!' },
+    swap: { name: '자리바꿈 고리', what: '둘의 자리가 바뀐다' },
+  },
+  itemsLabel: '아이템', on: '켬', off: '끔', blocked: '막았다!',
+  plates: '이름표', platesTip: '팽이 위에 표시된다. 사진은 이 기기에만 저장되고 업로드되지 않는다.', plateSlots: ['1P', '2P / 상대'], plateName: '이름', platePick: '사진 선택', plateClear: '지우기', plateBad: '사진으로 읽을 수 없는 파일입니다. 다른 파일을 골라 주세요', done: '완료',
 };
 
 export const COPY: Record<Locale, Copy> = { 'zh-TW': zh, en, ja, ko };
