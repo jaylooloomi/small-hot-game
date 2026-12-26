@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BUBBLE_COUNT, LevelGenerator, countPresses, signature } from './levels';
 import { dailyKey, dailySeed, duelUrl, parseDuel } from './challenge';
 import { BOTS, playRun } from './playtest';
+import { Tester } from './tester';
 import { designLook, freshSeed, lookKey } from './houses';
 import { designShell, hueDistance, hueOf, ledFor, trapLedFor } from './shells';
 import { BubbleSimulation, SimEvent } from './simulation';
@@ -184,5 +185,20 @@ describe('bubble-rush shared challenges', () => {
     const url = duelUrl('https://example.com/games/bubble-rush/?debug=1#x', { seed: 4294967295, level: 17 });
     expect(parseDuel(new URL(url).search)).toEqual({ seed: 4294967295, level: 17 });
     for (const bad of ['', '?duel=5', '?duel=abc&beat=3', '?duel=0&beat=3', '?duel=5&beat=1.5', '?duel=5&beat=99999']) expect(parseDuel(bad)).toBeNull();
+  });
+});
+
+describe('bubble-rush human playtest log', () => {
+  it('records first press, misses and how fast the player retries', () => {
+    const t = new Tester();
+    t.begin(1000);
+    t.pop(3500);
+    t.pop(9000);
+    t.miss('trap');
+    t.end(61000, { level: 7, score: 900, clutches: 1, lostTo: 'trap' });
+    t.begin(64000);
+    t.end(70000, { level: 1, score: 0, clutches: 0, lostTo: 'classic' });
+    expect(t.runs[0]).toMatchObject({ firstPop: 2.5, seconds: 60, misses: { trap: 1 }, retryAfter: null, lostTo: 'trap' });
+    expect(t.runs[1]).toMatchObject({ firstPop: null, retryAfter: 3 });
   });
 });

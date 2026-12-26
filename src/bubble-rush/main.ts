@@ -2,6 +2,7 @@ import './bubbleRush.css';
 import { generateSeed } from '../engine/prng';
 import { BubbleAudio } from './audio';
 import { CARD_W, dailyKey, dailySeed, drawCard, duelUrl, parseDuel } from './challenge';
+import { Tester } from './tester';
 import { BUBBLE_COUNT, BUBBLE_KEYS, LevelKind } from './levels';
 import { BubbleScene } from './scene3d';
 import { designLook, freshSeed, lookKey } from './houses';
@@ -82,6 +83,7 @@ document.getElementById('bubble-ui')!.innerHTML = `
       <dl id="s-stats"></dl>
       <button class="big" id="s-go"><b></b></button>
       <div class="row"><button class="ghost" id="s-share">下戰帖</button><button class="ghost" id="s-home">回主畫面</button></div>
+      <button class="ghost" id="s-report" hidden>複製試玩報告</button>
       <p class="hint" id="s-hint" role="status"></p>
     </div>
   </section>
@@ -112,6 +114,7 @@ let beaten = false;
 let shot: HTMLCanvasElement | null = null;
 let lastRank = '';
 const duel = parseDuel(location.search);
+const tester = new URLSearchParams(location.search).get('test') === '1' ? new Tester() : null;
 let lastTick = 99;
 let shownScore = 0;
 let bannerMs = 0;
@@ -148,6 +151,7 @@ function begin(mode: GameMode, asAttract = false, nextTrack: Track = 'normal'): 
   beaten = false;
   shot = null;
   startBest = targetLevel();
+  if (!asAttract && mode === 'challenge') tester?.begin(performance.now());
   paused = false;
   shownScore = 0;
   lastTick = 99;
@@ -203,6 +207,7 @@ function setPaused(p: boolean): void {
 
 function showSheet(tag: string, head: string, rank: string, stats: readonly (readonly [string, string])[], go: string, share: boolean): void {
   $('s-share').hidden = !share;
+  $('s-report').hidden = !share || !tester;
   setText($('s-hint'), '');
   setText($('s-tag'), tag);
   setText($('s-head'), head);
@@ -238,6 +243,7 @@ function gameOver(): void {
   audio.stopMusic();
   audio.over();
   runs++;
+  tester?.end(performance.now(), { level: sim.level, score: sim.score, clutches: sim.clutches, lostTo: sim.lostTo });
   shot = scene.snapshot(CARD_W, 810);
   const lv = sim.level;
   const prev = startBest;
@@ -323,6 +329,7 @@ function handle(e: SimEvent): void {
       if (!quiet) audio.go();
       break;
     case 'pop':
+      if (!attract) tester?.pop(performance.now());
       scene.popBubble(e.index, multiplierFor(e.combo));
       if (!quiet) {
         audio.pop(e.combo);
@@ -335,6 +342,7 @@ function handle(e: SimEvent): void {
       break;
     case 'miss':
     case 'trap':
+      if (!attract) tester?.miss(sim.spec.kind);
       scene.missBubble(e.index, e.type === 'trap');
       scene.react(e.type === 'trap' ? 'shocked' : 'worried', e.type === 'trap' ? 0.8 : 0.35);
       if (e.type === 'trap') hitstop = 110;
@@ -434,6 +442,13 @@ el.title.addEventListener('click', (e) => {
 el.sheetGo.addEventListener('click', () => {
   if (paused) setPaused(false);
   else begin('challenge', false, track);
+});
+$('s-report').addEventListener('click', () => {
+  const text = tester!.report({ fps: scene.stats, screen: `${innerWidth}x${innerHeight}@${devicePixelRatio}`, touch: matchMedia('(pointer: coarse)').matches });
+  navigator.clipboard.writeText(text).then(
+    () => setText($('s-hint'), '已複製，貼給主辦人就完成了'),
+    () => setText($('s-hint'), text),
+  );
 });
 $('s-share').addEventListener('click', () => void shareRun());
 $('s-home').addEventListener('click', goHome);
