@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>日日餃子｜手作食堂</title>
+  <style>
+    body {
+      margin: 0;
+      background: #46291c;
+      color: ivory;
+      font: 16px system-ui;
+      overflow: hidden;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 4%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-shadow: 0 2px 5px #462311;
+    }
+    header {
+      top: 5%;
+    }
+    footer {
+      bottom: 5%;
+    }
+    strong {
+      font: 700 26px serif;
+      letter-spacing: 4px;
+    }
+    b {
+      background: #af3920;
+      padding: 10px;
+      border: 1px solid #fff9;
+      border-radius: 9px;
+    }
+    button {
+      background: #291812dc;
+      color: ivory;
+      border: 1px solid #fff5;
+      border-radius: 24px;
+      padding: 11px 18px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #99341e;
+    }
+    .clean header,
+    .clean footer {
+      display: none;
+    }
+  </style>
+  <header>
+    <b>手作</b>
+    <div>
+      <strong>日日餃子</strong>
+      <div id="dish"></div>
+    </div>
+  </header>
+  <footer>
+    <button id="pause">暫停</button><button id="speed">1×</button
+    ><button id="hide">淨畫面 H</button>
+  </footer>
+  <script type="module" src="./table.js"></script>
+</html>
