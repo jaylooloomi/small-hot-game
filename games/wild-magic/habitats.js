@@ -243,6 +243,16 @@ export function habitats(scene, shapes) {
                 " 術起手";
       return "圖鑑 " + found.size + "/6　" + hint;
     },
+    surface(pos) {
+      for (let j = patches.length - 1; j >= 0; j--) {
+        const { group, id } = patches[j];
+        if (
+          Math.hypot(pos.x - group.position.x, pos.z - group.position.z) <= 3.6
+        )
+          return id;
+      }
+      return -1;
+    },
     entries(names) {
       return recipes.map(([first, title], i) =>
         found.has(i)

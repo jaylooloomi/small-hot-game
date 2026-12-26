@@ -103,6 +103,29 @@
       margin: 0 auto;
       cursor: pointer;
     }
+    #quest {
+      position: absolute;
+      top: 104px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      border: 1px solid #ffe68c;
+      box-shadow: 0 3px 20px #321f3855;
+    }
+    @media (max-width: 580px) {
+      #quest {
+        left: 8px;
+        transform: none;
+        font-size: 13px;
+      }
+    }
+    @media (max-height: 550px) {
+      #quest {
+        top: 5px;
+        left: 5px;
+        transform: none;
+      }
+    }
   </style>
   <header>
     ✧　<strong>星露谷地</strong>　✧
@@ -121,6 +144,7 @@
       outline: 1px solid #ffe2a688;
     "
   ></canvas>
+  <button hidden id="quest"></button>
   <footer>
     <button id="hint" aria-label="開啟魔法圖鑑"></button>
     <div id="spells"></div>
@@ -129,6 +153,9 @@
   <dialog id="book">
     <strong>魔法圖鑑</strong>
     <p>原地依序施放兩道法術，間隔 5 秒內。<br />反轉順序可以改變地景。</p>
+    <p>
+      喚醒第一座祭壇後，點追星狐接近牠。<br />在三公尺內施放指定法術即可同行。
+    </p>
     <div id="entries"></div>
     <p>點地或 WASD 移動 · 拖曳環視<br />點雷達前往祭壇 · 數字 1–6 施法</p>
     <form method="dialog"><button>返回谷地</button></form>

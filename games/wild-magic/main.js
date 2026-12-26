@@ -1,4 +1,5 @@
 import { habitats } from "./habitats.js";
+import { foxEncounter } from "./fox.js";
 import * as T from "three";
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
@@ -106,15 +107,21 @@ let origin = new V(),
   born = -10;
 const garden = habitats(scene, { ball, cone, gem, tube });
 let combo = false;
-function cast(i) {
-  garden.cast(i, pos, time, names);
+function cast(i, terrain = true) {
+  if (terrain) garden.cast(i, pos, time, names);
   combo = i !== magic && time - born < 2.5;
   magic = i;
   born = time;
   origin.copy(pos);
   sparks.forEach((m) => m.material.color.set(R() < 0.3 ? 0xfffeca : colors[i]));
 }
+const fox = foxEncounter(scene, part, { ball, cone, gem, ring }, colors, names);
+const velocity = new V();
+let lift = 0;
 function reset() {
+  fox.clear();
+  velocity.set(0, 0, 0);
+  lift = 0;
   if (world) {
     scene.remove(world);
     world.traverse((o) => {
@@ -298,8 +305,16 @@ $("auto").onclick = () => {
 function manualSpell(i) {
   auto = false;
   target = null;
-  cast(i);
+  const bonded = fox.cast(i, pos);
+  cast(i, !bonded);
 }
+$("quest").onclick = () => {
+  if (!fox.active) return;
+  auto = false;
+  if (Math.hypot(pos.x - fox.point.x, pos.z - fox.point.z) <= 3)
+    manualSpell(fox.element);
+  else target = fox.point;
+};
 names.forEach((name, i) => {
   const button = document.createElement("button");
   button.textContent = name;
@@ -380,27 +395,48 @@ r.setAnimationLoop((now) => {
     dir.applyAxisAngle(new V(0, 1, 0), angle);
   }
   if (auto) target = left[0]?.p;
+  if (target === fox.point && !fox.active) target = null;
   if (target) dir.subVectors(target, pos).setY(0);
+  if (target === fox.point) dir.setLength(Math.max(0, dir.length() - 2.1));
+  const surface = garden.surface(pos);
+  const speed =
+    (auto ? 3 : fox.friend ? 8 : 6) *
+    (surface === 1 ? 1.65 : surface === 3 ? 1.4 : 1);
   if (dir.length() > 0.09) {
     hero.rotation.y = Math.atan2(dir.x, dir.z);
-    const step = Math.min(dir.length(), dt * (auto ? 3 : 6));
-    pos.addScaledVector(dir.normalize(), step);
-    pos.y = 0;
-    pos.clampLength(0, 33);
-  }
-  pos.y = 0.12 + 0.1 * sin(time * 6);
+    const speedLimit = target
+      ? Math.min(speed, dir.length() / Math.max(dt, 0.001))
+      : speed;
+    dir.normalize().multiplyScalar(speedLimit);
+  } else dir.set(0, 0, 0);
+  if (surface === 1 && !target) velocity.lerp(dir, 1 - Math.exp(-dt * 4));
+  else velocity.copy(dir);
+  pos.addScaledVector(velocity, dt).setY(0).clampLength(0, 33);
+  lift = T.MathUtils.damp(lift, surface === 3 ? 1.9 : 0, 5, dt);
+  pos.y = lift + 0.12 + 0.1 * sin(time * 6);
   shadow.position.set(pos.x, 0.055, pos.z);
   for (const s of shrines) {
     s.stone.rotation.y = time;
     s.halo.rotation.y = time * 0.72;
     s.stone.position.y = 2 + 0.23 * sin(time * 2 + s.i);
-    if (!s.done && pos.distanceTo(s.p) < 1.9) {
+    if (!s.done && Math.hypot(pos.x - s.p.x, pos.z - s.p.z) < 1.9) {
       s.done = true;
+      fox.start(pos, time);
       s.beam.visible = false;
       s.stone.material.color.set(0xffffff);
       cast(s.i);
       s.halo.rotation.x = PI / 2;
     }
+  }
+  const quest = fox.update(pos, time, dt);
+  $("quest").hidden = !quest;
+  $("quest").textContent = quest;
+  $("quest").disabled = !fox.active;
+  if (target === fox.point && fox.active) {
+    const yaw = Math.atan2(pos.x - fox.point.x, pos.z - fox.point.z);
+    const delta = yaw + 1.08 - angle;
+    if (Math.hypot(pos.x - fox.point.x, pos.z - fox.point.z) > 1)
+      angle += Math.atan2(sin(delta), cos(delta)) * (1 - Math.exp(-dt * 6));
   }
   let t = time - born;
   sparks.forEach((m, j) => {
@@ -448,13 +484,28 @@ r.setAnimationLoop((now) => {
       s.done ? "#ffffff44" : "#" + colors[s.i].toString(16),
       target === s.p ? 7 + sin(time * 6) : 5,
     );
+  if (fox.active) {
+    dot(fox.point.x, fox.point.z, "#ffda68", 7 + sin(time * 6));
+    dot(fox.point.x, fox.point.z, "#773021", 3);
+  }
   dot(pos.x, pos.z, "white", 3);
   cam.position.set(
     pos.x + zoom * sin(angle),
-    zoom * (auto ? 0.86 : 0.66),
+    lift + zoom * (auto ? 0.86 : 0.66),
     pos.z + zoom * cos(angle),
   );
-  cam.lookAt(pos.x, 1.25, pos.z);
+  const focus =
+    target === fox.point
+      ? Math.max(
+          0,
+          1 - Math.hypot(pos.x - fox.point.x, pos.z - fox.point.z) / 7,
+        ) * 0.68
+      : 0;
+  cam.lookAt(
+    pos.x + (fox.point.x - pos.x) * focus,
+    1.25 + lift,
+    pos.z + (fox.point.z - pos.z) * focus,
+  );
   $("status").textContent =
     "第 " +
     round +
@@ -464,7 +515,11 @@ r.setAnimationLoop((now) => {
     (left.length
       ? combo && t < 2.5
         ? "虹光共鳴！"
-        : names[magic] + "之術"
+        : surface === 1
+          ? "冰面滑行"
+          : surface === 3
+            ? "浮空飛行"
+            : names[magic] + "之術"
       : "星河重生");
   $("auto").textContent = auto ? "Ⅱ 接手探索" : "▷ 自動巡遊";
   $("hint").textContent = garden.update(time, pos, names);
