@@ -4,6 +4,25 @@ export const windowSize = 0.5;
 export const perfect = 0.18;
 export const good = 0.39;
 
+// Each faster segment begins after the previous late-tap window. Integrate
+// over the boundaries so frame rate and player input cannot move a beat.
+export function arrivalTime(step: number) {
+  let seconds = 0;
+  for (let i = 0; i < rounds; i++) {
+    const length = Math.min(step, gap + (i === 0 ? windowSize : 0));
+    seconds += length / (1.45 + 0.12 * i);
+    step -= length;
+    if (step <= 0) break;
+  }
+  return seconds;
+}
+
+const schedule = Array.from({ length: rounds }, (_, i) => ({
+  start: i === 0 ? 0 : i * gap + windowSize,
+  time: arrivalTime(i === 0 ? 0 : i * gap + windowSize),
+  speed: 1.45 + 0.12 * i,
+}));
+
 export function timingZone(distance: number) {
   const error = Math.abs(distance);
   return error <= perfect ? "perfect" : error <= good ? "good" : "miss";
@@ -11,6 +30,15 @@ export function timingZone(distance: number) {
 
 // Distance in steps, measured against the next bird to reach the flag.
 export class Summit {
+  readonly history: {
+    score: number;
+    zone: ReturnType<typeof timingZone>;
+    label: string;
+    symbol: string;
+  }[] = [];
+  elapsed = 0;
+  travel = 0;
+  private segment = 0;
   distance = gap;
   score = 0;
   streak = 0;
@@ -20,12 +48,18 @@ export class Summit {
   get finished() {
     return this.attempts === rounds;
   }
-  get speed() {
-    return 1.45 + 0.12 * this.attempts;
-  }
   advance(seconds: number) {
     if (this.finished) return 0;
-    const steps = seconds * this.speed;
+    this.elapsed += seconds;
+    while (
+      this.segment < rounds - 1 &&
+      this.elapsed >= schedule[this.segment + 1].time
+    )
+      this.segment++;
+    const { start, time, speed } = schedule[this.segment];
+    const next = start + (this.elapsed - time) * speed;
+    const steps = next - this.travel;
+    this.travel = next;
     this.distance -= steps;
     return steps;
   }
@@ -64,6 +98,7 @@ export class Summit {
             ? "早"
             : "晚";
     this.distance += gap;
+    this.history.push({ score: this.score, zone, label, symbol });
     return { label, points, bullseye, zone, symbol };
   }
 }

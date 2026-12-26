@@ -131,7 +131,18 @@
     ><button id="hide">隱藏介面 H</button>
   </aside>
   <button hidden id="bellTarget" aria-label="敲山頂的鈴"></button>
+  <dialog id="handoff" aria-labelledby="turnTitle">
+    <small>STAIR LOOP　 /　 2P</small>
+    <h2 id="turnTitle" tabindex="-1" autofocus>換第二位玩家</h2>
+    <p id="targetScore"></p>
+    <p>同樣十次登頂，光圈變金色時敲鈴。<br />準備好再開始。</p>
+    <form method="dialog">
+      <button>返回</button>
+      <button id="playSecond" type="button">開始第二局</button>
+    </form>
+  </dialog>
   <section id="game" aria-label="登頂敲鈴">
+    <div id="duel" hidden></div>
     <div id="stats">
       <span id="round"></span><strong id="score"></strong
       ><span id="combo"></span>
@@ -141,7 +152,9 @@
     <div id="history" aria-label="十次登頂紀錄"></div>
     <div id="buttons">
       <button id="exit">沙盒</button><button id="strike">敲鈴 · 空白鍵</button
-      ><button id="again">再挑戰</button><button id="sound">音效開</button>
+      ><button id="again">再挑戰</button
+      ><button id="pass" hidden>換人對戰</button
+      ><button id="sound">音效開</button>
     </div>
   </section>
   <section id="director">

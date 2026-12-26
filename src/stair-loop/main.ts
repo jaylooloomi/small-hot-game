@@ -405,6 +405,16 @@ const savedCamera = camera.position.clone(),
   savedTarget = controls.target.clone();
 let previousView = 0;
 let previousPause = false;
+let savedAspect = camera.aspect;
+const savePositions = () =>
+  birds.map(({ phase, seed, lastTime, wave, performing }) => ({
+    phase,
+    seed,
+    lastTime,
+    wave,
+    performing,
+  }));
+let previousPositions = savePositions();
 let audio: AudioContext | undefined;
 let muted = false;
 let best = 0;
@@ -497,28 +507,69 @@ function showCue(s: Summit) {
   bellTarget.style.setProperty("--radius", String(1 + delay * 0.87));
   bellTarget.style.setProperty("--strength", String(1 - delay));
 }
+const handoff = document.querySelector<HTMLDialogElement>("#handoff")!;
+let opponent: Summit | undefined;
+const duel = el("duel");
 function stats(s: Summit) {
+  if (opponent) {
+    const difference = s.score - (opponent.history[s.attempts - 1]?.score ?? 0);
+    const lead =
+      difference === 0
+        ? "平手"
+        : (difference > 0 ? "領先 " : "落後 ") + Math.abs(difference) + " 分";
+    const winner =
+      difference === 0
+        ? "平手"
+        : difference > 0
+          ? "玩家 2 勝出"
+          : "玩家 1 勝出";
+    duel.textContent = s.finished
+      ? "玩家 1　" +
+        opponent.score +
+        " ： " +
+        s.score +
+        "　玩家 2　·　" +
+        winner
+      : "玩家 2　·　目標 " +
+        opponent.score +
+        " 分　·　" +
+        (s.attempts ? "同回合" + lead : "輪到你了");
+  }
   el("round").textContent =
     "第 " + Math.min(rounds, s.attempts + 1) + " / " + rounds + " 次";
   el("score").textContent = s.score + " 分";
   el("combo").textContent = s.streak + " 連擊";
+}
+function renderHistory(s: Summit, player?: string) {
+  const grid = el("history");
+  if (player) {
+    const name = document.createElement("b");
+    name.textContent = player;
+    grid.append(name);
+  }
+  s.history.forEach(({ label, symbol, zone, score }, i) => {
+    const stamp = document.createElement("span");
+    stamp.title = [player, i + 1, label, score]
+      .filter((v) => v !== undefined)
+      .join(" · ");
+    stamp.className = zone;
+    stamp.textContent = symbol;
+    grid.append(stamp);
+  });
 }
 function judge(tap: boolean) {
   const s = challenge;
   if (!s || s.finished) return;
   const result = s.judge(tap);
   if (!result) return;
-  const stamp = document.createElement("span");
-  stamp.className = result.zone;
-  stamp.title = String(s.attempts) + " · " + result.label;
-  stamp.textContent = result.symbol;
-  el("history").append(stamp);
   if (result.points) burst = 0;
   ring(!!result.points);
   const msg = result.label + (result.points ? " ＋" + result.points : "");
   el("feedback").textContent = msg;
   stats(s);
   if (s.finished) {
+    if (opponent) renderHistory(opponent, "1P");
+    renderHistory(s, opponent ? "2P" : undefined);
     const fresh = s.score > best;
     if (fresh) {
       best = s.score;
@@ -527,6 +578,8 @@ function judge(tap: boolean) {
       } catch {}
     }
     el("game").classList.add("done");
+    el("pass").hidden = !!opponent;
+    el("again").textContent = opponent ? "重新開局" : "再挑戰";
     el("feedback").textContent =
       msg +
       " ｜ " +
@@ -539,8 +592,14 @@ function judge(tap: boolean) {
     bellTarget.hidden = true;
   }
 }
-function start() {
+function start(first?: Summit) {
+  opponent = first;
+  duel.textContent = "";
+  duel.hidden = !first;
+  el("pass").hidden = true;
   if (!challenge) {
+    previousPositions = savePositions();
+    savedAspect = camera.aspect;
     previousCount = count;
     previousView = view;
     savedCamera.copy(camera.position);
@@ -554,7 +613,9 @@ function start() {
   burst = 2;
   challenge = new Summit();
   el("history").replaceChildren();
+  el("history").classList.toggle("paired", !!first);
   paused = false;
+  for (const bird of birds) bird.wave = 0;
   birds[0].phase = 0;
   layout(20 / gap);
   view = 0;
@@ -567,7 +628,22 @@ function start() {
   el("marker").style.left = "0%";
   el("strike").focus({ preventScroll: true });
 }
-el("start").onclick = el("again").onclick = start;
+el("start").onclick = el("again").onclick = () => start();
+el("pass").onclick = () => {
+  if (!challenge?.finished || opponent) return;
+  el("targetScore").textContent =
+    "玩家 1 得到 " +
+    challenge.score +
+    " 分，最高 " +
+    challenge.bestStreak +
+    " 連擊。";
+  handoff.showModal();
+};
+el("playSecond").onclick = () => {
+  if (!challenge?.finished || !handoff.open) return;
+  handoff.close();
+  start(challenge);
+};
 el("sound").onclick = () => {
   muted = !muted;
   el("sound").textContent = muted ? "音效關" : "音效開";
@@ -576,15 +652,21 @@ el("sound").onclick = () => {
 function leave() {
   if (!challenge) return;
   challenge = undefined;
+  opponent = undefined;
   bellTarget.hidden = true;
   halo.visible = false;
   burst = 2;
   paused = previousPause;
   layout(previousCount);
+  birds.forEach((b, i) => Object.assign(b, previousPositions[i]));
   view = previousView;
-  camera.position.copy(savedCamera);
-  controls.target.copy(savedTarget);
-  controls.update();
+  if (savedAspect !== camera.aspect) resize();
+  else {
+    camera.position.copy(savedCamera);
+    controls.target.copy(savedTarget);
+    controls.maxDistance = Math.max(45, camera.position.length() * 1.4);
+    controls.update();
+  }
   document.body.classList.remove("playing");
 }
 el("exit").onclick = leave;
@@ -597,7 +679,7 @@ for (const target of [el("strike"), bellTarget]) {
   };
 }
 addEventListener("keydown", (e) => {
-  if (!challenge) return;
+  if (!challenge || handoff.open) return;
   if (e.key === "Escape") leave();
   if (e.code === "Space") {
     e.preventDefault();
@@ -874,14 +956,15 @@ canvas.addEventListener("webglcontextrestored", invalidate);
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const seconds = Math.min(clock.getDelta(), 0.1);
-  if (document.hidden || book.open || (paused && !dirty)) return;
+  if (document.hidden || book.open || handoff.open || (paused && !dirty))
+    return;
   dirty = false;
   const s = challenge;
   const dt =
       s && !s.finished
         ? s.advance(seconds)
         : seconds * (paused ? 0 : s ? 1.7 : +el("speed").value / 52),
-    r = +el("variation").value / 100;
+    r = s ? 0 : +el("variation").value / 100;
   for (const b of birds) {
     if (!b.root.visible) continue;
     const old = b.phase;
