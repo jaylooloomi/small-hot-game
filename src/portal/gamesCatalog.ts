@@ -498,10 +498,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     copy: {
       'zh-TW': {
         title: '企鵝登登隊',
-        description: '企鵝跳上金色階梯，再沿彎道滑回起點。',
+        description: '企鵝登頂那一刻，敲響山頂的鈴！挑戰十連擊，或看企鵝沿彎道滑回起點。',
         playLabel: '開始觀賞',
         howToLabel: '玩法說明',
-        howToSteps: ['拖曳旋轉視角，用加減鍵調整數量，滑桿控制速度和亂數。'],
+        howToSteps: ['選擇登頂敲鈴挑戰，白線進入金色區時按空白鍵或點敲鈴。','拖曳旋轉視角，用加減鍵調整數量，滑桿控制速度和亂數。'],
         tip: '按 H 或雙擊場景切換介面。',
       },
       'en': {
@@ -509,7 +509,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: 'Penguins hop up golden steps and glide back down a winding slide.',
         playLabel: 'Watch',
         howToLabel: 'Controls',
-        howToSteps: ['Drag to orbit. Adjust flock size with + and − and tune speed and variation with the sliders.'],
+        howToSteps: ['Tap the bell or press Space at the summit for a ten-hit streak. Drag to orbit. Adjust flock size with + and − and tune speed and variation with the sliders.'],
         tip: 'Press H or double tap the scene to toggle controls.',
       },
       'ja': {
@@ -517,7 +517,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: '階段をのぼって滑り台で戻るペンギンたち。',
         playLabel: '見る',
         howToLabel: '遊び方',
-        howToSteps: ['ドラッグで回転。ボタンで数を、スライダーで速さと動きの幅を変更。'],
+        howToSteps: ['頂上でスペースキーを押してベルを鳴らそう。ドラッグで回転。ボタンで数を、スライダーで速さと動きの幅を変更。'],
         tip: 'Hキーで操作パネルを切り替えます。',
       },
       'ko': {
@@ -525,7 +525,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: '계단을 올라 미끄럼틀을 타고 돌아오는 펭귄들.',
         playLabel: '보기',
         howToLabel: '조작법',
-        howToSteps: ['드래그로 회전하고 버튼으로 수를 조절하세요. 슬라이더로 속도와 변화량을 바꿔 보세요.'],
+        howToSteps: ['정상에서 스페이스바로 종을 울리세요. 드래그로 회전하고 버튼으로 수를 조절하세요. 슬라이더로 속도와 변화량을 바꿔 보세요.'],
         tip: 'H 키로 조작판을 숨기거나 표시하세요.',
       },
     },

@@ -1,3 +1,6 @@
+import "./game.css";
+import { Summit, rounds, gap } from "./summit";
+let challenge: Summit | undefined;
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -19,7 +22,7 @@ const white = 0xfff9ec,
   red = 0xff5540,
   gold = 0xffaf16,
   navy = 0x163148;
-const sphere = new T.SphereGeometry(1, 24, 16);
+const sphere = new T.SphereGeometry(1, 18, 12);
 const paints = new Map<number, T.MeshStandardMaterial>();
 function mesh(
   parent: T.Object3D,
@@ -68,10 +71,12 @@ const sun = new T.DirectionalLight(0xffefd4, 2.15);
 sun.position.set(-5, 10, 5);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
-sun.shadow.mapSize.set(2048, 2048);
+const size = innerWidth < 700 ? 1024 : 2048;
+sun.shadow.mapSize.set(size, size);
 sun.shadow.normalBias = 0.012;
 scene.add(sun);
 scene.background = new T.Color(0xb6dade);
+scene.fog = new T.Fog(0xb6dade, 65, 122);
 const floor = mesh(scene, new T.PlaneGeometry(200, 200), 0x90c8d0, 0, -0.85, 0);
 floor.rotation.x = -Math.PI / 2;
 floor.castShadow = false;
@@ -157,13 +162,13 @@ for (const [x, z, h] of [
 box(navy, 3.6, 4, -2.13, 0.06, 1.65, 0.06);
 box(red, 3.12, 4.52, -2.13, 0.96, 0.52, 0.06);
 oval(scene, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
-oval(scene, white, 3.12, 4.52, -2.09, 0.145, 0.145, 0.02);
+
 const colors = [red, teal, 0x9974ef, gold, 0xed6195, 0x418cef, 0x75be32];
 function penguin(i: number) {
   const root = new T.Group(),
     body = new T.Group(),
     c = colors[i % colors.length];
-  scene.add(root);
+
   root.add(body);
   oval(body, navy, 0, 0.42, 0, 0.31, 0.38, 0.29);
   oval(body, white, 0, 0.4, 0.097, 0.278, 0.32, 0.23);
@@ -185,6 +190,35 @@ function penguin(i: number) {
   return { root, body, wings, phase: i * 1.5, seed: Math.random() * 6 };
 }
 const birds = Array.from({ length: 15 }, (_, i) => penguin(i));
+
+// All parts use the same unit sphere. Keep articulated transforms off-scene
+// and submit just one instanced draw per render pass for the whole flock.
+const flock = new T.InstancedMesh(
+  sphere,
+  new T.MeshStandardMaterial({ roughness: 0.34 }),
+  birds.length * birds[0].body.children.length,
+);
+flock.frustumCulled = false;
+flock.castShadow = flock.receiveShadow = true;
+scene.add(flock);
+let offset = 0;
+for (const b of birds) {
+  for (const child of b.body.children) {
+    const part = child as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>;
+    flock.setColorAt(offset++, part.material.color);
+  }
+}
+function syncFlock() {
+  let index = 0;
+  for (const bird of birds) {
+    if (!bird.root.visible) break;
+    bird.root.updateMatrixWorld();
+    for (const part of bird.body.children)
+      flock.setMatrixAt(index++, part.matrixWorld);
+  }
+  flock.count = index;
+  flock.instanceMatrix.needsUpdate = true;
+}
 const el = (id: string) => document.getElementById(id) as HTMLInputElement;
 let count = 10,
   paused = false,
@@ -206,6 +240,7 @@ el("pause").onclick = () => {
   el("pause").textContent = paused ? "▶　繼續" : "Ⅱ　暫停";
 };
 function hide() {
+  if (challenge) return;
   document.body.classList.toggle("clean");
 }
 el("hide").onclick = hide;
@@ -228,6 +263,18 @@ function resize() {
       ][view],
     ).multiplyScalar(Math.max(1, 1.34 / camera.aspect)),
   );
+  if (challenge) {
+    const portrait = camera.aspect < 1;
+    controls.target.set(portrait ? 2.55 : 0.7, portrait ? 2.85 : 1.72, -0.85);
+    camera.position
+      .copy(controls.target)
+      .add(
+        new V(3, 5, 15).multiplyScalar(
+          portrait ? Math.max(0.78, 0.58 / camera.aspect) : 1.1,
+        ),
+      );
+    if (innerHeight < 520) controls.target.y -= 0.6;
+  }
   controls.maxDistance = Math.max(45, camera.position.length() * 1.4);
   controls.update();
 }
@@ -237,10 +284,181 @@ el("view").onclick = () => {
   view = (view + 1) % 3;
   resize();
 };
+
+let previousCount = count;
+const savedCamera = camera.position.clone(),
+  savedTarget = controls.target.clone();
+let previousView = 0;
+let previousPause = false;
+let audio: AudioContext | undefined;
+let muted = false;
+let best = 0;
+const recordKey = "stair-loop.best.v1";
+try {
+  best = Number(localStorage.getItem(recordKey)) || 0;
+} catch {}
+function ring(hit: boolean) {
+  if (!audio || muted) return;
+  const ctx = audio;
+  for (const ratio of [1, 2.01, 3.02]) {
+    const osc = ctx.createOscillator(),
+      gain = ctx.createGain();
+    osc.frequency.value = (hit ? 880 : 180) * ratio;
+    gain.gain.setValueAtTime(0.07 / ratio, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.55);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.56);
+  }
+}
+const bell = new T.Group();
+scene.add(bell);
+bell.position.set(3.11, 4.74, -1.96);
+mesh(bell, new T.CylinderGeometry(0.09, 0.19, 0.26, 24), gold, 0, -0.13, 0);
+oval(bell, gold, 0, -0.26, 0, 0.22, 0.055, 0.22);
+oval(bell, navy, 0, -0.32, 0, 0.059, 0.065, 0.059);
+const halo = mesh(
+  scene,
+  new T.TorusGeometry(0.49, 0.05, 10, 48),
+  white,
+  4,
+  3.26,
+  -1.5,
+);
+halo.rotation.x = Math.PI / 2;
+halo.visible = false;
+const confetti = new T.InstancedMesh(
+  new T.BoxGeometry(0.09, 0.14, 0.025),
+  new T.MeshBasicMaterial(),
+  48,
+);
+const scratch = new T.Object3D();
+for (let i = 0; i < 48; i++)
+  confetti.setColorAt(i, new T.Color(colors[i % colors.length]));
+scene.add(confetti);
+confetti.frustumCulled = false;
+let burst = 2;
+function effects(seconds: number) {
+  burst += seconds;
+  bell.rotation.z = burst < 1 ? Math.sin(28 * burst) * (1 - burst) * 0.68 : 0;
+  confetti.visible = burst < 1;
+  if (!confetti.visible) return;
+  for (let i = 0; i < 48; i++) {
+    const a = i * 2.4,
+      k = burst * (1 + (i % 5) * 0.45);
+    scratch.position.set(
+      4 + k * Math.cos(a),
+      4 + burst * (3 + (i % 7) * 0.55 - 7 * burst),
+      -1.5 + k * Math.sin(a),
+    );
+    scratch.rotation.set(a, burst * 10, a + burst * 8);
+    scratch.scale.setScalar(Math.min(1, 4 * (1 - burst)));
+    scratch.updateMatrix();
+    confetti.setMatrixAt(i, scratch.matrix);
+  }
+  confetti.instanceMatrix.needsUpdate = true;
+}
+function stats(s: Summit) {
+  el("round").textContent =
+    "第 " + Math.min(rounds, s.attempts + 1) + " / " + rounds + " 次";
+  el("score").textContent = s.score + " 分";
+  el("combo").textContent = s.streak + " 連擊";
+}
+function judge(tap: boolean) {
+  const s = challenge;
+  if (!s || s.finished) return;
+  const result = s.judge(tap);
+  if (!result) return;
+  if (result.points) burst = 0;
+  ring(!!result.points);
+  const msg = result.label + (result.points ? " ＋" + result.points : "");
+  el("feedback").textContent = msg;
+  stats(s);
+  if (s.finished) {
+    const fresh = s.score > best;
+    if (fresh) {
+      best = s.score;
+      try {
+        localStorage.setItem(recordKey, String(best));
+      } catch {}
+    }
+    el("game").classList.add("done");
+    el("feedback").textContent =
+      msg +
+      " ｜ " +
+      (fresh ? "新紀錄！" : "最佳 " + best + " 分") +
+      " · 完美 " +
+      s.perfects +
+      " 次";
+    el("combo").textContent = "最高 " + s.bestStreak + " 連擊";
+    halo.visible = false;
+  }
+}
+function start() {
+  if (!challenge) {
+    previousCount = count;
+    previousView = view;
+    savedCamera.copy(camera.position);
+    savedTarget.copy(controls.target);
+    previousPause = paused;
+  }
+  if (window.AudioContext && !muted) {
+    audio ??= new AudioContext();
+    void audio.resume();
+  }
+  burst = 2;
+  challenge = new Summit();
+  paused = false;
+  birds[0].phase = 0;
+  layout(20 / gap);
+  view = 0;
+  resize();
+  document.body.classList.add("playing");
+  el("game").classList.remove("done");
+  el("feedback").textContent = "企鵝登頂、白線進入金色區時敲鈴！";
+  halo.visible = true;
+  stats(challenge);
+  el("marker").style.left = "0%";
+  el("strike").focus({ preventScroll: true });
+}
+el("start").onclick = el("again").onclick = start;
+el("sound").onclick = () => {
+  muted = !muted;
+  el("sound").textContent = muted ? "音效關" : "音效開";
+  if (!muted) ring(true);
+};
+function leave() {
+  if (!challenge) return;
+  challenge = undefined;
+  halo.visible = false;
+  burst = 2;
+  paused = previousPause;
+  layout(previousCount);
+  view = previousView;
+  camera.position.copy(savedCamera);
+  controls.target.copy(savedTarget);
+  controls.update();
+  document.body.classList.remove("playing");
+}
+el("exit").onclick = leave;
+el("strike").onclick = () => judge(true);
+addEventListener("keydown", (e) => {
+  if (!challenge) return;
+  if (e.key === "Escape") leave();
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (!e.repeat && !challenge.finished) judge(true);
+  }
+});
+
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
+  const seconds = Math.min(clock.getDelta(), 0.1);
+  const s = challenge;
   const dt =
-      Math.min(clock.getDelta(), 0.1) * (paused ? 0 : +el("speed").value / 52),
+      s && !s.finished
+        ? s.advance(seconds)
+        : seconds * (paused ? 0 : s ? 1.7 : +el("speed").value / 52),
     r = +el("variation").value / 100;
   for (const b of birds) {
     if (!b.root.visible) continue;
@@ -284,6 +502,19 @@ renderer.setAnimationLoop(() => {
         envelope * 0.33 * Math.sin(12 * u + seed * r),
       );
     }
+    // A different celebration on the long downhill stretch each lap.
+    if (t > 12 && t < 16) {
+      const progress = (t - 12) / 4;
+      const lift = Math.sin(Math.PI * progress) ** 2;
+      const trick = Math.floor(seed * 2);
+      if (trick < 7 && r > 0) {
+        root.position.y += lift * r * (trick < 3 ? 0.85 : 0.38);
+        if (trick < 3)
+          body.rotation.y += r * lift * 1.4 * (trick === 0 ? -1 : 1);
+        else
+          body.rotation.z += r * lift * 0.45 * Math.sin(progress * 4 * Math.PI);
+      }
+    }
     wings.forEach(
       (w, j) =>
         (w.rotation.z =
@@ -292,5 +523,13 @@ renderer.setAnimationLoop(() => {
             (t < 10 ? wave : 1) * (0.86 + r * 0.24 * Math.cos(seed + 7 * t)))),
     );
   }
+  if (s && !s.finished) {
+    judge(false);
+    el("marker").style.left =
+      T.MathUtils.clamp(50 - s.distance * 50, 0, 100) + "%";
+    halo.scale.setScalar(1 + Math.max(0, 1 - Math.abs(s.distance)) * 0.38);
+  }
+  syncFlock();
+  effects(seconds);
   renderer.render(scene, camera);
 });

@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hant">
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -113,7 +113,22 @@
     <h1>企鵝登登隊</h1>
     登頂　<span id="laps">000</span> 次
   </header>
-  <aside><button id="hide">隱藏介面 H</button></aside>
+  <aside>
+    <button id="start">登頂敲鈴挑戰</button
+    ><button id="hide">隱藏介面 H</button>
+  </aside>
+  <section id="game" aria-label="登頂敲鈴">
+    <div id="stats">
+      <span id="round"></span><strong id="score"></strong
+      ><span id="combo"></span>
+    </div>
+    <div id="feedback" aria-live="polite"></div>
+    <div id="meter"><span id="marker"></span></div>
+    <div id="buttons">
+      <button id="exit">沙盒</button><button id="strike">敲鈴 · 空白鍵</button
+      ><button id="again">再挑戰</button><button id="sound">音效開</button>
+    </div>
+  </section>
   <nav>
     <button id="pause">Ⅱ　暫停</button
     ><button id="minus" aria-label="減少">−</button><span id="count"></span
