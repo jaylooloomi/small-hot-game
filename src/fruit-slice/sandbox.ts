@@ -311,6 +311,8 @@ export class FruitSandbox {
     const LEFT = new THREE.Vector3(-1, 0, 0);
     if (step.type === 'slice' && this.held) {
       const box = this.worldBox(this.held);
+      // 切面法線（果實座標），用來判斷切片倒下了沒
+      const faceNormal = RIGHT.clone().applyQuaternion(this.held.mesh.quaternion.clone().invert());
       const total = step.weights.reduce((a, b) => a + b, 0);
       const z = (box.min.z + box.max.z) / 2;
       let x = box.max.x;
@@ -327,14 +329,14 @@ export class FruitSandbox {
       if (butt) this.topple(butt, LEFT, 1.2, 3.2);
       yield* this.wait(0.35);
       // 小而厚的切片（例如香蕉）偶爾會互相撐住站著，由右往左補推，讓切面都翻出來
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 5; attempt++) {
         const standing = this.pieces
-          .map((piece) => ({ piece, box: this.worldBox(piece) }))
-          .filter(({ piece, box }) => piece !== butt && box.max.x - box.min.x < 0.62 * (box.max.y - box.min.y))
-          .sort((a, b) => b.box.max.x - a.box.max.x);
+          .filter((piece) => Math.abs(faceNormal.clone().applyQuaternion(piece.mesh.quaternion).y) < 0.6)
+          .sort((a, b) => this.worldBox(b).max.x - this.worldBox(a).max.x);
         if (!standing.length) break;
-        for (const { piece } of standing) {
-          this.topple(piece, RIGHT, 1.8, 5.5 + attempt * 1.5);
+        for (const piece of standing) {
+          const tall = this.worldBox(piece).getSize(new THREE.Vector3()).y;
+          this.topple(piece, piece === butt ? LEFT : RIGHT, 1.8, (4 + attempt * 1.5) / Math.sqrt(Math.max(0.5, tall)));
           yield* this.wait(0.12);
         }
         yield* this.wait(0.3);
