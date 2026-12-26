@@ -730,3 +730,57 @@ export function createMoonLampTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
+
+/**
+ * Soft circular radial bokeh glow sprite so floating sunlit dust motes look dreamy & cinematic
+ * instead of hard raw WebGL point squares!
+ */
+export function createSoftBokehTexture(): THREE.CanvasTexture {
+  const s = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = s;
+  canvas.height = s;
+  const ctx = canvas.getContext('2d')!;
+  const g = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  g.addColorStop(0.0, 'rgba(255, 252, 240, 1.0)');
+  g.addColorStop(0.32, 'rgba(255, 236, 198, 0.78)');
+  g.addColorStop(0.68, 'rgba(255, 214, 150, 0.22)');
+  g.addColorStop(1.0, 'rgba(255, 200, 120, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Delicate translucent wispy ginger/cream cat-fur tuft sprite so floating petted fur
+ * looks airy & silky rather than solid oval blobs!
+ */
+export function createWispyFurTuftTexture(tint: string): THREE.CanvasTexture {
+  const w = 96;
+  const h = 48;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, w, h);
+
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {
+    const spreadY = (i - 6.5) * 2.1;
+    const curveY = Math.sin(i * 1.1) * 6;
+    ctx.strokeStyle = tint;
+    ctx.globalAlpha = 0.25 + (1 - Math.abs(i - 6.5) / 7.5) * 0.52;
+    ctx.lineWidth = 1.1 + (i % 3) * 0.6;
+    ctx.beginPath();
+    ctx.moveTo(10 + (i % 4) * 3, h / 2 + spreadY * 0.7);
+    ctx.quadraticCurveTo(w * 0.48, h / 2 + curveY + spreadY * 0.35, w - 10 - (i % 3) * 4, h / 2 + spreadY * 0.9);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}

@@ -13,7 +13,9 @@ import {
   createMoonLampTexture,
   createPlasterWallBumpTexture,
   createPolaroidTexture,
+  createSoftBokehTexture,
   createTaipeiSkylineTexture,
+  createWispyFurTuftTexture,
   recolorTextureForGirls,
 } from './proceduralMaps';
 import {
@@ -152,12 +154,30 @@ export class CatGameScene implements GameSceneAdapter {
   private fallingItems: FallingItem[] = [];
   private particles: Particle3D[] = [];
   private shardGeom = new THREE.OctahedronGeometry(0.012, 0);
-  private dropletGeom = new THREE.SphereGeometry(0.0065, 8, 8);
-  private furTuftGeom = new THREE.SphereGeometry(0.0075, 6, 5);
+  private dropletGeom = new THREE.SphereGeometry(0.0058, 10, 8);
+  private furTuftGeom = new THREE.PlaneGeometry(0.028, 0.014);
   private furTuftMats: THREE.MeshBasicMaterial[] = [
-    new THREE.MeshBasicMaterial({ color: 0xf4a259, transparent: true, opacity: 0.78 }),
-    new THREE.MeshBasicMaterial({ color: 0xffebd2, transparent: true, opacity: 0.72 }),
-    new THREE.MeshBasicMaterial({ color: 0xe8833a, transparent: true, opacity: 0.74 }),
+    new THREE.MeshBasicMaterial({
+      map: createWispyFurTuftTexture('#f6ad62'),
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    new THREE.MeshBasicMaterial({
+      map: createWispyFurTuftTexture('#fff1dc'),
+      transparent: true,
+      opacity: 0.68,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+    new THREE.MeshBasicMaterial({
+      map: createWispyFurTuftTexture('#e68438'),
+      transparent: true,
+      opacity: 0.66,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
   ];
   private heart3DGeom: THREE.ExtrudeGeometry;
   private heart3DMat = new THREE.MeshPhysicalMaterial({
@@ -298,15 +318,16 @@ export class CatGameScene implements GameSceneAdapter {
     this.sunLight.position.set(-4.1, 2.2, 0.45);
     this.sunLight.target.position.set(0.12, 0.78, -1.15);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.radius = 2.4;
     this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 9.5;
-    this.sunLight.shadow.camera.left = -2.1;
-    this.sunLight.shadow.camera.right = 2.1;
-    this.sunLight.shadow.camera.top = 2.1;
-    this.sunLight.shadow.camera.bottom = -1.5;
-    this.sunLight.shadow.bias = -0.0003;
-    this.sunLight.shadow.normalBias = 0.012;
+    this.sunLight.shadow.camera.far = 9.0;
+    this.sunLight.shadow.camera.left = -1.9;
+    this.sunLight.shadow.camera.right = 1.9;
+    this.sunLight.shadow.camera.top = 2.0;
+    this.sunLight.shadow.camera.bottom = -1.2;
+    this.sunLight.shadow.bias = -0.00025;
+    this.sunLight.shadow.normalBias = 0.01;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -334,7 +355,7 @@ export class CatGameScene implements GameSceneAdapter {
 
     // Warm moon-lamp glow inside the right deep-teal bookshelf
     this.moonLight = new THREE.PointLight('#ffb85c', 1.15, 1.5, 2.0);
-    this.moonLight.position.set(0.68, 1.46, -1.84);
+    this.moonLight.position.set(0.84, 1.5, -1.84);
     this.scene.add(this.moonLight);
 
     // Warm fairy string-light ambient wash for Girls' Room (0 in Studio Room)
@@ -520,23 +541,23 @@ export class CatGameScene implements GameSceneAdapter {
     photoGroup.add(pArt);
     this.scene.add(photoGroup);
 
-    // 6. Ultrawide Dual-Pane Monitor on Back Desk
+    // 6. Ultrawide Dual-Pane Monitor on Back Desk (cleanly clear of right bookshelf!)
     const monGroup = new THREE.Group();
-    monGroup.position.set(0.08, TABLE_Y, -1.84);
+    monGroup.position.set(0.01, TABLE_Y, -1.84);
     const bezelMat = new THREE.MeshStandardMaterial({
       color: '#14171c',
       roughness: 0.34,
       metalness: 0.45,
     });
-    const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.014, 0.16), bezelMat);
+    const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.014, 0.16), bezelMat);
     standBase.position.y = 0.007;
     monGroup.add(standBase);
-    const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.028), bezelMat);
+    const standNeck = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.24, 0.028), bezelMat);
     standNeck.position.set(0, 0.13, -0.04);
     monGroup.add(standNeck);
 
     const monitorBody = new THREE.Mesh(
-      new RoundedBoxGeometry(0.98, 0.42, 0.026, 2, 0.004),
+      new RoundedBoxGeometry(0.84, 0.4, 0.026, 2, 0.004),
       bezelMat
     );
     monitorBody.position.set(0, 0.36, 0);
@@ -552,12 +573,12 @@ export class CatGameScene implements GameSceneAdapter {
       roughness: 0.48,
       metalness: 0.02,
     });
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.38), this.screenMat);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.36), this.screenMat);
     screen.position.set(0, 0.36, 0.015);
     monGroup.add(screen);
     this.scene.add(monGroup);
 
-    // 7. Signature Bookshelf Props matching docs/concept/01-opening.png!
+    // 7. Signature Bookshelf Props matching docs/concept/01-opening.png! (aligned cleanly to shifted shelf x=0.88)
     // 7a. Glowing cratered Moon Lamp
     const moonTex = createMoonLampTexture();
     this.moonLampMat = new THREE.MeshStandardMaterial({
@@ -568,12 +589,12 @@ export class CatGameScene implements GameSceneAdapter {
       roughness: 0.72,
     });
     const moonLamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 20), this.moonLampMat);
-    moonLamp.position.set(0.7, 1.44, -1.86);
+    moonLamp.position.set(0.86, 1.495, -1.88);
     this.scene.add(moonLamp);
 
     // 7b. Ceramic White Lucky Cat (招財貓) on upper shelf
     const luckyGroup = new THREE.Group();
-    luckyGroup.position.set(0.61, 1.84, -1.88);
+    luckyGroup.position.set(0.76, 1.885, -1.9);
     const whitePorcelain = new THREE.MeshPhysicalMaterial({
       color: 0xfaf7f0,
       roughness: 0.14,
@@ -597,7 +618,7 @@ export class CatGameScene implements GameSceneAdapter {
 
     // 7c. Miniature Taipei 101 collectible on middle shelf (Studio Room exclusive)
     const mini101 = new THREE.Group();
-    mini101.position.set(0.61, 1.4, -1.87);
+    mini101.position.set(0.76, 1.448, -1.89);
     const miniMat = new THREE.MeshPhysicalMaterial({
       color: 0x7cb0c4,
       roughness: 0.25,
@@ -617,7 +638,7 @@ export class CatGameScene implements GameSceneAdapter {
 
     // 7d. Trailing Pothos Ivy Vines draping organically down the left edge of the bookshelf!
     const ivyGroup = new THREE.Group();
-    ivyGroup.position.set(0.36, 2.24, -1.86);
+    ivyGroup.position.set(0.49, 2.24, -1.86);
     const leafMat1 = new THREE.MeshPhysicalMaterial({
       color: 0x3f6e34,
       roughness: 0.42,
@@ -803,7 +824,7 @@ export class CatGameScene implements GameSceneAdapter {
 
     // 4. Pastel Ceramic Bunny Figurine on middle bookshelf (replaces mini-101 in Girls' Room)
     const bunnyGroup = new THREE.Group();
-    bunnyGroup.position.set(0.61, 1.4, -1.87);
+    bunnyGroup.position.set(0.76, 1.448, -1.89);
     const ceramicCream = new THREE.MeshPhysicalMaterial({
       color: '#fff8f2',
       roughness: 0.14,
@@ -1151,21 +1172,24 @@ export class CatGameScene implements GameSceneAdapter {
       this.scene.add(beam);
     }
 
-    // Floating sunlit dust motes
-    const count = 95;
+    // Floating sunlit dust motes with soft circular bokeh glow texture (ZERO hard white squares!)
+    const count = 88;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 1.8;
-      pos[i * 3 + 1] = 0.78 + Math.random() * 1.45;
+      pos[i * 3] = (Math.random() - 0.5) * 1.85;
+      pos[i * 3 + 1] = 0.78 + Math.random() * 1.48;
       pos[i * 3 + 2] = -1.7 + Math.random() * 2.1;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const bokehTex = createSoftBokehTexture();
     this.dustMat = new THREE.PointsMaterial({
       color: '#ffe4b5',
-      size: 0.0085,
+      map: bokehTex,
+      size: 0.025,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.44,
+      alphaTest: 0.01,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -1244,10 +1268,10 @@ export class CatGameScene implements GameSceneAdapter {
       });
 
       // 1. Hero GPU-Skinned Super-Fluffy Tabby Cat on Foreground-Left Dark Walnut Desk
-      // rotation.y = 1.72 rad (~98 deg) shows her cute face & green-gold eye + white chest + reaching right paw cleanly!
+      // rotation.y = 1.50 rad shows her cute 3/4 face, gleaming golden eye, teal collar & white chest cleanly!
       this.cat = new RealisticCatController(catGltf);
       this.cat.root.position.copy(this.catBasePos);
-      this.cat.root.rotation.y = 1.72;
+      this.cat.root.rotation.y = 1.5;
       this.scene.add(this.cat.root);
 
       // 2. Rigged Adult Male Owner seated in front of ultrawide dual-pane monitor
@@ -1270,23 +1294,23 @@ export class CatGameScene implements GameSceneAdapter {
         });
       };
 
-      // 4. Deep Teal Bookshelf on Back-Right Wall
+      // 4. Deep Teal Bookshelf on Back-Right Wall (shifted cleanly right so ZERO overlap with monitor!)
       const shelf = normalizeModelToHeight(shelfGltf.scene, 2.3);
-      shelf.position.set(0.72, 0.0, -2.0);
+      shelf.position.set(0.88, 0.0, -2.02);
       disableShadowCast(shelf);
       this.cacheGlbOriginals(shelf, 'shelf');
       this.shelfGroup = shelf;
       this.scene.add(shelf);
 
-      // 5. Poly Haven Vintage SLR Camera + Hardcover Books on Bookshelf
+      // 5. Poly Haven Vintage SLR Camera + Hardcover Books resting flush ON TOP of bookshelf planks (zero floating/clipping!)
       const cameraProp = normalizeModelToHeight(cameraGltf.scene, 0.11);
-      cameraProp.position.set(0.62, 1.06, -1.9);
-      cameraProp.rotation.y = -0.22;
+      cameraProp.position.set(0.76, 0.972, -1.94);
+      cameraProp.rotation.y = -0.24;
       disableShadowCast(cameraProp);
       this.scene.add(cameraProp);
 
-      const booksProp = normalizeModelToHeight(booksGltf.scene, 0.24);
-      booksProp.position.set(0.56, 1.38, -1.95);
+      const booksProp = normalizeModelToHeight(booksGltf.scene, 0.2);
+      booksProp.position.set(0.68, 1.452, -1.96);
       disableShadowCast(booksProp);
       this.scene.add(booksProp);
 
@@ -1334,9 +1358,9 @@ export class CatGameScene implements GameSceneAdapter {
       if (this.nextItemMesh) this.scene.remove(this.nextItemMesh);
       this.nextItemId = nextId;
       this.nextItemMesh = createCatItemMesh(nextId, this.preloadedItems);
-      this.nextItemMesh.scale.setScalar(0.68);
-      this.nextItemMesh.position.set(0.055, TABLE_Y, -0.095);
-      this.nextItemMesh.rotation.y = 0.35;
+      this.nextItemMesh.scale.setScalar(0.52);
+      this.nextItemMesh.position.set(0.035, TABLE_Y, -0.145);
+      this.nextItemMesh.rotation.y = 0.42;
       this.scene.add(this.nextItemMesh);
     }
   }
@@ -1375,29 +1399,50 @@ export class CatGameScene implements GameSceneAdapter {
   }
 
   private spawnCoffeeSplash(origin: THREE.Vector3): void {
-    const coffeeMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3a1c08,
-      roughness: 0.06,
+    // Dynamic golden-backlit espresso splash fan arcing cleanly out of the tipping mug (02-push-cup.png!)
+    const espressoMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b1a07,
+      roughness: 0.04,
       metalness: 0.02,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+    });
+    const amberBacklitMat = new THREE.MeshPhysicalMaterial({
+      color: 0xb85d19,
+      emissive: 0x5c2604,
+      emissiveIntensity: 0.35,
+      roughness: 0.06,
       clearcoat: 1.0,
       clearcoatRoughness: 0.04,
     });
-    for (let i = 0; i < 22; i++) {
-      const drop = new THREE.Mesh(this.dropletGeom, coffeeMat);
-      drop.position.copy(origin);
-      drop.scale.setScalar(0.45 + Math.random() * 1.15);
+    for (let i = 0; i < 30; i++) {
+      const isAmber = i % 3 === 0;
+      const drop = new THREE.Mesh(this.dropletGeom, isAmber ? amberBacklitMat : espressoMat);
+      const fanAngle = (i / 30) * Math.PI * 0.72 - 0.15;
+      const speed = 0.48 + Math.random() * 0.78;
+      drop.position.set(
+        origin.x + Math.cos(fanAngle) * 0.022,
+        origin.y + Math.sin(fanAngle) * 0.02,
+        origin.z + (Math.random() - 0.5) * 0.03
+      );
+      const sz = isAmber ? 0.38 + Math.random() * 0.55 : 0.48 + Math.random() * 0.85;
+      drop.scale.set(sz * 0.75, sz * 1.45, sz * 0.75);
       this.scene.add(drop);
       this.particles.push({
         mesh: drop,
         vel: new THREE.Vector3(
-          0.18 + Math.random() * 0.45,
-          0.35 + Math.random() * 0.58,
-          (Math.random() - 0.5) * 0.35
+          Math.cos(fanAngle) * speed + 0.16,
+          Math.sin(fanAngle) * speed * 1.05 + 0.25,
+          (Math.random() - 0.5) * 0.32
         ),
-        rotVel: new THREE.Vector3(0, 0, 0),
+        rotVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 6,
+          (Math.random() - 0.5) * 6,
+          -4.5
+        ),
         life: 0,
-        maxLife: 0.55 + Math.random() * 0.35,
-        gravity: 2.6,
+        maxLife: 0.58 + Math.random() * 0.35,
+        gravity: 2.5,
       });
     }
   }
@@ -1455,12 +1500,40 @@ export class CatGameScene implements GameSceneAdapter {
     this.furSpawnTimer = 0;
 
     // Pick a random petting punishment style (avoiding immediate repeat so it stays hilarious!)
-    let idx = Math.floor(Math.random() * PETTING_STYLES.length);
-    if (idx === this.lastPettingStyleIndex) {
-      idx = (idx + 1 + Math.floor(Math.random() * (PETTING_STYLES.length - 1))) % PETTING_STYLES.length;
+    const forced = (window as unknown as { __FORCE_PET_STYLE__?: PettingStyle }).__FORCE_PET_STYLE__;
+    if (forced && PETTING_STYLES.includes(forced)) {
+      this.pettingStyle = forced;
+      this.lastPettingStyleIndex = PETTING_STYLES.indexOf(forced);
+    } else {
+      let idx = Math.floor(Math.random() * PETTING_STYLES.length);
+      if (idx === this.lastPettingStyleIndex) {
+        idx = (idx + 1 + Math.floor(Math.random() * (PETTING_STYLES.length - 1))) % PETTING_STYLES.length;
+      }
+      this.lastPettingStyleIndex = idx;
+      this.pettingStyle = PETTING_STYLES[idx];
     }
-    this.lastPettingStyleIndex = idx;
-    this.pettingStyle = PETTING_STYLES[idx];
+  }
+
+  triggerCloseCallFX(): void {
+    this.shakeIntensity = Math.max(this.shakeIntensity, 0.014);
+    this.cat?.triggerCloseCallPuff();
+    if (this.cat) {
+      const origin = this.cat.root.position.clone().add(new THREE.Vector3(0, 0.18, 0));
+      this.spawnFurTufts(origin, 6);
+    }
+  }
+
+  captureSnapshotDataUrl(): string | null {
+    try {
+      if (this.usePostComposer) {
+        this.post.composer.render();
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+      return this.renderer.domElement.toDataURL('image/jpeg', 0.86);
+    } catch {
+      return null;
+    }
   }
 
   triggerPetStruggle(): { style: PettingStyle; intensity: number; struggleCount: number } | null {
@@ -1738,33 +1811,34 @@ export class CatGameScene implements GameSceneAdapter {
       let targetX = this.catBasePos.x;
       let targetY = this.catBasePos.y;
       let targetZ = this.catBasePos.z;
-      let targetRotY = 1.72;
+      let targetRotY = 1.5;
 
       if (isCaught) {
         if (this.pettingStyle === 'belly_huff') {
-          const jiggleX = petActive ? Math.sin(this.petPhase) * 0.018 * Math.min(this.petIntensity, 1.9) : 0;
-          const jiggleY = petActive ? Math.cos(this.petPhase * 1.1) * 0.012 * Math.min(this.petIntensity, 1.9) : 0;
-          targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.0, approach) + jiggleX;
-          targetY = THREE.MathUtils.lerp(this.catBasePos.y, 1.07, approach) + jiggleY;
-          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, -0.18, approach);
-          targetRotY = THREE.MathUtils.lerp(1.72, 0.42, approach);
+          // Iconic 05-caught.png lift: held cleanly at owner's left-center chest (owner's full face 100% visible!)
+          const jiggleX = petActive ? Math.sin(this.petPhase) * 0.014 * Math.min(this.petIntensity, 1.8) : 0;
+          const jiggleY = petActive ? Math.cos(this.petPhase * 1.1) * 0.01 * Math.min(this.petIntensity, 1.8) : 0;
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, -0.075, approach) + jiggleX;
+          targetY = THREE.MathUtils.lerp(this.catBasePos.y, 0.905, approach) + jiggleY;
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, -0.22, approach);
+          targetRotY = THREE.MathUtils.lerp(1.5, 0.56, approach);
         } else if (this.pettingStyle === 'back_ruffle') {
           targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.0, approach);
           targetY = this.catBasePos.y;
-          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.04, approach);
-          targetRotY = THREE.MathUtils.lerp(1.72, 1.18, approach);
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.03, approach);
+          targetRotY = THREE.MathUtils.lerp(1.5, 1.16, approach);
         } else {
           // 'mochi_cheeks': Centered nicely facing 3/4 toward camera so both palms cup cheeks cleanly!
           targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.0, approach);
           targetY = this.catBasePos.y;
-          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.06, approach);
-          targetRotY = THREE.MathUtils.lerp(1.72, 0.62, approach);
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.04, approach);
+          targetRotY = THREE.MathUtils.lerp(1.5, 0.62, approach);
         }
       } else if (isPushing) {
-        // Cat steps organically closer as item slides right so her paw stays flush against the item's left wall!
+        // Cat steps organically closer as item slides right while keeping her cute 3/4 face visible!
         const desiredCatX = THREE.MathUtils.clamp(itemLeftFaceX - 0.165, -0.145, -0.025);
         targetX = desiredCatX + strokeContact * 0.012;
-        targetRotY = 1.96;
+        targetRotY = 1.64;
       }
 
       const k = Math.min(1, dt * 10);
@@ -1772,6 +1846,9 @@ export class CatGameScene implements GameSceneAdapter {
       this.cat.root.position.y += (targetY - this.cat.root.position.y) * k;
       this.cat.root.position.z += (targetZ - this.cat.root.position.z) * k;
       this.cat.root.rotation.y += (targetRotY - this.cat.root.rotation.y) * k;
+
+      // Hide desk contact shadow completely whenever cat is lifted off the table (zero floating dark smudge on shirt!)
+      this.cat.setGrounded(this.cat.root.position.y <= TABLE_Y + 0.015);
 
       // Exact paw reach gap from cat root to item's left surface (converted to raw model space)
       const worldGap = Math.max(0.01, itemLeftFaceX - (this.cat.root.position.x + 0.142));
@@ -1794,31 +1871,33 @@ export class CatGameScene implements GameSceneAdapter {
           intensity: this.petIntensity,
           phase: this.petPhase,
           struggleKick: this.struggleBoost,
+          dangle: this.pettingStyle === 'belly_huff' ? approach : 0,
         }
       );
     }
 
     if (this.owner) {
+      const turnAmt = this.owner.getTurnAmount();
+      // During over-shoulder LOOK, swivel chair + owner root smoothly so he glares DEAD-ON at the cat (04-lick-paw.png)!
+      const chairGlareSwivel = isCaught ? 0 : -turnAmt * 0.92;
+
       let targetOx = this.ownerBasePos.x;
       let targetOy = this.ownerBasePos.y;
       let targetOz = this.ownerBasePos.z;
-      let targetOrot = Math.PI;
+      let targetOrot = Math.PI + chairGlareSwivel;
 
       if (isCaught) {
         if (this.pettingStyle === 'belly_huff') {
-          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
+          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.06, approach);
           targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
-          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.5, approach);
-        } else if (this.pettingStyle === 'back_ruffle') {
-          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
-          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.46, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.54, approach);
+          targetOrot = THREE.MathUtils.lerp(Math.PI, 0.06, approach);
         } else {
           targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
           targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
-          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.45, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.5, approach);
+          targetOrot = THREE.MathUtils.lerp(Math.PI, 0, approach);
         }
-        targetOrot = THREE.MathUtils.lerp(Math.PI, 0, approach);
       }
 
       const k = Math.min(1, dt * 8.5);
@@ -1826,6 +1905,18 @@ export class CatGameScene implements GameSceneAdapter {
       this.owner.root.position.y += (targetOy - this.owner.root.position.y) * k;
       this.owner.root.position.z += (targetOz - this.owner.root.position.z) * k;
       this.owner.root.rotation.y += (targetOrot - this.owner.root.rotation.y) * k;
+
+      // Smoothly swivel chair with owner during glare, and roll chair cleanly aside when owner stands up (ZERO clipping!)
+      if (this.chairGroup) {
+        const chairTargetX = isCaught ? THREE.MathUtils.lerp(0.08, -0.58, approach) : 0.08;
+        const chairTargetZ = isCaught ? THREE.MathUtils.lerp(-1.25, -1.52, approach) : -1.25;
+        const chairTargetRot = isCaught
+          ? THREE.MathUtils.lerp(Math.PI, Math.PI + 1.05, approach)
+          : Math.PI + chairGlareSwivel;
+        this.chairGroup.position.x += (chairTargetX - this.chairGroup.position.x) * k;
+        this.chairGroup.position.z += (chairTargetZ - this.chairGroup.position.z) * k;
+        this.chairGroup.rotation.y += (chairTargetRot - this.chairGroup.rotation.y) * k;
+      }
 
       // Update owner bones AFTER root position/rotation are updated so 2-bone IK has zero 1-frame lag!
       this.owner.update(dt, snap, {
@@ -1979,13 +2070,13 @@ export class CatGameScene implements GameSceneAdapter {
 
     if (isCaught && approach > 0.001) {
       const isBelly = this.pettingStyle === 'belly_huff';
-      // Frame owner's FULL head/expression + BOTH IK hands on the cat + cat's face cleanly above bottom bar!
-      const closeupPosX = isBelly ? 0.1 : 0.11;
-      const closeupPosY = isBelly ? 1.22 : 1.11;
-      const closeupPosZ = isBelly ? 0.82 : 0.88;
-      const closeupTgtX = 0.0;
-      const closeupTgtY = isBelly ? 1.13 : 0.94;
-      const closeupTgtZ = isBelly ? -0.24 : -0.1;
+      // Frame owner's FULL head/expression + BOTH IK hands cupping the cat + cat's face cleanly with banner headroom!
+      const closeupPosX = isBelly ? 0.02 : 0.07;
+      const closeupPosY = isBelly ? 1.25 : 1.15;
+      const closeupPosZ = isBelly ? 0.84 : 0.92;
+      const closeupTgtX = isBelly ? -0.01 : 0.0;
+      const closeupTgtY = isBelly ? 1.16 : 1.04;
+      const closeupTgtZ = isBelly ? -0.28 : -0.14;
 
       desiredPosX = THREE.MathUtils.lerp(desiredPosX, closeupPosX, approach);
       desiredPosY = THREE.MathUtils.lerp(desiredPosY, closeupPosY, approach);
@@ -2033,19 +2124,19 @@ export class CatGameScene implements GameSceneAdapter {
     this.camera.aspect = aspect;
 
     if (aspect < 0.78) {
-      // Portrait 9:16 framing faithfully matching docs/concept/01-opening.png!
-      this.camera.fov = 52;
-      this.baseCameraPos.set(0.035, 0.99, 0.87);
-      this.baseCameraTarget.set(0.015, 0.87, -1.35);
+      // Portrait 9:16 framing faithfully matching docs/concept/01-opening.png (full cat + mug + owner + 101!)
+      this.camera.fov = 54;
+      this.baseCameraPos.set(0.015, 0.995, 0.96);
+      this.baseCameraTarget.set(0.01, 0.875, -1.35);
     } else if (aspect < 1.25) {
       this.camera.fov = 45;
-      this.baseCameraPos.set(0.035, 1.0, 0.9);
-      this.baseCameraTarget.set(0.015, 0.87, -1.35);
+      this.baseCameraPos.set(0.025, 1.0, 0.92);
+      this.baseCameraTarget.set(0.01, 0.875, -1.35);
     } else {
       // Widescreen 16:9 cinema framing (cat & yellow mug sit 100% cleanly above slim bottom HUD!)
       this.camera.fov = 39;
       this.baseCameraPos.set(0.015, 1.01, 0.93);
-      this.baseCameraTarget.set(0.01, 0.85, -1.35);
+      this.baseCameraTarget.set(0.01, 0.855, -1.35);
     }
     this.camera.updateProjectionMatrix();
   }

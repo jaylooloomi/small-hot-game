@@ -94,19 +94,32 @@ export function createRealisticYellowMug(): THREE.Group {
   );
   mug.add(handle);
 
-  // Dark brewed espresso coffee recessed safely inside (zero Z-fighting!)
+  // Dark brewed espresso coffee with rich golden crema ring recessed safely inside
   const coffee = new THREE.Mesh(
     new THREE.CircleGeometry(0.0385, 32),
     new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color('#211007'),
-      roughness: 0.08,
+      color: new THREE.Color('#1d0d05'),
+      roughness: 0.06,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
+      clearcoatRoughness: 0.04,
     })
   );
   coffee.rotation.x = -Math.PI / 2;
   coffee.position.y = 0.091;
   mug.add(coffee);
+
+  const crema = new THREE.Mesh(
+    new THREE.RingGeometry(0.025, 0.038, 32),
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#6f3f1d'),
+      roughness: 0.55,
+      transparent: true,
+      opacity: 0.72,
+    })
+  );
+  crema.rotation.x = -Math.PI / 2;
+  crema.position.y = 0.0916;
+  mug.add(crema);
 
   return enableShadows(mug);
 }
@@ -249,40 +262,86 @@ export function createCatItemMesh(
     }
 
     case 'gamepad': {
+      // Sleek matte-charcoal modern console controller with ergonomic grips, dual sticks, D-pad & glowing ABXY!
       const pad = new THREE.Group();
-      pad.rotation.y = -0.18;
+      pad.rotation.y = -0.28;
+      const matteBody = pbr(0x1e222b, 0.44, 0.14, { clearcoat: 0.22, clearcoatRoughness: 0.35 });
+      const darkTrim = pbr(0x11141a, 0.32, 0.25, { clearcoat: 0.4 });
+      const gripAccent = pbr(0x2d3340, 0.62, 0.08);
+
       const center = new THREE.Mesh(
-        new RoundedBoxGeometry(0.115, 0.032, 0.07, 4, 0.01),
-        pbr(0x1d2129, 0.35, 0.12, { clearcoat: 0.35 })
+        new RoundedBoxGeometry(0.108, 0.024, 0.064, 4, 0.009),
+        matteBody
       );
-      center.position.y = 0.022;
+      center.position.y = 0.018;
       pad.add(center);
 
-      const leftGrip = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.022, 0.048, 12, 16),
-        pbr(0x0284c7, 0.3, 0.1, { clearcoat: 0.55 })
+      // Subtle glowing cyan LED touchpad bar
+      const touchpad = new THREE.Mesh(
+        new RoundedBoxGeometry(0.044, 0.004, 0.024, 2, 0.0015),
+        darkTrim
       );
-      leftGrip.rotation.x = Math.PI / 2;
-      leftGrip.rotation.z = 0.25;
-      leftGrip.position.set(-0.058, 0.02, 0.016);
-      pad.add(leftGrip);
-
-      const rightGrip = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.022, 0.048, 12, 16),
-        pbr(0xe11d48, 0.3, 0.1, { clearcoat: 0.55 })
+      touchpad.position.set(0, 0.0305, -0.01);
+      pad.add(touchpad);
+      const ledStrip = new THREE.Mesh(
+        new RoundedBoxGeometry(0.042, 0.0025, 0.003, 1, 0.001),
+        pbr(0x38bdf8, 0.1, 0.1, { emissive: 0x0ea5e9, emissiveIntensity: 1.6 })
       );
-      rightGrip.rotation.x = Math.PI / 2;
-      rightGrip.rotation.z = -0.25;
-      rightGrip.position.set(0.058, 0.02, 0.016);
-      pad.add(rightGrip);
+      ledStrip.position.set(0, 0.031, -0.023);
+      pad.add(ledStrip);
 
-      for (const sx of [-0.028, 0.028]) {
-        const stick = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.011, 0.007, 0.017, 16),
-          pbr(0x111418, 0.65, 0.05)
+      // Tapered ergonomic grips (sleek matte charcoal + subtle grip texture, NOT plastic balloons!)
+      for (const side of [-1, 1]) {
+        const grip = new THREE.Mesh(
+          new THREE.CapsuleGeometry(0.0145, 0.042, 10, 16),
+          gripAccent
         );
-        stick.position.set(sx, 0.042, 0);
-        pad.add(stick);
+        grip.scale.set(1.0, 1.0, 0.85);
+        grip.rotation.x = Math.PI * 0.46;
+        grip.rotation.z = -side * 0.34;
+        grip.position.set(side * 0.052, 0.015, 0.02);
+        pad.add(grip);
+
+        const shoulder = new THREE.Mesh(
+          new RoundedBoxGeometry(0.03, 0.011, 0.014, 2, 0.004),
+          darkTrim
+        );
+        shoulder.position.set(side * 0.042, 0.025, -0.03);
+        pad.add(shoulder);
+      }
+
+      // Concave thumbsticks
+      for (const sx of [-0.024, 0.024]) {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0055, 0.01, 14), darkTrim);
+        stem.position.set(sx, 0.032, 0.012);
+        pad.add(stem);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0095, 0.0045, 18), pbr(0x14171e, 0.72, 0.04));
+        cap.position.set(sx, 0.0375, 0.012);
+        pad.add(cap);
+      }
+
+      // Crisp left D-pad cross
+      const dH = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.004, 0.0065, 1, 0.001), darkTrim);
+      dH.position.set(-0.04, 0.0305, -0.004);
+      pad.add(dH);
+      const dV = new THREE.Mesh(new RoundedBoxGeometry(0.0065, 0.004, 0.02, 1, 0.001), darkTrim);
+      dV.position.set(-0.04, 0.0305, -0.004);
+      pad.add(dV);
+
+      // Colored ABXY face buttons
+      const abxy: Array<[number, number, number]> = [
+        [0, -0.009, 0x38bdf8],
+        [0.009, 0, 0xf43f5e],
+        [0, 0.009, 0x22c55e],
+        [-0.009, 0, 0xf59e0b],
+      ];
+      for (const [bx, bz, col] of abxy) {
+        const btn = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0038, 0.004, 0.004, 12),
+          pbr(col, 0.22, 0.1, { clearcoat: 0.7, emissive: col, emissiveIntensity: 0.28 })
+        );
+        btn.position.set(0.04 + bx, 0.0305, -0.004 + bz);
+        pad.add(btn);
       }
       g.add(pad);
       break;
@@ -308,33 +367,42 @@ export function createCatItemMesh(
     }
 
     case 'glasses': {
-      const frameMat = pbr(0x3a2419, 0.18, 0.3, { clearcoat: 0.85 });
-      const lensMat = pbr(0xe8f6ff, 0.04, 0.05, {
+      // Natural resting designer tortoiseshell-and-gold eyeglasses angled cleanly on desk (never awkward upright eyeballs!)
+      const frameMat = pbr(0x3a2216, 0.16, 0.28, { clearcoat: 0.88 });
+      const goldMat = pbr(0xdcb448, 0.16, 0.94);
+      const lensMat = pbr(0xdff3ff, 0.04, 0.08, {
         transparent: true,
-        opacity: 0.36,
+        opacity: 0.34,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
+        clearcoatRoughness: 0.02,
       });
       const gl = new THREE.Group();
-      gl.rotation.y = -0.22;
-      for (const sx of [-0.036, 0.036]) {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0036, 12, 28), frameMat);
-        rim.position.set(sx, 0.027, 0.03);
+      gl.rotation.y = -0.58;
+      gl.rotation.x = 0.22;
+      gl.position.y = 0.004;
+      for (const sx of [-0.032, 0.032]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0028, 12, 28), frameMat);
+        rim.position.set(sx, 0.021, 0.032);
         gl.add(rim);
 
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.024, 24), lensMat);
-        lens.position.set(sx, 0.027, 0.03);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0205, 24), lensMat);
+        lens.position.set(sx, 0.021, 0.032);
         gl.add(lens);
 
-        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.004, 0.0045, 0.11, 2, 0.001), frameMat);
-        arm.position.set(sx > 0 ? 0.061 : -0.061, 0.03, -0.024);
+        const hinge = new THREE.Mesh(new RoundedBoxGeometry(0.006, 0.0035, 0.005, 1, 0.001), goldMat);
+        hinge.position.set(sx > 0 ? 0.054 : -0.054, 0.024, 0.03);
+        gl.add(hinge);
+
+        const arm = new THREE.Mesh(new RoundedBoxGeometry(0.0032, 0.0038, 0.102, 2, 0.001), frameMat);
+        arm.position.set(sx > 0 ? 0.054 : -0.054, 0.023, -0.019);
+        arm.rotation.y = sx > 0 ? -0.06 : 0.06;
         gl.add(arm);
       }
       const bridge = new THREE.Mesh(
-        new THREE.TorusGeometry(0.011, 0.0024, 10, 16, Math.PI),
-        pbr(0xd4af37, 0.18, 0.92)
+        new THREE.TorusGeometry(0.0095, 0.002, 10, 16, Math.PI),
+        goldMat
       );
-      bridge.position.set(0, 0.027, 0.03);
+      bridge.position.set(0, 0.022, 0.032);
       gl.add(bridge);
       g.add(gl);
       break;

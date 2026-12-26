@@ -22,6 +22,8 @@ export interface GameSceneAdapter {
   render(dtSec: number, snapshot: EngineSnapshot): void;
   launchCompletedItem(itemId: string): void;
   triggerCaughtShake(): void;
+  triggerCloseCallFX?(): void;
+  captureSnapshotDataUrl?(): string | null;
   triggerPetStruggle?(): { style: PettingStyle; intensity: number; struggleCount: number } | null;
   getPettingState?(): {
     style: PettingStyle;

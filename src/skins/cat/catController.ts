@@ -25,6 +25,8 @@ export interface CatPettingInput {
   intensity: number;
   phase: number;
   struggleKick: number;
+  /** 0..1 smooth lift-into-long-cat-dangle factor for belly_huff */
+  dangle?: number;
 }
 
 /**
@@ -52,6 +54,7 @@ const CAT_DEFORM_GLSL = /* glsl */ `
   uniform float uAirplaneEars;
   uniform float uStruggleKick;
   uniform float uFurPuff;
+  uniform float uDangle;
 
   vec3 rodrigues(vec3 v, vec3 axis, float angle) {
     float c = cos(angle);
@@ -75,6 +78,35 @@ const CAT_DEFORM_GLSL = /* glsl */ `
       float upperTorso = smoothstep(0.11, 0.24, pos.y) * smoothstep(-0.10, 0.08, u);
       // Subtle crouch & weight transfer onto front-left leg while right shoulder leans toward item
       pos += (FWD * 0.022 - UP * 0.013 - RIGHT * 0.008) * uPushLean * upperTorso;
+    }
+
+    // 1b. Iconic "Long-Cat Dangle" deformation when scooped up under armpits (05-caught.png)!
+    if (uDangle > 0.001) {
+      // Gently elongate torso along FWD axis like a real lifted cat
+      float midTorso = smoothstep(-0.14, 0.02, u) * smoothstep(0.16, 0.04, u);
+      pos += FWD * (-0.022 * uDangle * midTorso);
+
+      // Relax BOTH hind legs straight downward/backward so she dangles helplessly instead of standing in mid-air!
+      float wHind = smoothstep(-0.02, -0.095, u) * smoothstep(0.24, 0.11, pos.y);
+      if (wHind > 0.001) {
+        const vec3 HIP = vec3(0.068, 0.21, -0.105);
+        float hindSwing = (-1.12 + sin(uPetPhase * 1.2 + (v > 0.0 ? 0.0 : 2.8)) * 0.14 * uStruggleKick) * uDangle * wHind;
+        vec3 hRel = pos - HIP;
+        hRel = rodrigues(hRel, RIGHT, hindSwing);
+        pos = HIP + hRel;
+        nrm = normalize(rodrigues(nrm, RIGHT, hindSwing));
+      }
+
+      // Relax front-left paw softly forward-downward too (front-right handled via uPawAngle)
+      float wLeftFront = smoothstep(-0.032, -0.062, v) * smoothstep(-0.04, 0.055, u) * smoothstep(0.26, 0.11, pos.y);
+      if (wLeftFront > 0.001) {
+        const vec3 L_SH = vec3(-0.025, 0.215, 0.112);
+        float frontDroop = (-0.52) * uDangle * wLeftFront;
+        vec3 lRel = pos - L_SH;
+        lRel = rodrigues(lRel, RIGHT, frontDroop);
+        pos = L_SH + lRel;
+        nrm = normalize(rodrigues(nrm, RIGHT, frontDroop));
+      }
     }
 
     // 2. ARTICULATED FRONT-RIGHT LEG (Shoulder -> Elbow -> Wrist/Paw-Pad!)
@@ -214,13 +246,17 @@ const CAT_DEFORM_GLSL = /* glsl */ `
       }
     }
 
-    // 4. FLUFFY RINGED TAIL: expressive living swish!
+    // 4. FLUFFY RINGED TAIL: expressive living swish (tucks cleanly sideways during back_ruffle so it never pokes through owner's wrist!)
     float wTail = smoothstep(-0.09, -0.15, u) * smoothstep(0.19, 0.30, pos.y);
     if (wTail > 0.001) {
       const vec3 TAIL_BASE = vec3(0.085, 0.235, -0.135);
-      float tAngle = uTailSway * wTail * (0.6 + 0.6 * smoothstep(0.28, 0.48, pos.y));
+      float isBackRuffle = step(0.5, uPetStyle) * (1.0 - step(1.5, uPetStyle)) * clamp(uPetIntensity, 0.0, 1.0);
+      float tAngle = (uTailSway + isBackRuffle * 0.55) * wTail * (0.6 + 0.6 * smoothstep(0.28, 0.48, pos.y));
       vec3 tRel = pos - TAIL_BASE;
       tRel = rodrigues(tRel, FWD, tAngle);
+      if (isBackRuffle > 0.01) {
+        tRel = rodrigues(tRel, RIGHT, -0.45 * isBackRuffle * wTail);
+      }
       pos = TAIL_BASE + tRel;
       nrm = normalize(rodrigues(nrm, FWD, tAngle));
     }
@@ -380,9 +416,12 @@ function createSoftContactShadowTexture(): THREE.CanvasTexture {
 export class RealisticCatController {
   public readonly root: THREE.Group;
   private bodyGroup = new THREE.Group();
+  private collarGroup = new THREE.Group();
+  private contactShadow!: THREE.Mesh;
+  private contactShadowMat!: THREE.MeshBasicMaterial;
   private innocentHalo!: THREE.Mesh;
 
-  // Shared reactive uniform references synchronized across base PBR mesh & all 14 fur shells!
+  // Shared reactive uniform references synchronized across base PBR mesh & all fur shells!
   private sharedUniforms = {
     uTime: { value: 0 },
     uPawAngle: { value: 0 },
@@ -401,6 +440,7 @@ export class RealisticCatController {
     uAirplaneEars: { value: 0 },
     uStruggleKick: { value: 0 },
     uFurPuff: { value: 0 },
+    uDangle: { value: 0 },
     uSunTint: { value: new THREE.Vector3(1.0, 0.8, 0.56) },
     uRimTint: { value: new THREE.Vector3(1.0, 0.74, 0.4) },
   };
@@ -412,6 +452,8 @@ export class RealisticCatController {
   private petBlend = 0;
   private airplaneBlend = 0;
   private furPuffBlend = 0;
+  private dangleBlend = 0;
+  private closeCallPuff = 0;
 
   constructor(gltf: GLTF) {
     this.root = new THREE.Group();
@@ -527,35 +569,73 @@ export class RealisticCatController {
     normalized.scale.set(1.06, 0.93, 1.05);
     this.bodyGroup.add(normalized);
 
-    // Soft grounded desk contact shadow directly under paws
-    const shadowTex = createSoftContactShadowTexture();
-    const contactShadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.24, 0.28),
-      new THREE.MeshBasicMaterial({
-        map: shadowTex,
-        transparent: true,
-        depthWrite: false,
-      })
-    );
-    contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.set(0, 0.0012, 0.01);
-    this.root.add(contactShadow);
+    // Signature dark-teal leather collar + brass buckle & dainty gold bell hugged snugly against neck fur (01-opening.png!)
+    this.collarGroup.position.set(-0.04, 0.145, 0.052);
+    this.collarGroup.rotation.set(0.56, -0.62, 0.34);
+    const leatherMat = new THREE.MeshPhysicalMaterial({
+      color: 0x164c52,
+      roughness: 0.46,
+      metalness: 0.06,
+      clearcoat: 0.22,
+    });
+    const brassMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe3b857,
+      roughness: 0.22,
+      metalness: 0.92,
+      clearcoat: 0.5,
+    });
+    const collarBand = new THREE.Mesh(new THREE.TorusGeometry(0.0335, 0.0036, 10, 28), leatherMat);
+    collarBand.rotation.x = Math.PI / 2;
+    collarBand.scale.set(0.95, 1.0, 1.08);
+    this.collarGroup.add(collarBand);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.007, 0.0055), brassMat);
+    buckle.position.set(0.0, -0.004, 0.036);
+    this.collarGroup.add(buckle);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 12, 10), brassMat);
+    bell.position.set(0.0, -0.01, 0.037);
+    this.collarGroup.add(bell);
+    this.bodyGroup.add(this.collarGroup);
 
-    // Soft angelic golden shimmer halo during innocent paw-licking
+    // Soft grounded desk contact shadow directly under paws (fades cleanly to 0 when lifted in mid-air!)
+    const shadowTex = createSoftContactShadowTexture();
+    this.contactShadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+    });
+    this.contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.24, 0.28),
+      this.contactShadowMat
+    );
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.set(0, 0.0012, 0.01);
+    this.root.add(this.contactShadow);
+
+    // Compact charming angelic golden halo centered directly above her ears during paw-licking!
     this.innocentHalo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.052, 0.0042, 12, 36),
+      new THREE.TorusGeometry(0.022, 0.0024, 12, 32),
       new THREE.MeshBasicMaterial({
-        color: 0xffe27a,
+        color: 0xffe484,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
       })
     );
     this.innocentHalo.rotation.x = Math.PI / 2;
-    this.innocentHalo.position.set(-0.055, 0.305, 0.075);
+    this.innocentHalo.position.set(-0.056, 0.244, 0.092);
     this.bodyGroup.add(this.innocentHalo);
 
     this.root.add(this.bodyGroup);
+  }
+
+  triggerCloseCallPuff(): void {
+    this.closeCallPuff = 1.0;
+  }
+
+  setGrounded(grounded: boolean): void {
+    this.contactShadow.visible = grounded;
+    this.contactShadowMat.opacity = grounded ? 0.88 : 0;
   }
 
   setLightingTint(sunTint: [number, number, number], rimTint: [number, number, number]): void {
@@ -583,15 +663,18 @@ export class RealisticCatController {
       petting?.style === 'back_ruffle' ? 1 : petting?.style === 'belly_huff' ? 2 : 0;
 
     this.petBlend += (petIntensityTarget - this.petBlend) * Math.min(1, dt * 10);
-    const targetAirplane = mode === 'caught' ? (isPetting ? 1.0 : 0.72) : 0;
+    const targetAirplane = mode === 'caught' ? (isPetting ? 1.0 : 0.72) : this.closeCallPuff * 0.55;
+    this.closeCallPuff = Math.max(0, this.closeCallPuff - dt * 2.2);
     const targetFurPuff =
       mode === 'caught'
         ? isPetting
           ? Math.min(1.25, 0.6 + (petting?.intensity ?? 1) * 0.25)
           : 0.45
-        : 0;
+        : this.closeCallPuff * 1.1;
+    const targetDangle = mode === 'caught' && petStyleNum === 2 ? (petting?.dangle ?? (isPetting ? 1 : 0)) : 0;
     this.airplaneBlend += (targetAirplane - this.airplaneBlend) * Math.min(1, dt * 9);
     this.furPuffBlend += (targetFurPuff - this.furPuffBlend) * Math.min(1, dt * 8);
+    this.dangleBlend += (targetDangle - this.dangleBlend) * Math.min(1, dt * 10);
 
     // Real-cat 3-stage articulated paw-pushing choreography!
     const contact = push?.strokeContact ?? 0;
@@ -600,52 +683,54 @@ export class RealisticCatController {
     const peek = push?.peekOverEdge ?? 0;
     const heaviness = push?.itemHeaviness ?? 0.35;
     const itemProg = push?.itemProgress ?? 0;
-    const lickCycle = Math.sin(this.time * 8.5);
+    const lickCycle = Math.sin(this.time * 9.0);
     const petPhase = petting?.phase ?? this.time * 18.0;
 
-    // Stage 1 (Shoulder): lifts arm into ready pose, drives forward on push contact, lifts high to chin when licking!
+    // Stage 1 (Shoulder): lifts arm into ready pose, drives forward on push contact, tucks neatly for paw-licking, droops helplessly in dangle!
     const targetPawAngle =
       this.pushBlend * (0.68 + contact * 0.26 - windup * 0.16) +
-      this.lickBlend * (1.48 + lickCycle * 0.08) -
-      this.caughtBlend * (petStyleNum === 2 ? 0.28 : 0.14);
+      this.lickBlend * (0.9 + lickCycle * 0.06) -
+      this.caughtBlend * (petStyleNum === 2 ? 0.52 * this.dangleBlend : 0.12);
 
-    // Stage 2 (Elbow): curls UP/back during wind-up, extends cleanly into item on push contact, folds to mouth on lick!
+    // Stage 2 (Elbow): curls UP/back during wind-up, extends cleanly on push, folds tightly back toward chin on lick!
     const targetElbowBend =
       this.pushBlend * (0.42 * windup - 0.2 * contact + 0.12) +
-      this.lickBlend * (0.46 + lickCycle * 0.12);
+      this.lickBlend * (1.42 + lickCycle * 0.14);
 
-    // Stage 3 (Wrist/Paw-pad): curves white paw softly so toe-beans press flat against the item!
+    // Stage 3 (Wrist/Paw-pad): presses toe-beans flat on push, curls white mitten inward toward tongue on lick!
     const targetWristCurl =
       this.pushBlend * (-0.34 - windup * 0.26 + contact * 0.16) +
-      this.lickBlend * (-0.38);
+      this.lickBlend * (0.48);
 
     // Dynamic reach so white paw meets exact left surface of every item (eraser to laptop)
     const targetPawReach =
       this.pushBlend * (reachTarget * (0.45 + 0.55 * contact) - windup * 0.018);
 
-    // Slight inward aim toward item center (pushing) or mouth (licking)
-    const targetPawInward = this.pushBlend * (0.12 + contact * 0.06) + this.lickBlend * 0.56;
+    // Slight inward aim toward item center (pushing) or right under pink nose (licking)
+    const targetPawInward = this.pushBlend * (0.12 + contact * 0.06) + this.lickBlend * 0.64;
 
     // Upper-body weight transfer into the push (deeper lean on heavy laptop/vase!)
     const targetPushLean = this.pushBlend * (0.45 + contact * (0.45 + heaviness * 0.4));
 
-    // Head: intensely tracks sliding item, peeks curiously over the right edge after dropping, nods when licking!
-    const petHeadNod = isPetting ? Math.sin(petPhase) * 0.08 * Math.min(petIntensityTarget, 1.6) : 0;
-    const petHeadYaw = isPetting ? Math.cos(petPhase * 0.85) * 0.12 * Math.min(petIntensityTarget, 1.6) : 0;
-    const backDuck = isPetting && petStyleNum === 1 ? -0.22 : 0;
+    // Head: tracks sliding item while keeping cute 3/4 face visible, peeks curiously after drop, dips lovingly onto paw when licking!
+    const petHeadNod = isPetting ? Math.sin(petPhase) * 0.065 * Math.min(petIntensityTarget, 1.5) : 0;
+    const petHeadYaw = isPetting ? Math.cos(petPhase * 0.85) * 0.1 * Math.min(petIntensityTarget, 1.5) : 0;
+    const backDuck = isPetting && petStyleNum === 1 ? -0.2 : 0;
+    // Counter-pitch head FORWARD/DOWN (-0.46) when body is tilted upright into long-cat dangle so she stares right at camera!
+    const dangleHeadLevel = -this.dangleBlend * 0.46;
 
     const targetHeadPitch =
-      this.pushBlend * (-0.22 - itemProg * 0.12 + contact * 0.05) +
-      peek * (-0.42) * (1 - this.pushBlend - this.lickBlend - this.caughtBlend) +
-      this.lickBlend * (-0.36 + lickCycle * 0.14) +
-      this.caughtBlend * (0.04 + backDuck + petHeadNod);
+      this.pushBlend * (-0.18 - itemProg * 0.1 + contact * 0.04) +
+      peek * (-0.38) * (1 - this.pushBlend - this.lickBlend - this.caughtBlend) +
+      this.lickBlend * (-0.3 + lickCycle * 0.12) +
+      this.caughtBlend * (0.04 + backDuck + dangleHeadLevel + petHeadNod);
 
     const targetHeadYaw =
       Math.sin(this.time * 0.8) * 0.06 * (1 - this.pushBlend - this.caughtBlend) +
-      this.pushBlend * (0.06 + itemProg * 0.18) +
-      peek * 0.28 * (1 - this.pushBlend - this.lickBlend - this.caughtBlend) +
-      this.lickBlend * -0.18 +
-      this.caughtBlend * (-0.18 + petHeadYaw);
+      this.pushBlend * (0.02 + itemProg * 0.08) +
+      peek * 0.22 * (1 - this.pushBlend - this.lickBlend - this.caughtBlend) +
+      this.lickBlend * -0.14 +
+      this.caughtBlend * (-0.12 + petHeadYaw);
 
     // Fluffy ringed tail swishes excitedly during pushing, lashes when petted!
     const tailFreq =
@@ -675,28 +760,35 @@ export class RealisticCatController {
     this.sharedUniforms.uPetPhase.value = petPhase;
     this.sharedUniforms.uAirplaneEars.value = this.airplaneBlend;
     this.sharedUniforms.uStruggleKick.value = isPetting
-      ? Math.min(1.25, (petStyleNum === 2 ? 0.72 : 0.18) + (petting?.struggleKick ?? 0))
+      ? Math.min(1.25, (petStyleNum === 2 ? 0.65 : 0.18) + (petting?.struggleKick ?? 0))
       : 0;
     this.sharedUniforms.uFurPuff.value = this.furPuffBlend;
+    this.sharedUniforms.uDangle.value = this.dangleBlend;
 
-    // Whole-body comedic motion when petted (natural plush bounce — never awkward tilt!)
-    if (isPetting) {
-      const amp = Math.min(petIntensityTarget, 1.9);
+    // Whole-body comedic motion when petted (natural plush bounce + iconic upright long-cat dangle!)
+    if (isPetting || this.dangleBlend > 0.02) {
+      const amp = Math.min(petIntensityTarget, 1.8);
       const jiggle = Math.sin(petPhase);
       if (petStyleNum === 2) {
-        // Belly huff: held gently upright-tilted in owner's two hands!
-        this.bodyGroup.rotation.z = 0.22 + jiggle * 0.08 * amp;
-        this.bodyGroup.rotation.x = -0.32 + Math.cos(petPhase * 1.1) * 0.05 * amp;
-        this.bodyGroup.scale.set(1.0 + jiggle * 0.025, 1.0 - jiggle * 0.025, 1.0);
+        // Belly huff / 05-caught.png: upright long-cat dangle held cleanly under armpits, staring right at camera!
+        const d = this.dangleBlend;
+        const holdScale = 1.0 + d * 0.16;
+        this.bodyGroup.rotation.x = -0.46 * d + Math.cos(petPhase * 1.1) * 0.035 * amp * d;
+        this.bodyGroup.rotation.z = -0.32 * d + jiggle * 0.05 * amp * d;
+        this.bodyGroup.scale.set(
+          holdScale * (1.0 + jiggle * 0.02 * amp),
+          holdScale * (1.0 - jiggle * 0.02 * amp),
+          holdScale
+        );
       } else if (petStyleNum === 1) {
         // Back ruffle: squashed snugly onto walnut desk
-        this.bodyGroup.rotation.z = jiggle * 0.05 * amp;
-        this.bodyGroup.rotation.x = 0.03;
+        this.bodyGroup.rotation.z = jiggle * 0.045 * amp;
+        this.bodyGroup.rotation.x = 0.02;
         this.bodyGroup.scale.set(1.04 + Math.abs(jiggle) * 0.03, 0.90 - Math.abs(jiggle) * 0.04, 1.03);
       } else {
         // Mochi cheeks: cute rhythmic cheek-rub sway!
-        this.bodyGroup.rotation.z = jiggle * 0.06 * amp;
-        this.bodyGroup.rotation.x = Math.cos(petPhase) * 0.03 * amp;
+        this.bodyGroup.rotation.z = jiggle * 0.055 * amp;
+        this.bodyGroup.rotation.x = Math.cos(petPhase) * 0.025 * amp;
         this.bodyGroup.scale.set(1.0 + Math.abs(jiggle) * 0.025, 0.97 - Math.abs(jiggle) * 0.02, 1.02);
       }
     } else if (mode === 'caught') {
@@ -711,9 +803,21 @@ export class RealisticCatController {
       this.bodyGroup.scale.set(1, 1, 1);
     }
 
+    // Keep snug collar aligned cleanly with neck even during upright dangle!
+    this.collarGroup.position.set(
+      -0.04 + this.dangleBlend * 0.008,
+      0.145 - this.dangleBlend * 0.006,
+      0.052 - this.dangleBlend * 0.012
+    );
+    this.collarGroup.rotation.set(
+      0.56 + this.dangleBlend * 0.24,
+      -0.62,
+      0.34 + this.dangleBlend * 0.12
+    );
+
     const haloMat = this.innocentHalo.material as THREE.MeshBasicMaterial;
-    const targetHalo = this.lickBlend > 0.3 ? 0.8 : 0;
+    const targetHalo = this.lickBlend > 0.3 ? 0.72 : 0;
     haloMat.opacity += (targetHalo - haloMat.opacity) * Math.min(1, dt * 10);
-    this.innocentHalo.position.y = 0.31 + Math.sin(this.time * 4.5) * 0.007;
+    this.innocentHalo.position.y = 0.244 + Math.sin(this.time * 4.5) * 0.004;
   }
 }

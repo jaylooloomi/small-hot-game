@@ -14,6 +14,13 @@ export interface OwnerPettingInput {
   catWorldPos: THREE.Vector3;
 }
 
+const TMP_V1 = new THREE.Vector3();
+const TMP_V2 = new THREE.Vector3();
+const TMP_V3 = new THREE.Vector3();
+const TMP_M4 = new THREE.Matrix4();
+const TMP_Q1 = new THREE.Quaternion();
+const TMP_Q2 = new THREE.Quaternion();
+
 /**
  * Drives the rigged CC0 adult male owner (24 bones, olive-green T-shirt, dark hair):
  * - Anatomically accurate seated typing posture (arms forward onto desk keyboard, NEVER bent backward!)
@@ -209,6 +216,53 @@ export class RealisticOwnerController {
     upper.updateMatrixWorld(true);
   }
 
+  /**
+   * Explicitly aligns LeftHand / RightHand in world space AFTER 2-bone IK so palms ALWAYS cup
+   * the cat naturally (inward on cheeks/ribcage, downward on back) with ZERO inverted or splayed hands!
+   * Verified rest-pose bone axes of owner_olive.glb:
+   * - Local +Y = finger tip direction
+   * - LeftHand  local +X = palm normal (inward)
+   * - RightHand local -X = palm normal (inward)
+   */
+  private orientHandInWorldSpace(
+    handName: 'LeftHand' | 'RightHand',
+    desiredFingerDirWorld: THREE.Vector3,
+    desiredPalmNormalWorld: THREE.Vector3,
+    blend: number
+  ): void {
+    if (blend <= 0.001) return;
+    const hand = this.bones.get(handName);
+    if (!hand || !hand.parent) return;
+
+    this.root.updateMatrixWorld(true);
+
+    const yAxis = TMP_V1.copy(desiredFingerDirWorld).normalize();
+    const rawPalm = TMP_V2.copy(desiredPalmNormalWorld);
+    rawPalm.addScaledVector(yAxis, -rawPalm.dot(yAxis));
+    if (rawPalm.lengthSq() < 1e-6) return;
+    rawPalm.normalize();
+
+    // LeftHand: local +X is palm normal; RightHand: local -X is palm normal
+    const xAxis = handName === 'LeftHand' ? rawPalm : rawPalm.negate();
+    const zAxis = TMP_V3.crossVectors(xAxis, yAxis).normalize();
+    // Re-orthogonalize xAxis just in case
+    xAxis.crossVectors(yAxis, zAxis).normalize();
+
+    TMP_M4.makeBasis(xAxis, yAxis, zAxis);
+    const targetWorldQ = TMP_Q1.setFromRotationMatrix(TMP_M4);
+
+    const parentWorldQ = hand.parent.getWorldQuaternion(TMP_Q2);
+    const desiredLocalQ = parentWorldQ.invert().multiply(targetWorldQ);
+
+    hand.quaternion.slerp(desiredLocalQ, Math.min(1, blend));
+    hand.updateMatrixWorld(true);
+  }
+
+  /** Exposes smooth 0..1 turn amount so scene can swivel the office chair cleanly during over-shoulder glare! */
+  getTurnAmount(): number {
+    return this.turnAmount;
+  }
+
   setThemeTint(hexColor: string, sheenHex = '#c8d4b0'): void {
     const col = new THREE.Color(hexColor);
     const sheen = new THREE.Color(sheenHex);
@@ -262,15 +316,15 @@ export class RealisticOwnerController {
     const sneezeShake =
       isTell && snap.tellVariant === 'sneeze' ? Math.sin(this.time * 34) * 0.06 : 0;
 
-    // Natural over-shoulder turn distributed across Spine -> Neck -> Head
-    const spineYaw = -this.turnAmount * 0.68;
-    const neckYaw = -this.turnAmount * 0.55;
-    const headYaw = -this.turnAmount * 0.72 + headDrift;
+    // Natural over-shoulder glare (paired with smooth chair swivel in scene.ts -> full ~160° glare right at cat!)
+    const spineYaw = -this.turnAmount * 0.72;
+    const neckYaw = -this.turnAmount * 0.56;
+    const headYaw = -this.turnAmount * 0.78 + headDrift;
 
-    // Petting punishment choreography: torso/head pose + exact 2-bone IK hands locked onto cat!
+    // Petting punishment choreography: torso/head pose + exact 2-bone IK + explicit palm orientation!
     const s1 = Math.sin(petPhase);
     const c1 = Math.cos(petPhase);
-    const rubAmp = petActive ? Math.min(1.6, 0.8 + petIntensity * 0.4) : 0;
+    const rubAmp = petActive ? Math.min(1.5, 0.75 + petIntensity * 0.35) : 0;
 
     let spineLean = 0;
     const lArmX = -0.42 - this.stretchAmount * 0.85;
@@ -279,30 +333,26 @@ export class RealisticOwnerController {
     const rArmZ = 1.12 - this.stretchAmount * 1.15;
     const lForeX = -0.78 + typingL;
     const rForeX = -0.78 + typingR;
-    let lHandZ = 0;
-    let rHandZ = 0;
     let petHeadPitch = 0;
     let petHeadYaw = 0;
     let petHeadRoll = 0;
 
     if (approach > 0.01) {
       if (petStyle === 'mochi_cheeks') {
-        spineLean = 0.24 * approach;
-        lHandZ = s1 * 0.22 * rubAmp;
-        rHandZ = -s1 * 0.22 * rubAmp;
-        petHeadPitch = 0.26 * approach + Math.abs(s1) * 0.05 * rubAmp;
-        petHeadRoll = s1 * 0.06 * rubAmp;
+        // Lean warmly forward while keeping FULL face cleanly visible looking down at cat!
+        spineLean = 0.16 * approach;
+        petHeadPitch = 0.2 * approach + Math.abs(s1) * 0.035 * rubAmp;
+        petHeadRoll = s1 * 0.055 * rubAmp;
       } else if (petStyle === 'back_ruffle') {
-        spineLean = 0.3 * approach;
-        lHandZ = c1 * 0.24 * rubAmp;
-        rHandZ = -c1 * 0.24 * rubAmp;
-        petHeadPitch = 0.34 * approach + Math.sin(petPhase * 0.5) * 0.05 * rubAmp;
-        petHeadRoll = c1 * 0.06 * rubAmp;
+        spineLean = 0.2 * approach;
+        petHeadPitch = 0.24 * approach + Math.sin(petPhase * 0.5) * 0.035 * rubAmp;
+        petHeadRoll = c1 * 0.055 * rubAmp;
       } else {
-        spineLean = 0.14 * approach;
-        petHeadPitch = 0.42 * approach + Math.abs(c1) * 0.07 * rubAmp;
-        petHeadYaw = s1 * 0.2 * rubAmp;
-        petHeadRoll = c1 * 0.1 * rubAmp;
+        // 'belly_huff' (05-caught.png iconic hold!): upright proud/exasperated stance, head tilted slightly down-left toward cat — FULL FACE 100% VISIBLE!
+        spineLean = 0.04 * approach;
+        petHeadPitch = 0.15 * approach + Math.abs(c1) * 0.03 * rubAmp;
+        petHeadYaw = -0.22 * approach + s1 * 0.07 * rubAmp;
+        petHeadRoll = -0.08 * approach + c1 * 0.05 * rubAmp;
       }
     }
 
@@ -317,31 +367,31 @@ export class RealisticOwnerController {
     this.poseBoneInRootSpace('RightArm', rArmX, 0.18, rArmZ);
     this.poseBoneInRootSpace('LeftForeArm', lForeX, 0.28, 0);
     this.poseBoneInRootSpace('RightForeArm', rForeX, -0.28, 0);
-    this.poseBoneInRootSpace('LeftHand', 0, 0, lHandZ);
-    this.poseBoneInRootSpace('RightHand', 0, 0, rHandZ);
+    this.poseBoneInRootSpace('LeftHand', 0, 0, 0);
+    this.poseBoneInRootSpace('RightHand', 0, 0, 0);
 
-    // Seated legs -> stand up smoothly as owner rushes forward to pet the cat!
-    const sitFactor = isCaught ? THREE.MathUtils.lerp(1.0, 0.1, approach) : 1.0;
+    // Seated legs -> stand up smoothly as owner steps up to catch & pet the cat!
+    const sitFactor = isCaught ? THREE.MathUtils.lerp(1.0, 0.08, approach) : 1.0;
     this.poseBoneInRootSpace('LeftUpLeg', -1.42 * sitFactor, 0.06, 0);
     this.poseBoneInRootSpace('RightUpLeg', -1.42 * sitFactor, -0.06, 0);
     this.poseBoneInRootSpace('LeftLeg', 1.38 * sitFactor, 0, 0);
     this.poseBoneInRootSpace('RightLeg', 1.38 * sitFactor, 0, 0);
 
-    // Head focused on monitor -> glare over shoulder -> affectionately dive into petting!
+    // Head focused on monitor -> glare over shoulder -> affectionately/exasperatedly look at cat!
     this.poseBoneInRootSpace(
       'neck',
-      0.12 - this.turnAmount * 0.05 + petHeadPitch * 0.45,
-      neckYaw + petHeadYaw * 0.35,
+      0.12 - this.turnAmount * 0.06 + petHeadPitch * 0.45,
+      neckYaw + petHeadYaw * 0.4,
       sneezeShake * 0.6 + petHeadRoll * 0.4
     );
     this.poseBoneInRootSpace(
       'Head',
-      0.06 + breath * 0.01 + this.turnAmount * 0.12 + petHeadPitch * 0.55,
-      headYaw + petHeadYaw * 0.65,
+      0.06 + breath * 0.01 + this.turnAmount * 0.06 + petHeadPitch * 0.55,
+      headYaw + petHeadYaw * 0.6,
       sneezeShake + petHeadRoll * 0.6
     );
 
-    // Solve exact world-space 2-bone IK so both hands lock directly onto the cat (NEVER cross or float!)
+    // Solve exact world-space 2-bone IK + explicit world-space hand palm alignment!
     if (approach > 0.02 && petting?.catWorldPos) {
       this.root.updateMatrixWorld(true);
       const ownerPos = this.root.position;
@@ -351,37 +401,62 @@ export class RealisticOwnerController {
       // Owner's LEFT arm is on +X side (viewer's right); Owner's RIGHT arm is on -X side (viewer's left)!
       const leftTarget = new THREE.Vector3();
       const rightTarget = new THREE.Vector3();
-      const leftPole = new THREE.Vector3(ownerPos.x + 0.55, ownerPos.y + 1.05, ownerPos.z - 0.15);
-      const rightPole = new THREE.Vector3(ownerPos.x - 0.55, ownerPos.y + 1.05, ownerPos.z - 0.15);
+      const leftPole = new THREE.Vector3(ownerPos.x + 0.52, ownerPos.y + 0.92, ownerPos.z + 0.02);
+      const rightPole = new THREE.Vector3(ownerPos.x - 0.52, ownerPos.y + 0.92, ownerPos.z + 0.02);
+
+      // Desired finger tip directions & palm normals in world space (oriented cleanly around the cat!)
+      const leftFinger = new THREE.Vector3();
+      const leftPalm = new THREE.Vector3();
+      const rightFinger = new THREE.Vector3();
+      const rightPalm = new THREE.Vector3();
 
       if (petStyle === 'mochi_cheeks') {
-        // Palms cup cat's left & right cheeks cleanly from outside and squish inward in unison!
-        const squeeze = (0.5 + 0.5 * s1) * 0.018 * rubAmp;
-        const rubY = c1 * 0.014 * rubAmp;
-        const headCenter = new THREE.Vector3(cat.x, cat.y + 0.215, cat.z + 0.02);
-        leftTarget.set(headCenter.x + 0.11 - squeeze, headCenter.y + rubY, headCenter.z - 0.06);
-        rightTarget.set(headCenter.x - 0.11 + squeeze, headCenter.y - rubY, headCenter.z - 0.06);
+        // Palms cup cat's left & right cheeks symmetrically from outside, squeezing inward like plush mochi!
+        const squeeze = (0.5 + 0.5 * s1) * 0.014 * rubAmp;
+        const rubY = c1 * 0.012 * rubAmp;
+        const headCenter = new THREE.Vector3(cat.x, cat.y + 0.195, cat.z - 0.01);
+        leftTarget.set(headCenter.x + 0.105 - squeeze, headCenter.y + rubY, headCenter.z - 0.075);
+        rightTarget.set(headCenter.x - 0.105 + squeeze, headCenter.y - rubY, headCenter.z - 0.075);
+
+        leftFinger.set(-0.22, -0.22, 0.95);
+        leftPalm.set(-0.96, -0.16, -0.2);
+        rightFinger.set(0.22, -0.22, 0.95);
+        rightPalm.set(0.96, -0.16, -0.2);
       } else if (petStyle === 'back_ruffle') {
-        // Both hands rest clearly separated on left & right of cat's back/head, stroking alternating back-and-forth!
-        const strokeL = s1 * 0.042 * rubAmp;
-        const strokeR = -s1 * 0.042 * rubAmp;
-        const pressL = Math.abs(c1) * 0.016 * rubAmp;
-        const pressR = Math.abs(s1) * 0.016 * rubAmp;
-        const backCenter = new THREE.Vector3(cat.x, cat.y + 0.24, cat.z - 0.02);
-        leftTarget.set(backCenter.x + 0.115, backCenter.y - pressL, backCenter.z - 0.05 + strokeL);
-        rightTarget.set(backCenter.x - 0.115, backCenter.y - pressR, backCenter.z - 0.05 + strokeR);
+        // Both palms rest flush above cat's back/shoulders, ruffling rapidly back-and-forth!
+        const strokeL = s1 * 0.032 * rubAmp;
+        const strokeR = -s1 * 0.032 * rubAmp;
+        const pressL = Math.abs(c1) * 0.012 * rubAmp;
+        const pressR = Math.abs(s1) * 0.012 * rubAmp;
+        const backCenter = new THREE.Vector3(cat.x, cat.y + 0.195, cat.z - 0.045);
+        leftTarget.set(backCenter.x + 0.088, backCenter.y - pressL, backCenter.z - 0.055 + strokeL);
+        rightTarget.set(backCenter.x - 0.088, backCenter.y - pressR, backCenter.z - 0.055 + strokeR);
+
+        leftFinger.set(-0.18, -0.35, 0.92);
+        leftPalm.set(-0.25, -0.95, -0.18);
+        rightFinger.set(0.18, -0.35, 0.92);
+        rightPalm.set(0.25, -0.95, -0.18);
       } else {
-        // 'belly_huff': Both hands symmetrically cradle under cat's ribcage/armpits at chest height!
-        const swayX = s1 * 0.018 * rubAmp;
-        const swayY = c1 * 0.012 * rubAmp;
-        leftTarget.set(cat.x + 0.11 + swayX, cat.y + 0.065 + swayY, cat.z - 0.05);
-        rightTarget.set(cat.x - 0.11 + swayX, cat.y + 0.065 - swayY, cat.z - 0.05);
-        leftPole.set(ownerPos.x + 0.55, ownerPos.y + 0.82, ownerPos.z - 0.18);
-        rightPole.set(ownerPos.x - 0.55, ownerPos.y + 0.82, ownerPos.z - 0.18);
+        // 'belly_huff' (05-caught.png iconic under-armpit scoop!):
+        // Wrists placed cleanly beside cat's ribcage so palms hug flush on her OUTER sides, leaving face & chest 100% OPEN!
+        const swayX = s1 * 0.012 * rubAmp;
+        const swayY = c1 * 0.009 * rubAmp;
+        leftTarget.set(cat.x + 0.104 + swayX, cat.y + 0.132 + swayY, cat.z - 0.088);
+        rightTarget.set(cat.x - 0.104 + swayX, cat.y + 0.132 - swayY, cat.z - 0.088);
+        leftPole.set(ownerPos.x + 0.56, ownerPos.y + 0.78, ownerPos.z + 0.04);
+        rightPole.set(ownerPos.x - 0.56, ownerPos.y + 0.78, ownerPos.z + 0.04);
+
+        leftFinger.set(-0.26, -0.06, 0.96);
+        leftPalm.set(-0.96, 0.06, -0.26);
+        rightFinger.set(0.26, -0.06, 0.96);
+        rightPalm.set(0.96, 0.06, -0.26);
       }
 
       this.solveTwoBoneIK('LeftArm', 'LeftForeArm', 'LeftHand', leftTarget, leftPole, approach);
       this.solveTwoBoneIK('RightArm', 'RightForeArm', 'RightHand', rightTarget, rightPole, approach);
+
+      this.orientHandInWorldSpace('LeftHand', leftFinger, leftPalm, approach);
+      this.orientHandInWorldSpace('RightHand', rightFinger, rightPalm, approach);
     }
 
     // Glowing golden `((` warning arcs beside head during tell / turning

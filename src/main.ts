@@ -44,10 +44,15 @@ const LOCALE_LABELS: Record<Locale, string> = {
 };
 
 const TIME_ORDER: TimeOfDay[] = ['day', 'sunset', 'night'];
-const TIME_ICONS: Record<TimeOfDay, string> = {
-  day: '☀️',
-  sunset: '🌇',
-  night: '🌙',
+
+const SVG_ICONS = {
+  studio: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>`,
+  girls: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.8 2.4 2.5 4.2 1.2 6.2 2.4-.9 4.5-.2 6.3 1.3-2.1 1.6-3.9 2.3-6 1.5 1.1 2.2.8 4.4-.5 6.5-1.9-1.9-2.8-3.7-2.2-5.9-2.1 1.1-4.3.9-6.3-.3 1.7-2 3.5-3 5.7-2.5-1.1-2-.9-4.3.3-6.4.6-.2 1-.3 1.5-.4z"/><circle cx="12" cy="11.5" r="1.5" fill="currentColor"/></svg>`,
+  day: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  sunset: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 10V3"/><path d="m4.93 10.93 1.41 1.41"/><path d="M2 18h20"/><path d="M6 22h12"/><path d="m19.07 10.93-1.41 1.41"/><path d="M16 18a4 4 0 0 0-8 0"/></svg>`,
+  night: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+  soundOn: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  soundOff: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
 };
 
 class DontLookBackApp {
@@ -70,6 +75,8 @@ class DontLookBackApp {
   private pettingPopToggle = false;
   private resolvePettingWait: (() => void) | null = null;
   private lastPettingSummary: { style: PettingStyle; struggleCount: number } | null = null;
+  private lastSceneSnapshotUrl: string | null = null;
+  private snapshotCapturedThisRound = false;
   private lastRanking: RankingResponse | null = null;
   private lastShareCardInput: ShareCardInput | null = null;
   private lastRenderedItemId = '';
@@ -81,6 +88,7 @@ class DontLookBackApp {
   // DOM refs
   private stageEl: HTMLElement;
   private uiLayer: HTMLElement;
+  private topBarEl!: HTMLElement;
   private vignetteEl!: HTMLElement;
   private fxLayer!: HTMLElement;
   private hudScoreEl!: HTMLElement;
@@ -153,8 +161,10 @@ class DontLookBackApp {
     this.themePickerEl.style.display = isCat ? '' : 'none';
     this.btnRoomEl.style.display = isCat ? '' : 'none';
     this.btnTimeEl.style.display = isCat ? '' : 'none';
-    this.btnRoomEl.textContent = this.roomTheme.room === 'girls' ? '🌸' : '🏠';
-    this.btnTimeEl.textContent = TIME_ICONS[this.roomTheme.time];
+    this.btnRoomEl.innerHTML = this.roomTheme.room === 'girls' ? SVG_ICONS.girls : SVG_ICONS.studio;
+    this.btnTimeEl.innerHTML = SVG_ICONS[this.roomTheme.time];
+    this.btnRoomEl.classList.toggle('is-girls', this.roomTheme.room === 'girls');
+    this.btnTimeEl.dataset.time = this.roomTheme.time;
 
     this.themePickerEl.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.room === this.roomTheme.room);
@@ -189,6 +199,7 @@ class DontLookBackApp {
       window.history.replaceState({}, '', url.toString());
     }
 
+    this.topBarEl.classList.add('is-idle');
     this.startOverlayEl.classList.remove('hidden');
     this.resultOverlayEl.classList.add('hidden');
     this.bottomHudEl.classList.add('hidden');
@@ -204,7 +215,7 @@ class DontLookBackApp {
       <div class="tension-vignette" id="tension-vignette"></div>
       <div class="fx-layer" id="fx-layer"></div>
 
-      <header class="top-bar">
+      <header class="top-bar is-idle" id="top-bar">
         <div class="hud-stats">
           <div class="damage-pill" id="damage-pill">
             <span class="damage-label" id="hud-damage-label"></span>
@@ -213,18 +224,19 @@ class DontLookBackApp {
           <div class="items-chip" id="hud-items">💥 0</div>
         </div>
 
-        <div class="timer-wrap">
-          <div class="timer-pill" id="hud-timer">60.0</div>
-          <div class="phase-badge" id="hud-phase"></div>
+        <div class="hud-right">
+          <div class="timer-wrap">
+            <div class="timer-pill" id="hud-timer">60.0</div>
+            <div class="phase-badge" id="hud-phase"></div>
+          </div>
+          <div class="top-controls">
+            <button type="button" class="icon-btn" id="btn-room-toggle" aria-label="Switch Room Style">${SVG_ICONS.studio}</button>
+            <button type="button" class="icon-btn" id="btn-time-toggle" aria-label="Switch Time of Day">${SVG_ICONS.sunset}</button>
+            <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Sound">${SVG_ICONS.soundOn}</button>
+            <button type="button" class="icon-btn icon-btn-lang" id="btn-lang" aria-label="Switch Language"></button>
+          </div>
         </div>
       </header>
-
-      <div class="top-controls">
-        <button type="button" class="icon-btn" id="btn-room-toggle" aria-label="Switch Room Style">🏠</button>
-        <button type="button" class="icon-btn" id="btn-time-toggle" aria-label="Switch Time of Day">🌇</button>
-        <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Sound">🔊</button>
-        <button type="button" class="icon-btn" id="btn-lang" aria-label="Switch Language"></button>
-      </div>
 
       <div class="watcher-banner-wrap">
         <div class="watcher-banner" id="hud-watcher-banner" role="status" aria-live="polite"></div>
@@ -258,13 +270,16 @@ class DontLookBackApp {
       </footer>
 
       <section class="overlay-backdrop start-backdrop" id="start-overlay" aria-label="Start Screen">
-        <div class="start-card">
+        <div class="start-hero-top">
           <div class="series-kicker" id="start-series"></div>
           <h1 class="game-title" id="start-title"></h1>
           <p class="game-subtitle" id="start-subtitle"></p>
-          <div class="rules-list">
-            <div class="rule-item"><span class="rule-icon">🐾</span><span id="rule-hold"></span></div>
-            <div class="rule-item"><span class="rule-icon">😇</span><span id="rule-release"></span></div>
+        </div>
+
+        <div class="start-dock">
+          <div class="rules-strip">
+            <span class="rule-pill">🐾 <span id="rule-hold"></span></span>
+            <span class="rule-pill">😇 <span id="rule-release"></span></span>
           </div>
           <div class="theme-picker" id="theme-picker">
             <div class="theme-row">
@@ -309,6 +324,7 @@ class DontLookBackApp {
       <div class="toast" id="toast" role="status"></div>
     `;
 
+    this.topBarEl = document.getElementById('top-bar')!;
     this.vignetteEl = document.getElementById('tension-vignette')!;
     this.fxLayer = document.getElementById('fx-layer')!;
     this.hudScoreEl = document.getElementById('hud-score')!;
@@ -397,7 +413,8 @@ class DontLookBackApp {
     this.btnMuteEl.addEventListener('click', (e) => {
       e.stopPropagation();
       const muted = this.sound.toggleMute();
-      this.btnMuteEl.textContent = muted ? '🔇' : '🔊';
+      this.btnMuteEl.innerHTML = muted ? SVG_ICONS.soundOff : SVG_ICONS.soundOn;
+      this.btnMuteEl.classList.toggle('is-muted', muted);
     });
 
     this.btnLangEl.addEventListener('click', (e) => {
@@ -547,6 +564,8 @@ class DontLookBackApp {
     this.slowMoUntil = 0;
     this.finishPettingShow(true);
     this.lastPettingSummary = null;
+    this.lastSceneSnapshotUrl = null;
+    this.snapshotCapturedThisRound = false;
     this.lastRanking = null;
     this.lastShareCardInput = null;
     this.lastRenderedItemId = '';
@@ -558,11 +577,13 @@ class DontLookBackApp {
     const initEvents = this.engine.start(seed);
     this.handleEngineEvents(initEvents);
 
+    this.topBarEl.classList.remove('is-idle');
     this.startOverlayEl.classList.add('hidden');
     this.resultOverlayEl.classList.add('hidden');
     this.bottomHudEl.classList.remove('hidden');
     this.vignetteEl.className = 'tension-vignette';
     this.watcherBannerEl.className = 'watcher-banner';
+    this.watcherBannerEl.textContent = '';
 
     trackEvent('round_start', { locale: this.locale, skin: this.skin.id });
     this.syncHud(this.engine.getSnapshot());
@@ -627,6 +648,7 @@ class DontLookBackApp {
         setTimeout(() => this.damagePillEl.classList.remove('pop'), 150);
       } else if (ev.type === 'close_call') {
         this.sound.playCloseCall();
+        this.scene.triggerCloseCallFX?.();
         this.slowMoUntil = performance.now() + 300;
         this.spawnFloatPop(t.closeCall, 'kind-close', 38, 38);
       } else if (ev.type === 'game_ended') {
@@ -638,6 +660,8 @@ class DontLookBackApp {
           this.scene.triggerCaughtShake();
         } else {
           this.sound.playVictory();
+          this.lastSceneSnapshotUrl = this.scene.captureSnapshotDataUrl?.() ?? null;
+          this.snapshotCapturedThisRound = true;
         }
         void this.showResultFlow(this.engine.getSnapshot());
       }
@@ -687,6 +711,7 @@ class DontLookBackApp {
         this.watcherBannerEl.className = 'watcher-banner visible state-fakeout';
       } else {
         this.watcherBannerEl.className = 'watcher-banner';
+        this.watcherBannerEl.textContent = '';
       }
     } else {
       this.vignetteEl.className =
@@ -694,6 +719,7 @@ class DontLookBackApp {
           ? 'tension-vignette is-looking'
           : 'tension-vignette';
       this.watcherBannerEl.className = 'watcher-banner';
+      this.watcherBannerEl.textContent = '';
     }
 
     const spec: SkinItemVisual | undefined = this.skin.itemMap.get(snap.currentItem.id);
@@ -820,12 +846,21 @@ class DontLookBackApp {
       }
     }
 
+    if (elapsed >= 1.15 && !this.snapshotCapturedThisRound) {
+      this.snapshotCapturedThisRound = true;
+      this.lastSceneSnapshotUrl = this.scene.captureSnapshotDataUrl?.() ?? null;
+    }
+
     if (elapsed >= this.pettingEndElapsedSec) {
       this.finishPettingShow();
     }
   }
 
   private finishPettingShow(aborted = false): void {
+    if (!aborted && !this.snapshotCapturedThisRound) {
+      this.snapshotCapturedThisRound = true;
+      this.lastSceneSnapshotUrl = this.scene.captureSnapshotDataUrl?.() ?? null;
+    }
     if (!aborted && this.scene.getPettingState) {
       const st = this.scene.getPettingState();
       if (st) {
@@ -917,7 +952,7 @@ class DontLookBackApp {
     const countryHtml = ranking.countryBenchmarks
       .map(
         (c) =>
-          `<span class="country-item">${c.flag} ${c.names[this.locale]} ${formatSkinScore(c.avgScore, this.skin.id, this.locale)}</span>`
+          `<span class="country-item"><span class="cc-badge">${c.code}</span> ${c.names[this.locale]} <strong>${formatSkinScore(c.avgScore, this.skin.id, this.locale)}</strong></span>`
       )
       .join('');
 
@@ -933,6 +968,7 @@ class DontLookBackApp {
       escaped,
       endingEmoji,
       endingTitle,
+      sceneSnapshotUrl: this.lastSceneSnapshotUrl,
     };
 
     const modal = document.getElementById('result-modal')!;
@@ -945,7 +981,19 @@ class DontLookBackApp {
           )}</div>`
         : '';
 
+    const polaroidHtml = this.lastSceneSnapshotUrl
+      ? `
+        <div class="polaroid-wrap">
+          <div class="polaroid-frame">
+            <img class="polaroid-img" src="${this.lastSceneSnapshotUrl}" alt="${endingTitle}" />
+            <span class="polaroid-stamp ${escaped ? 'is-escaped' : ''}">${escaped ? 'ESCAPED!' : 'CAUGHT!'}</span>
+          </div>
+        </div>
+      `
+      : '';
+
     modal.innerHTML = `
+      ${polaroidHtml}
       <div class="result-header">
         <div class="ending-avatar ${escaped ? 'is-escaped' : ''}">${endingEmoji}</div>
         <div class="ending-meta">
@@ -992,6 +1040,22 @@ class DontLookBackApp {
         </div>
       </div>
     `;
+
+    // Smooth animated score roll-up for satisfying dopamine punch!
+    const dmgEl = document.getElementById('result-damage-value');
+    if (dmgEl && ranking.verifiedScore > 0) {
+      const targetVal = ranking.verifiedScore;
+      const startTs = performance.now();
+      const durationMs = 520;
+      const tickCountUp = (now: number) => {
+        const progress = Math.min(1, (now - startTs) / durationMs);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const cur = Math.round(targetVal * eased);
+        dmgEl.textContent = formatSkinScore(cur, this.skin.id, this.locale);
+        if (progress < 1) requestAnimationFrame(tickCountUp);
+      };
+      requestAnimationFrame(tickCountUp);
+    }
 
     document.getElementById('btn-play-again')!.addEventListener('click', (e) => {
       e.stopPropagation();
