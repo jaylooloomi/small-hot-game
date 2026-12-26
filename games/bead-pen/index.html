@@ -1,0 +1,126 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>磁力排珠筆 · DOT CLUB</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #242638;
+      font: bold 15px system-ui;
+      background:
+        radial-gradient(ellipse at 28% 10%, #ffefcd, transparent 70%), #efad83;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    header,
+    footer {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    header {
+      top: 4%;
+      width: min(90%, 1000px);
+      justify-content: space-between;
+    }
+    strong {
+      font: 1000 22px Arial;
+      letter-spacing: -1px;
+    }
+    b {
+      color: #ee592f;
+    }
+    small {
+      letter-spacing: 2px;
+    }
+    footer {
+      bottom: 4%;
+      background: #fff8e8;
+      padding: 8px;
+      border-radius: 26px;
+      box-shadow:
+        0 5px #c47e59,
+        0 12px 24px #81391935;
+    }
+    button,
+    input,
+    select {
+      cursor: pointer;
+      border: none;
+      border-radius: 18px;
+      padding: 11px 15px;
+      font: inherit;
+      background: #f6e6d2;
+      color: inherit;
+    }
+    button:hover,
+    select:hover {
+      background: #ffca60;
+    }
+    button.active,
+    #play {
+      background: #262b3c;
+      color: white;
+    }
+    input {
+      width: 105px;
+      cursor: text;
+      background: white;
+      border: 1px solid #ead7bd;
+    }
+    .clean header,
+    .clean footer {
+      display: none;
+    }
+    @media (max-width: 690px) {
+      footer {
+        width: min(96%, 370px);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+      }
+      button,
+      input,
+      select {
+        padding: 10px;
+        font-size: 14px;
+      }
+      small {
+        display: none;
+      }
+    }
+  </style>
+  <header>
+    <strong><b>●</b> DOT CLUB　<small>磁力排珠筆</small></strong
+    ><span
+      ><button id="sound">聲音 關</button>
+      <button id="hide">隱藏 H</button></span
+    >
+  </header>
+  <footer>
+    <button id="play">Ⅱ 暫停</button><button id="next">下一幅 ↠</button
+    ><select aria-label="速度">
+      <option>0.5×</option>
+      <option selected>1×</option>
+      <option>2×</option>
+      <option>4×</option></select
+    ><input maxlength="4" placeholder="輸入文字" aria-label="最多四字" /><button
+      id="write"
+    >
+      寫字</button
+    ><button id="draw">手繪</button><button id="clear">清空</button>
+  </footer>
+  <script type="module" src="../../src/bead-pen/main.ts"></script>
+</html>

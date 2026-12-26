@@ -28,9 +28,10 @@ describe('Portal game catalog', () => {
     }
   });
 
-  it('keeps all eight real games playable with routes, play labels, and how-to steps', () => {
+  it('keeps all nine real games playable with routes, play labels, and how-to steps', () => {
     const playable = PORTAL_GAMES.filter((g) => g.status === 'playable');
     expect(playable.map((g) => g.id).sort()).toEqual([
+      'bead-pen',
       'bubble-rush',
       'cat-bank',
       'marble-loop',
