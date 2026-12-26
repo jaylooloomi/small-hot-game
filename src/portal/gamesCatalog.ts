@@ -366,6 +366,130 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'cat-bank',
+    status: 'playable',
+    size: 'half',
+    route: 'games/cat-bank/',
+    coverImage: 'portal/thumb-catbank.jpg',
+    copy: {
+      'zh-TW': {
+        title: '貓貓存錢屋',
+        description:
+          '放一枚硬幣在按鈕上，門就彈開、貓掌伸出來把錢拖進屋。不小心放了兩枚會卡在門口，得伸手戳進去。每一輪都不太一樣，可以一直看下去。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '預設會自動循環播放，放著看就好。',
+          '關掉自動循環後，點畫面或按空白鍵投幣，也可以故意投 2 枚。',
+          '兩枚卡在門口時，再點畫面伸手戳，有時要戳兩三下才會通。',
+        ],
+        tip: '直播當背景時，網址後面加上 ?clean=1 就會隱藏所有按鈕。',
+      },
+      en: {
+        title: 'Kitty Coin Bank',
+        description:
+          'Set a coin on the button, the doors pop open, and a paw drags it inside. Drop two by accident and they jam in the doorway until you poke them through. No two rounds play out quite the same.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'It loops on its own by default, so you can just watch.',
+          'Turn auto-loop off to feed coins yourself with a click or Spacebar, one or two at a time.',
+          'When two coins jam, click again to poke them in. It can take two or three tries.',
+        ],
+        tip: 'Streaming it as a background? Add ?clean=1 to the URL to hide every button.',
+      },
+      ja: {
+        title: 'にゃんこ貯金ハウス',
+        description:
+          'ボタンにコインを置くと扉が開き、猫の手が出てきて引きずり込みます。うっかり2枚置くと入口で詰まるので、指で押し込んであげましょう。毎回少しずつ動きが変わります。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '最初は自動ループ。眺めているだけで大丈夫です。',
+          '自動ループを切ると、クリックかスペースキーでコインを置けます。わざと2枚置くことも。',
+          '2枚詰まったら、もう一度クリックして指で押し込みます。2〜3回かかることもあります。',
+        ],
+        tip: '配信の背景に使うときは、URLの末尾に ?clean=1 を付けるとボタンが全部消えます。',
+      },
+      ko: {
+        title: '냥이 저금통 하우스',
+        description:
+          '버튼 위에 동전을 올리면 문이 열리고 고양이 발이 나와 끌고 들어갑니다. 실수로 두 개를 올리면 문 앞에 걸리니 손가락으로 밀어 넣어 주세요. 매번 움직임이 조금씩 달라요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '기본은 자동 반복이라 그냥 보고만 있어도 됩니다.',
+          '자동 반복을 끄면 클릭이나 스페이스바로 직접 동전을 넣고, 일부러 두 개를 넣을 수도 있어요.',
+          '두 개가 걸리면 다시 클릭해 밀어 넣으세요. 두세 번 찔러야 할 때도 있어요.',
+        ],
+        tip: '방송 배경으로 쓸 때는 주소 끝에 ?clean=1 을 붙이면 버튼이 모두 사라집니다.',
+      },
+    },
+  },
+  {
+    id: 'ring-sort',
+    status: 'playable',
+    size: 'half',
+    route: 'games/ring-sort/',
+    coverImage: 'portal/thumb-ring.jpg',
+    bestStorageKey: 'pawty_best_ring',
+    scoreUnit: 'levels',
+    copy: {
+      'zh-TW': {
+        title: '疊環大師',
+        description:
+          '把混在一起的彩色木環一顆顆分色疊好，叩、叩、叩超紓壓！每關配色、環形、燈光都隨機洗牌而且保證有解，還能讓 AI 自動播放，當直播待機畫面掛整晚。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '點一根桿拿起最上面的同色木環，再點另一根桿放下；鍵盤也能直接按桿子號碼。',
+          '只能放到空桿，或最上面是同色、而且還有空位的桿。',
+          '每種顏色各疊滿一整根就過關，卡住時可以復原、看提示，或加一根桿。',
+        ],
+        tip: '直播時讓聊天室喊「2 到 5」，你照著按數字鍵就好；網址加上 ?auto=1&ui=0 就是純淨的自動播放背景。',
+      },
+      en: {
+        title: 'Ring Stack Master',
+        description:
+          'Sort glossy wooden rings onto pegs, one satisfying clack at a time. Every level reshuffles colours, ring shapes, and lighting, and is always solvable. Or let the AI play all night as your stream’s idle screen.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Tap a peg to lift its top matching rings, then tap another peg to drop them. Number keys work too.',
+          'Rings only go on an empty peg, or on the same colour with room to spare.',
+          'Fill one whole peg per colour to clear the level. Stuck? Undo, take a hint, or add a peg.',
+        ],
+        tip: 'Let chat call out “2 to 5” and just press the numbers. Add ?auto=1&ui=0 to the URL for a clean auto-play background.',
+      },
+      ja: {
+        title: 'リング積みマスター',
+        description:
+          'ツヤツヤの木のリングを色ごとに積み分ける、コツコツ音が気持ちいいパズル。色・形・照明は毎回ランダムで、必ず解けます。AIの自動プレイを配信の待機画面にするのもおすすめ。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '棒をタップして一番上の同色リングを持ち上げ、別の棒をタップして置きます。数字キーでも操作できます。',
+          '置けるのは空の棒か、一番上が同じ色で空きのある棒だけです。',
+          '各色を1本ずつ満杯にすればクリア。詰まったら「元に戻す」「ヒント」「棒を追加」を使いましょう。',
+        ],
+        tip: '配信ではコメントに「2から5」と指示してもらい、数字キーを押すだけ。URLに ?auto=1&ui=0 を付けると自動プレイ背景になります。',
+      },
+      ko: {
+        title: '링 쌓기 마스터',
+        description:
+          '반짝이는 나무 링을 색깔별로 나눠 쌓는, 딸깍 소리가 기분 좋은 퍼즐! 색상·모양·조명이 매번 무작위로 바뀌고 반드시 풀 수 있어요. AI 자동 플레이를 방송 대기 화면으로 틀어 둘 수도 있습니다.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '기둥을 눌러 맨 위의 같은 색 링을 들고, 다른 기둥을 눌러 내려놓으세요. 숫자 키로도 됩니다.',
+          '빈 기둥이나, 맨 위가 같은 색이고 자리가 남은 기둥에만 놓을 수 있어요.',
+          '색마다 기둥 하나를 가득 채우면 클리어. 막히면 되돌리기, 힌트, 기둥 추가를 쓰세요.',
+        ],
+        tip: '방송에서 채팅으로 “2에서 5”라고 받아 숫자 키만 누르세요. 주소에 ?auto=1&ui=0을 붙이면 깔끔한 자동 플레이 배경이 됩니다.',
+      },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',
