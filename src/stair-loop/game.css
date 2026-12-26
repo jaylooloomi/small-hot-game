@@ -172,8 +172,12 @@ body:not(.playing) #game,
   }
 }
 @media (min-width: 601px) and (max-width: 760px) {
-  aside {
-    flex-direction: column;
+  aside button {
+    padding: 9px;
+    font-size: 12px;
+  }
+  header {
+    padding: 10px;
   }
 }
 header {
@@ -254,5 +258,178 @@ header {
   }
   #weather {
     padding: 4px 9px;
+  }
+}
+#album {
+  pointer-events: auto;
+  display: inline-block;
+  background: #ffe292;
+  margin-top: 7px;
+  padding: 6px 11px;
+  font-size: 12px;
+}
+#weather {
+  display: inline-block;
+}
+:is(.playing, .following) :is(#album, #weather),
+:is(.playing, .following, .clean) :is(#star, #notice) {
+  display: none;
+}
+#star {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  color: #ffd634;
+  font-size: 35px;
+  line-height: 1;
+  -webkit-text-stroke: 1.5px #af5507;
+  text-shadow:
+    0 2px white,
+    0 0 12px #fff;
+  touch-action: manipulation;
+}
+#star:hover {
+  color: #fff2a3;
+}
+#notice {
+  position: fixed;
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #15374aed;
+  color: #ffe79b;
+  box-shadow: 0 4px 18px #15374a22;
+  border-radius: 22px;
+  padding: 9px 17px;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#book {
+  background: #f4fcff;
+  border: 0;
+  border-radius: 24px;
+  color: #12374a;
+  max-width: min(92vw, 500px);
+  padding: 20px;
+  box-shadow: 0 16px 60px #002a4f4d;
+}
+#book::backdrop {
+  background: #102b4299;
+}
+#book form {
+  float: right;
+}
+#book h2 {
+  margin: 6px 0;
+}
+#book p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+#roster {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+#roster button {
+  position: relative;
+  padding: 6px 3px;
+  background: #e0eff4;
+  font-size: 14px;
+}
+#roster button.collected {
+  background: #ffe398;
+}
+#roster button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+#roster button:hover:enabled {
+  outline: 2px solid #119799;
+}
+#roster span {
+  display: block;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  #notice {
+    top: auto;
+    bottom: 17vh;
+  }
+}
+@media (max-width: 600px) {
+  #notice {
+    bottom: 22vh;
+  }
+  #weather,
+  #album {
+    display: block;
+  }
+  #roster {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #book {
+    padding: 14px;
+  }
+  #roster button {
+    padding: 5px;
+  }
+}
+@media (max-height: 550px) {
+  #notice {
+    top: 3vh;
+    bottom: auto;
+    left: 35%;
+    padding: 6px;
+    font-size: 11px;
+  }
+  #album,
+  #weather {
+    display: inline-block;
+    font-size: 10px;
+    padding: 4px;
+    margin-top: 3px;
+  }
+}
+@media (max-width: 700px) and (max-height: 550px) {
+  #notice {
+    top: auto;
+    bottom: 18vh;
+    left: 50%;
+  }
+}
+#roster canvas {
+  width: 62px;
+  max-width: 100%;
+  height: auto;
+  margin: auto;
+}
+#roster .collected::before {
+  content: "★";
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  font-size: 17px;
+  color: #ffb000;
+  -webkit-text-stroke: 1px #95520c;
+}
+@media (max-width: 600px) {
+  #roster canvas {
+    width: 50px;
+  }
+  #roster {
+    gap: 5px;
+  }
+}
+@media (max-height: 610px) {
+  #roster canvas {
+    width: 42px;
   }
 }

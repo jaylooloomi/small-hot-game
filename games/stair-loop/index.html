@@ -113,7 +113,18 @@
     <h1>企鵝登登隊</h1>
     登頂　<span id="laps">000</span> 次
     <button id="weather" aria-label="切換日夜與天氣"></button>
+    <button id="album" aria-haspopup="dialog">★ 0 / 15</button>
   </header>
+  <button id="star" hidden aria-label="收集幸運星">★</button>
+  <output id="notice" hidden></output>
+  <dialog id="book" aria-labelledby="bookTitle">
+    <form method="dialog"><button aria-label="關閉">✕</button></form>
+    <h2 id="bookTitle">幸運星圖鑑</h2>
+    <p id="guide"></p>
+    <div id="roster"></div>
+    <p>點名字即可跟拍，灰色名字需先增加企鵝數量。</p>
+  </dialog>
+
   <aside>
     <button id="follow">跟拍特技</button>
     <button id="start">登頂敲鈴挑戰</button

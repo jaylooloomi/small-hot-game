@@ -1,3 +1,5 @@
+import { createPortraits } from "./portraits";
+import { StarHunt, names, hatFor, hats, colors } from "./stars";
 import { createLake } from "./lake";
 import {
   climb,
@@ -212,7 +214,6 @@ box(navy, 3.6, 4, -2.13, 0.06, 1.65, 0.06);
 box(red, 3.12, 4.52, -2.13, 0.96, 0.52, 0.06);
 oval(scene, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
 
-const colors = [red, teal, 0x9974ef, gold, 0xed6195, 0x418cef, 0x75be32];
 function penguin(i: number) {
   const root = new T.Group(),
     body = new T.Group(),
@@ -222,12 +223,15 @@ function penguin(i: number) {
   oval(body, navy, 0, 0.42, 0, 0.31, 0.38, 0.29);
   oval(body, white, 0, 0.4, 0.097, 0.278, 0.32, 0.23);
   oval(body, navy, 0, 0.77, 0, 0.335, 0.31, 0.31);
-  const wings = [],
+  const eyes = [],
+    wings = [],
     feet = [];
   for (const s of [-1, 1]) {
     oval(body, white, s * 0.109, 0.765, 0.186, 0.174, 0.19, 0.126);
-    oval(body, 0x111726, s * 0.128, 0.798, 0.298, 0.039, 0.052, 0.031);
-    oval(body, white, s * 0.12, 0.818, 0.323, 0.013, 0.014, 0.01);
+    eyes.push(
+      oval(body, 0x111726, s * 0.128, 0.798, 0.298, 0.039, 0.052, 0.031),
+    );
+    eyes.push(oval(body, white, s * 0.12, 0.818, 0.323, 0.013, 0.014, 0.01));
     oval(body, 0xff977d, s * 0.202, 0.73, 0.285, 0.05, 0.025, 0.012);
     feet.push(oval(body, gold, s * 0.132, 0.07, 0.093, 0.119, 0.07, 0.195));
     wings.push(oval(body, navy, s * 0.316, 0.454, 0, 0.077, 0.213, 0.105));
@@ -236,9 +240,41 @@ function penguin(i: number) {
   oval(body, c, 0, 0.576, 0, 0.316, 0.067, 0.304);
   oval(body, c, 0, 0.986, 0, 0.285, 0.162, 0.274);
   oval(body, c, 0, 0.966, 0, 0.316, 0.06, 0.312);
-  oval(body, white, 0, 1.154, 0, 0.092, 0.092, 0.092);
+  // Every hat uses two instances so picking stays aligned with the flock.
+  for (const side of [-1, 1]) {
+    switch (hatFor(i)) {
+      case 0:
+        oval(body, white, side * 0.033, 1.158, 0, 0.088, 0.092, 0.09);
+        break;
+      case 1:
+        oval(body, c, side * 0.112, 1.206, 0, 0.067, 0.176, 0.067).rotation.z =
+          -side * 0.16;
+        break;
+      case 2:
+        oval(body, c, side * 0.218, 1.11, 0.01, 0.104, 0.109, 0.079);
+        break;
+      case 3:
+        oval(
+          body,
+          side === 1 ? 0x5ebc37 : 0x9cdc3a,
+          side * 0.088,
+          1.183,
+          0,
+          0.063,
+          0.136,
+          0.052,
+        ).rotation.z = -side * 0.93;
+        break;
+      case 4:
+        oval(body, white, side * 0.313, 0.872, 0, 0.065, 0.128, 0.107);
+        break;
+    }
+  }
+
   return {
     id: i,
+    wave: 0,
+    eyes,
     queued: undefined as Trick | undefined,
     performing: undefined as Trick | undefined,
     root,
@@ -309,7 +345,7 @@ function hide() {
 el("hide").onclick = hide;
 if (new URLSearchParams(location.search).get("clean") === "1") hide();
 onkeydown = (e) => {
-  if (e.key.toLowerCase() === "h") hide();
+  if (!book.open && e.key.toLowerCase() === "h") hide();
 };
 const lastPoint = new T.Vector2();
 let lastTap = -Infinity;
@@ -518,23 +554,6 @@ addEventListener("keydown", (e) => {
   }
 });
 
-const names = [
-  "辣椒",
-  "薄荷",
-  "芋圓",
-  "布丁",
-  "蜜桃",
-  "海鹽",
-  "青豆",
-  "番茄",
-  "抹茶",
-  "葡萄",
-  "芒果",
-  "莓果",
-  "藍莓",
-  "奇異果",
-  "櫻桃",
-];
 type Bird = (typeof birds)[number];
 let featured: Bird | undefined;
 const previousTarget = new V(),
@@ -599,17 +618,161 @@ tricks.forEach((name, i) => {
     showTrick();
   };
 });
+const portraits = createPortraits(
+  renderer,
+  birds.map((b) => b.body),
+);
+const albumKey = "stair-loop.stars.v1";
+let saved: unknown;
+try {
+  saved = JSON.parse(localStorage.getItem(albumKey) ?? "[]");
+} catch {}
+const hunt = new StarHunt(saved);
+const star = el("star"),
+  notice = el("notice");
+const book = document.querySelector<HTMLDialogElement>("#book")!;
+const starPoint = new V();
+const topControls = document.querySelector("aside")!,
+  topLeft = document.querySelector("header")!,
+  bottomControls = document.querySelector("nav")!;
+let feedbackTime = 0;
+let message = "";
+function updateBadge() {
+  el("album").textContent = "★ " + hunt.album.size + " / " + names.length;
+}
+updateBadge();
+el("album").onclick = () => {
+  const roster = el("roster");
+  roster.replaceChildren();
+  const complete = names.every((_, i) => i >= count || hunt.album.has(i));
+  el("guide").textContent =
+    hunt.album.size === names.length
+      ? "全員到齊！十五顆幸運星都收集到了。"
+      : complete
+        ? "目前的隊員已集滿，按 ＋ 讓新企鵝加入。"
+        : "沙盒裡偶爾有星星落在帽子上，點星星或企鵝就能收集。";
+  const faces = portraits();
+  names.forEach((name, i) => {
+    const card = document.createElement("button");
+    const hat = document.createElement("span");
+    hat.textContent = hats[hatFor(i)];
+    card.disabled = i >= count;
+    card.classList.toggle("collected", hunt.album.has(i));
+    card.append(faces[i], name, hat);
+    card.onclick = () => {
+      book.close();
+      follow(birds[i]);
+    };
+    roster.append(card);
+  });
+  book.showModal();
+};
+function collect(id: number) {
+  if (
+    challenge ||
+    featured ||
+    book.open ||
+    document.body.classList.contains("clean")
+  )
+    return false;
+  const known = hunt.album.has(id);
+  if (!hunt.catch(id)) return false;
+  try {
+    localStorage.setItem(albumKey, JSON.stringify([...hunt.album]));
+  } catch {}
+  updateBadge();
+  feedbackTime = 2.5;
+  message = known
+    ? names[id] + " 向你揮手！"
+    : hunt.album.size === names.length
+      ? "★ 十五隻全員到齊！"
+      : "★ 集到" + names[id] + "！ " + hunt.album.size + " / 15";
+  birds[id].wave = 2.5;
+  star.hidden = true;
+  return true;
+}
+star.onpointerdown = (e) => {
+  if (e.isPrimary && e.button === 0) collect(hunt.target);
+};
+star.onclick = (event) => {
+  if (event.detail === 0) collect(hunt.target);
+};
+// Sample against the most recently displayed positions, even if the next
+// frame has moved the star by the time the touch is delivered.
+const trail: { x: number; y: number; age: number }[] = [];
+function showStar(seconds: number) {
+  const active =
+    !challenge &&
+    !featured &&
+    !book.open &&
+    !document.body.classList.contains("clean");
+  if (!active) {
+    trail.length = 0;
+    star.hidden = notice.hidden = true;
+    return;
+  }
+  const dt = paused ? 0 : seconds;
+  hunt.advance(dt, count);
+  feedbackTime -= dt;
+  const id = hunt.target;
+  star.hidden = id === -1;
+  notice.hidden = id === -1 && feedbackTime <= 0;
+  const text =
+    id === -1
+      ? message
+      : "★ 點星星收集" + names[id] + "　" + Math.ceil(hunt.remaining) + " 秒";
+  if (notice.textContent !== text) notice.textContent = text;
+  if (id === -1) {
+    trail.length = 0;
+    return;
+  }
+  const b = birds[id];
+  starPoint.copy(b.root.position);
+  starPoint.y += 1.46;
+  starPoint.project(camera);
+  const x = T.MathUtils.clamp(
+    ((starPoint.x + 1) * innerWidth) / 2,
+    23,
+    innerWidth - 23,
+  );
+  const left = topLeft.getBoundingClientRect(),
+    right = topControls.getBoundingClientRect();
+  const safeTop = Math.max(
+    x < left.right + 23 ? left.bottom : 0,
+    x > right.left - 23 ? right.bottom : 0,
+  );
+  const y = T.MathUtils.clamp(
+    ((1 - starPoint.y) * innerHeight) / 2,
+    safeTop + 36,
+    bottomControls.getBoundingClientRect().top - 10,
+  );
+
+  for (const sample of trail) sample.age += seconds;
+  while (trail.length && trail[0].age > 0.25) trail.shift();
+  trail.push({ x, y: y - 13, age: 0 });
+  star.style.transform =
+    "translate(" + Math.round(x - 23) + "px," + Math.round(y - 36) + "px)";
+  star.setAttribute("aria-label", "收集" + names[id] + "的幸運星");
+}
+
 const pointer = new T.Vector2();
 const raycaster = new T.Raycaster();
 const canvas = renderer.domElement;
 let startPoint: T.Vector2 | undefined;
+let tappedStar = -1;
 canvas.addEventListener("pointerdown", (e) => {
   startPoint = e.isPrimary ? new T.Vector2(e.clientX, e.clientY) : undefined;
+  tappedStar =
+    e.button === 0 &&
+    trail.some((p) => Math.hypot(p.x - e.clientX, p.y - e.clientY) < 28)
+      ? hunt.target
+      : -1;
 });
 canvas.addEventListener("pointerup", (e) => {
   if (!startPoint || challenge) return;
   pointer.set(e.clientX, e.clientY);
   if (pointer.distanceTo(startPoint) > 6) return;
+  if (tappedStar >= 0 && collect(tappedStar)) return;
   if (e.pointerType === "touch") {
     const now = performance.now();
     const double = now - lastTap < 350 && pointer.distanceTo(lastPoint) < 32;
@@ -628,8 +791,10 @@ canvas.addEventListener("pointerup", (e) => {
   raycaster.setFromCamera(pointer, camera);
   flock.computeBoundingSphere();
   const hit = raycaster.intersectObject(flock, false)[0];
-  if (hit?.instanceId !== undefined)
-    follow(birds[Math.floor(hit.instanceId / birds[0].body.children.length)]);
+  if (hit?.instanceId !== undefined) {
+    const id = Math.floor(hit.instanceId / birds[0].body.children.length);
+    if (!collect(id)) follow(birds[id]);
+  }
 });
 addEventListener("keydown", (e) => {
   if (e.key === "Escape" && featured) follow();
@@ -714,9 +879,20 @@ renderer.setAnimationLoop(() => {
       );
       spread += blend * (0.86 + r * 0.18 * Math.cos(seed + 7 * t) + pose.flap);
     }
+    const blink = Math.min(
+      1,
+      Math.abs(Math.sin(((t + b.id * 0.39) * Math.PI) / 5)) * 13,
+    );
+    b.eyes.forEach((eye, j) => {
+      eye.scale.y = j % 2 ? 0.014 * blink + 0.0001 : 0.007 + 0.045 * blink;
+      eye.position.y = 0.798 + (j % 2 ? 0.02 * blink : 0);
+    });
+    if (!paused) b.wave = Math.max(0, b.wave - seconds);
     for (let j = 0; j < 2; j++) {
       const sign = j ? 1 : -1;
-      wings[j].rotation.z = sign * spread;
+      wings[j].rotation.z =
+        sign *
+        (b.wave > 0 && j === 1 ? 1.6 + 0.6 * Math.sin(b.wave * 17) : spread);
       feet[j].position.z = 0.093 + 0.09 * sign * stride;
       feet[j].position.y = 0.07 + 0.035 * Math.abs(stride);
       feet[j].rotation.x = -0.24 * stride * sign;
@@ -732,5 +908,7 @@ renderer.setAnimationLoop(() => {
   syncFlock();
   effects(seconds);
   lake(paused ? 0 : seconds, camera, !!s);
+  camera.updateMatrixWorld();
+  showStar(seconds);
   renderer.render(scene, camera);
 });
