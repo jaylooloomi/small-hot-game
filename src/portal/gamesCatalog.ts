@@ -492,6 +492,16 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'living-pixels', status: 'playable', size: 'half',
+    route: 'games/living-pixels/', coverImage: 'portal/glyph.jpg',
+    copy: {
+      'zh-TW': { title: '字海夜航', description: '漫遊字元河港，點亮六盞燈，迎接下一個季節。', playLabel: '出發', howToLabel: '玩法', howToSteps: ['點地面移動，靠近青燈。'], tip: '放大看字元。' },
+      'en': { title: 'Glyph Harbor', description: 'Light six lanterns in a shifting ASCII town.', playLabel: 'Play', howToLabel: 'Guide', howToSteps: ['Click to walk to cyan lights.'], tip: 'Zoom to see glyphs.' },
+      'ja': { title: '文字の港', description: '六つの灯りをともす夜の散歩。', playLabel: '遊ぶ', howToLabel: '遊び方', howToSteps: ['地面を押して青い灯りに近づこう。'], tip: '拡大して文字を見よう。' },
+      'ko': { title: '글자 항구', description: '밤길을 걸으며 등불 여섯 개를 켜세요.', playLabel: '시작', howToLabel: '방법', howToSteps: ['바닥을 눌러 청록색 등불에 접근하세요.'], tip: '확대해서 글자를 보세요.' },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',

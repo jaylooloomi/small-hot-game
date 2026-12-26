@@ -8,6 +8,7 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       input: {
+        livingPixels: resolve(__dirname, 'games/living-pixels/index.html'),
         portal: resolve(__dirname, 'index.html'),
         pawtyCrasher: resolve(__dirname, 'games/pawty-crasher/index.html'),
         snackSneak: resolve(__dirname, 'games/snack-sneak/index.html'),

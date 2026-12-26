@@ -1,0 +1,91 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>字海夜航</title>
+  <style>
+    body {
+      margin: 0;
+      background: #07101e;
+      color: ivory;
+      font: 15px monospace;
+      overflow: hidden;
+    }
+    canvas {
+      touch-action: none;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 0;
+      right: 0;
+      padding: 22px;
+      pointer-events: none;
+      background: linear-gradient(#07101eee, transparent);
+    }
+    header {
+      top: 0;
+    }
+    footer {
+      bottom: 0;
+      text-align: center;
+      background: linear-gradient(transparent, #07101eee);
+    }
+    b {
+      font: bold 23px serif;
+      letter-spacing: 4px;
+    }
+    small {
+      color: #87eada;
+      letter-spacing: 2px;
+    }
+    aside {
+      float: right;
+      color: #ffd687;
+    }
+    button {
+      pointer-events: auto;
+      background: #0c1a2bea;
+      color: white;
+      border: 1px solid #77969780;
+      padding: 10px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      margin: 2px;
+    }
+    button:hover,
+    #auto {
+      color: #ffda87;
+      border-color: #ffc979;
+    }
+    p {
+      text-shadow: 0 1px 4px black;
+    }
+    @media (max-width: 600px) {
+      header,
+      footer {
+        padding: 12px;
+      }
+      button {
+        padding: 9px;
+      }
+      small {
+        display: none;
+      }
+      p {
+        font-size: 12px;
+      }
+    }
+  </style>
+  <header>
+    <aside id="score"></aside>
+    <b>字海夜航</b> <small>GLYPH HARBOR</small>
+  </header>
+  <footer>
+    <p id="hint"></p>
+    <button id="auto"></button><button id="build">種樹</button
+    ><button id="zoom">放大字元</button><button id="next">換一夜</button>
+  </footer>
+  <script type="module" src="./main.js"></script>
+</html>
