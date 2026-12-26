@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SeededRng } from '../engine/prng';
 import { buildCycle, CoinRest, createPlan, JAM_Z, neutralPose, Pose } from './choreography';
-import { COIN_R, DOOR_X, SLOT_W, SLOT_Z } from './layout';
+import { COIN_H, COIN_R, DECK_Y, DOOR_X, SLOT_W, SLOT_Z } from './layout';
 import { CatBankSimulation } from './simulation';
 
 const DT = 1 / 60;
@@ -47,6 +47,29 @@ describe('CatBankSimulation', () => {
     };
     expect(run(5)).toBe(run(5));
     expect(run(5)).not.toBe(run(6));
+  });
+
+  it('coins never pass through each other or the pile, and nothing in the pile floats', () => {
+    const bad: string[] = [];
+    const flatHit = (a: { x: number; y: number; z: number }, b: typeof a): boolean =>
+      Math.hypot(a.x - b.x, a.z - b.z) < COIN_R * 2 - 0.03 && Math.abs(a.y - b.y) < COIN_H * 0.6;
+    for (let seed = 1; seed <= 20; seed++) {
+      const sim = new CatBankSimulation(seed);
+      for (let i = 0; i < 60 * 120; i++) {
+        sim.step(DT);
+        const held = sim.coins().map((c) => c.pose);
+        const at = `seed ${seed} frame ${i}`;
+        if (held.length === 2 && held.every((c) => c.y > DECK_Y - 0.05) && flatHit(held[0], held[1])) bad.push(`pair ${at}`);
+        for (const c of held) if (sim.pile.some((q) => flatHit(c, q))) bad.push(`pile ${at}`);
+        for (const q of sim.pile) {
+          const supported = sim.pile.some(
+            (r) => Math.abs(q.y - r.y - COIN_H) < 1e-6 && Math.hypot(q.x - r.x, q.z - r.z) < COIN_R * 2
+          );
+          if (q.y > COIN_H * 0.6 && !supported) bad.push(`floating ${at}`);
+        }
+      }
+    }
+    expect(bad.slice(0, 3)).toEqual([]);
   });
 
   it('manual mode waits for the player when idle and when jammed', () => {

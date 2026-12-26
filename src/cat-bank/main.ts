@@ -114,6 +114,10 @@ async function boot(): Promise<void> {
     muteBtn.setAttribute('aria-pressed', String(sound.muted));
     muteBtn.textContent = sound.muted ? '🔇 靜音' : '🔊 聲音';
   });
+  // 滑鼠點完按鈕就放掉焦點，否則接著按空白鍵會重複觸發那顆按鈕而不是投幣
+  ui.addEventListener('click', (e) => {
+    if (e.detail > 0) (e.target as HTMLElement).closest('button')?.blur();
+  });
   window.addEventListener('keydown', (e) => {
     // 焦點在按鈕上時，空白鍵交給按鈕自己處理，避免一次觸發兩個動作
     if (e.code !== 'Space' || e.repeat || (e.target as HTMLElement).closest?.('button, a')) return;

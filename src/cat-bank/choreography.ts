@@ -195,8 +195,16 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
   t = move(t, s(0.2), at(a), 'inOut');
   t = move(t, s(0.13), { grip: 1 });
   ev(t, 'pick');
-  // 不小心黏到第二枚：貼在第一枚底下一起被拎起來
-  if (two) moveCoin(1, t - 0.16, 0.16, { x: a.x + 0.13, y: a.y - COIN_H, z: a.z - 0.06, rx: a.rx, rz: a.rz });
+  if (two) {
+    // 不小心黏到第二枚：第一枚剛離開錢堆，旁邊那枚就被指尖帶起、貼到底下
+    const up = 0.5;
+    const b = picks[1];
+    moveCoin(1, t, 0.1, { y: a.y + up * 0.55, x: b.x, z: b.z }, 'out');
+    move(t, 0.2, at({ x: a.x, y: a.y + up, z: a.z }));
+    moveCoin(0, t, 0.2, { y: a.y + up });
+    moveCoin(1, t + 0.1, 0.1, { x: a.x + 0.13, y: a.y + up - COIN_H, z: a.z - 0.06 });
+    t += 0.2;
+  }
 
   const carry = (dur: number, to: { x: number; y: number; z: number }, ease: Ease = 'inOut'): void => {
     move(t, dur, at(to), ease);
@@ -222,7 +230,9 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
     moveCoin(1, t, dropDur, { x: land.x + 0.11, y: land.y, z: land.z, rx: 0, rz: 0 }, 'in');
     t += dropDur;
     // 放手瞬間第二枚滑開，兩枚攤在投幣台上
-    moveCoin(0, t, 0.16, { x: DOOR_X - lead, y: stacked ? land.y + COIN_H * 0.7 : land.y, rz: stacked ? -0.12 : 0, ry: spin }, 'out');
+    moveCoin(0, t, 0.16, { x: DOOR_X - lead, ry: spin }, 'out');
+    // 先滑出去、邊緣離開下面那枚才落下
+    moveCoin(0, t + 0.12, 0.06, { y: stacked ? land.y + COIN_H * 0.7 : land.y, rz: stacked ? -0.12 : 0 }, 'in');
     moveCoin(1, t, 0.16, { x: DOOR_X + lead, z: land.z + j(0.03), ry: picks[1].ry + 0.3 }, 'out');
   } else {
     moveCoin(0, t, dropDur, { ...land, rx: 0.05, rz: 0.04, ry: spin }, 'in');
@@ -336,7 +346,8 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
     t += 0.24;
 
     // ── 6. 人手伸進來，用食指把硬幣推進去 ─────────────────────────────
-    const first = rng.next() < 0.5 ? 0 : 1;
+    // 疊著卡的一定先推上面那枚
+    const first = stacked || rng.next() < 0.5 ? 0 : 1;
     const second = 1 - first;
     const cx = [DOOR_X - spread, DOOR_X + spread];
     const touch = (i: number, z: number): Partial<Pose> => ({
@@ -366,8 +377,8 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
     move(t, 0.1, { door: 1 }, 'out');
     move(t, 0.2, { cat: 0.05, ears: 0, headRoll: 0, headYaw: 0, headPitch: 0.1 });
     moveCoin(second, t, 0.16, { x: DOOR_X + (second === 0 ? -1 : 1) * 0.42, y: COIN_DECK_Y, rz: 0, z: jamZ + 0.12 }, 'out');
-    move(t, 0.2, { hx: DOOR_X + 0.02, hz: 0.42 }, 'out');
-    moveCoin(first, t, 0.2, { x: DOOR_X, z: 0.42 - COIN_R * 0.72, y: COIN_DECK_Y, rz: 0 }, 'out');
+    move(t, 0.2, { hx: DOOR_X + 0.02, hz: 0.42 }, 'in');
+    moveCoin(first, t, 0.2, { x: DOOR_X, z: 0.42 - COIN_R * 0.72, y: COIN_DECK_Y, rz: 0 }, 'in');
     t += 0.2;
     ev(t, 'pop');
     move(t, 0.12, { rattle: 0.35 });

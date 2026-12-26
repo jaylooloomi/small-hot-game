@@ -133,23 +133,31 @@ export class CatActor {
 
   private buildLeg(geo: THREE.BufferGeometry, material: THREE.Material, side: -1 | 1): Leg {
     const p = geo.attributes.position;
-    const part = subsetGeometry(
-      geo,
-      (i) => p.getX(i) * side > 0.026 && p.getY(i) < 0.225 && p.getZ(i) > 0.02
-    );
-    const pos = part.attributes.position as THREE.BufferAttribute;
-    // 以腳掌中心當軸線
+    // 原模型是跨步站姿，只有 -x 那隻前腳完整可切；另一隻一律用鏡射的
+    const inLeg = (i: number): boolean => p.getX(i) < -0.026 && p.getY(i) < 0.225 && p.getZ(i) > 0.02;
     const c = new THREE.Vector2();
     let k = 0;
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getY(i) < 0.09 && pos.getY(i) > 0.045) {
-        c.x += pos.getX(i);
-        c.y += pos.getZ(i);
+    for (let i = 0; i < p.count; i++) {
+      if (inLeg(i) && p.getY(i) < 0.09 && p.getY(i) > 0.045) {
+        c.x += p.getX(i);
+        c.y += p.getZ(i);
         k++;
       }
     }
     c.divideScalar(Math.max(1, k));
+    // 腳掌高度只留軸線附近，剔除混進來的另一隻腳碎片
+    const part = subsetGeometry(geo, (i) => inLeg(i) && (p.getY(i) > 0.1 || Math.abs(p.getX(i) - c.x) < 0.034));
     part.translate(-c.x, 0, -c.y);
+    const pos = part.attributes.position as THREE.BufferAttribute;
+    if (side === 1) {
+      for (let i = 0; i < pos.count; i++) pos.setX(i, -pos.getX(i));
+      const ix = part.index!;
+      for (let i = 0; i < ix.count; i += 3) {
+        const b = ix.getX(i + 1);
+        ix.setX(i + 1, ix.getX(i + 2));
+        ix.setX(i + 2, b);
+      }
+    }
     const n = pos.count;
     const idx = new Uint16Array(n * 4);
     const wgt = new Float32Array(n * 4);
