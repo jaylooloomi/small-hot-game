@@ -64,6 +64,64 @@ body:not(.sd-portrait) .sd-hud::after { left: calc(var(--r) + 12px); width: 222p
 .sd-portrait .sd-streak b { font-size: 28px; }
 .sd-portrait .sd-streak i { width: 92px; }
 
+/* ---- 雙人對戰 ---- */
+.sd-p1 { --p: #8fd4ff; }
+.sd-p2 { --p: #ffc93f; }
+#sd-ui em { font-style: normal; background: var(--p); color: var(--ink); border-radius: 8px; padding: 2px 9px 3px; line-height: 1.2; }
+.sd-duel { position: absolute; inset: 0; opacity: 0; }
+.sd-duel.on { opacity: 1; }
+body[data-sd='result'] .sd-duel { opacity: 0; }
+.sd-side { position: absolute; top: calc(var(--t) + 2px); width: 214px; padding: 14px 16px 16px; border-radius: 20px; background: rgba(42, 31, 51, 0.78); border-bottom: 6px solid var(--p); display: grid; justify-items: start; gap: 8px; }
+.sd-side.sd-p1 { right: calc(100% - var(--l) + 12px); justify-items: end; }
+.sd-side.sd-p2 { left: calc(var(--r) + 12px); }
+.sd-side em { font-size: 20px; }
+.sd-sideFloor { line-height: 0.95; color: #fff; font-variant-numeric: tabular-nums; }
+.sd-sideFloor small { font-size: 32px; color: var(--yellow); }
+.sd-sideFloor b { font-size: 72px; letter-spacing: -0.03em; }
+.sd-side .sd-hearts { position: static; transform: none; gap: 3px; }
+.sd-side .sd-hearts svg { width: 29px; height: 29px; }
+.sd-portrait .sd-side { top: calc(var(--t) - 60px); width: calc(50% - 14px); padding: 3px 7px 4px; border-radius: 11px; border-bottom-width: 3px; grid-template-columns: auto 1fr auto; align-items: center; gap: 5px; justify-items: start; background: rgba(42, 31, 51, 0.62); }
+.sd-portrait .sd-side.sd-p1 { left: 9px; right: auto; }
+.sd-portrait .sd-side.sd-p2 { right: 9px; left: auto; }
+.sd-portrait .sd-side em { font-size: 13px; padding: 1px 6px 2px; }
+.sd-portrait .sd-sideFloor small { font-size: 14px; }
+.sd-portrait .sd-sideFloor b { font-size: 27px; }
+.sd-portrait .sd-side .sd-hearts { gap: 0; }
+.sd-portrait .sd-side .sd-hearts svg { width: 15px; height: 15px; }
+.sd-sideKeys { display: flex; gap: 7px; margin: 4px 0 0; }
+.sd-sideKeys kbd { font: inherit; font-size: 19px; min-width: 38px; padding: 5px 8px 7px; text-align: center; border-radius: 10px; background: var(--cream); color: var(--ink); border-bottom: 4px solid var(--p); }
+.sd-portrait .sd-sideKeys, .sd-touch .sd-sideKeys { display: none; }
+.sd-tag { position: absolute; left: 0; top: 0; visibility: hidden; width: 0; display: flex; justify-content: center; font-size: clamp(13px, 2vh, 18px); color: var(--p); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; white-space: nowrap; margin-top: -0.7em; }
+.sd-tag.on { visibility: visible; }
+.sd-hints .sd-hintDuel { display: none; top: calc(var(--t) + (var(--b) - var(--t)) * 0.7); background: rgba(42, 31, 51, 0.9); padding: 11px 18px 12px; border-radius: 18px; text-align: center; max-width: calc(100vw - 24px); }
+.sd-two .sd-hints .sd-hintMove { display: none; }
+.sd-two .sd-hints .sd-hintDuel { display: block; }
+.sd-hintDuel .sd-rule { display: block; font-size: 0.86em; white-space: normal; text-wrap: balance; }
+.sd-touch .sd-hintDuel .sd-forTouch { display: block; margin-bottom: 4px; }
+#sd-ui .sd-second { background: rgba(42, 31, 51, 0.88); color: var(--cream); font-size: clamp(17px, 2.5vh, 22px); padding: 10px 30px 12px; border-radius: 16px; border: 3px solid var(--yellow); margin-top: 6px; }
+#sd-ui .sd-second:hover { background: var(--ink); }
+#sd-ui .sd-second:active { transform: scale(0.96); }
+.sd-versus { display: none; }
+.duel .sd-versus { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 14px; }
+.duel .sd-big, .duel .sd-stats, .duel .sd-hitsLine { display: none; }
+.duel .sd-card h2 { font-size: 36px; }
+.sd-versus > div { border: 3px solid #e2d2a8; border-radius: 18px; padding: 12px 12px 10px; }
+.sd-versus > .win { border-color: var(--ink); background: #fff; }
+.sd-versus em { font-size: 17px; }
+.sd-versus strong { display: block; font-size: 50px; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.sd-versus strong small { font-size: 24px; color: #c5871a; }
+.sd-versus div div { display: flex; justify-content: space-between; font-size: 15px; line-height: 1.6; }
+.sd-versus div div span { font-weight: 700; }
+.sd-pad2 { display: none; }
+.sd-two .sd-pad { display: none; }
+.sd-two .sd-pad2 { display: grid; place-items: center; position: absolute; bottom: calc(18px + var(--safe-b)); width: 80px; height: 92px; border-radius: 22px; background: rgba(42, 31, 51, 0.7); border: 3px solid var(--p); color: var(--p); }
+.sd-two .sd-pad2.on { background: var(--p); color: var(--ink); }
+#sd-pad1L { left: 14px; } #sd-pad1R { left: 102px; }
+#sd-pad2L { right: 102px; } #sd-pad2R { right: 14px; }
+.sd-portrait .sd-pad2 { width: calc(25% - 11px); height: clamp(76px, calc(100vh - var(--b) - 74px - var(--safe-b)), 118px); }
+.sd-portrait #sd-pad1L { left: 9px; } .sd-portrait #sd-pad1R { left: calc(25% + 2px); }
+.sd-portrait #sd-pad2L { right: calc(25% + 2px); } .sd-portrait #sd-pad2R { right: 9px; }
+
 /* ---- 場內文字 ---- */
 .sd-pop, .sd-bestTag { position: absolute; left: 0; top: 0; will-change: transform; visibility: hidden; }
 .sd-pop.on { visibility: visible; }
@@ -116,7 +174,7 @@ kbd.ok { background: #8be28a; transform: translateY(3px); box-shadow: 0 1px 0 #4
 .sd-portrait #sd-padL { left: 16px; }
 .sd-portrait #sd-padR { right: 16px; }
 .sd-pad.on { background: var(--yellow); color: var(--ink); border-color: var(--ink); transform: scale(0.95); }
-body:not([data-sd='playing']):not([data-sd='resuming']) .sd-pads, .sd-demo .sd-pads { display: none; }
+body:not([data-sd='playing']):not([data-sd='resuming']) .sd-pads, .sd-demo .sd-pads, .sd-demo .sd-hints { display: none; }
 
 /* ---- 標題 ---- */
 .sd-title { position: absolute; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: calc(72px + var(--safe-t)) 18px calc(34px + var(--safe-b)); text-align: center; background: linear-gradient(rgba(42, 31, 51, 0.62), rgba(42, 31, 51, 0.12) 42%, rgba(42, 31, 51, 0.16) 58%, rgba(42, 31, 51, 0.78)); }
@@ -127,6 +185,7 @@ body:not([data-sd='playing']):not([data-sd='resuming']) .sd-pads, .sd-demo .sd-p
 .sd-word > span { display: inline-block; transform: rotate(calc((var(--i) - 2) * 1.6deg)) translateY(calc((var(--i) - 2) * (var(--i) - 2) * 0.012em)); }
 .sd-word > span:nth-child(-n + 3) { color: var(--yellow); }
 html[lang='en'] .sd-word > span, html[lang='ko'] .sd-word > span { color: #fff; transform: none; }
+html[lang='ja'] .sd-word > span { transform: rotate(calc((var(--i) - 4) * 1.1deg)) translateY(calc((var(--i) - 4) * (var(--i) - 4) * 0.007em)); }
 html[lang='en'] .sd-word:nth-child(n + 3) > span, html[lang='ko'] .sd-word:first-child > span { color: var(--yellow); }
 html[lang='en'] .sd-title h1 { font-size: clamp(42px, 9.4vh, 98px); max-width: 11em; }
 html[lang='ja'] .sd-title h1 { font-size: clamp(38px, 9.4vh, 96px); }
@@ -199,6 +258,19 @@ html[lang='ko'] .sd-portrait .sd-title h1 { font-size: min(14vw, 66px); }
   .sd-big { margin: 4px 0 8px; }
   .sd-big b { font-size: 48px; }
   .sd-modal { padding-top: 12px; }
+  body:not(.sd-portrait) .sd-side { top: 58px; width: 150px; padding: 8px 10px 9px; gap: 3px; border-radius: 14px; border-bottom-width: 4px; }
+  body:not(.sd-portrait) .sd-side em { font-size: 14px; }
+  body:not(.sd-portrait) .sd-sideFloor b { font-size: 40px; }
+  body:not(.sd-portrait) .sd-sideFloor small { font-size: 20px; }
+  body:not(.sd-portrait) .sd-side .sd-hearts svg { width: 21px; height: 21px; }
+  .sd-hints .sd-hintDuel { top: calc(var(--t) + (var(--b) - var(--t)) * 0.55); padding: 7px 12px 8px; }
+  .duel .sd-card h2 { font-size: 22px; }
+  .duel .sd-versus { margin: 7px 0 6px; }
+  .sd-versus > div { padding: 6px 12px 5px; position: relative; }
+  .sd-versus em { position: absolute; left: 10px; top: 8px; font-size: 14px; }
+  .sd-versus strong { font-size: 34px; }
+  .sd-versus div div { font-size: 13px; line-height: 1.45; }
+  .duel .sd-tip { margin-bottom: 7px; }
   .sd-new { top: 6px; left: 16px; transform: none; font-size: 14px; }
   .sd-tip { margin: 2px 0 8px; font-size: 14px; }
   .sd-hitsLine { margin-top: 6px; }

@@ -237,3 +237,24 @@ describe('生成規則（1,000 組種子 × 300 層）', () => {
     expect(rows).toBe(301000);
   }, 60_000);
 });
+
+describe('連跳加分', () => {
+  it('站著不動被鐵捲門一路壓下去，不能拿到連跳加分', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const sim = new Simulation(seed);
+      // 落地事件先於連跳事件，因此要記住再前一次落地的樓層
+      let at = 0;
+      let before = 0;
+      for (let i = 0; i < 120 * 60 && sim.s.status === 'playing'; i++) {
+        sim.step(0);
+        for (const e of sim.events) {
+          if (e.type === 'land') {
+            before = at;
+            at = sim.s.floor;
+          } else if (e.type === 'dive') expect(e.floors, `seed ${seed}`).toBeLessThanOrEqual(at - before);
+        }
+        sim.events.length = 0;
+      }
+    }
+  });
+});

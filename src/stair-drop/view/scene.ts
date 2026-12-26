@@ -3,7 +3,7 @@ import { CEILING_TEETH, FIELD_H, FIELD_W, PLAYER_H, themeOf } from '../config';
 import { Simulation, platformX } from '../simulation';
 import type { SimEvent, SimState } from '../types';
 import { Backdrop } from './backdrop';
-import { Character } from './character';
+import { Character, OUTFITS } from './character';
 import { GeoBuilder, canvasTexture } from './geo';
 import { Particles } from './particles';
 import { PlatformViews } from './platforms';
@@ -27,6 +27,10 @@ export interface RenderFrame {
   cur: SimState;
   alpha: number;
   dt: number;
+  /** 本局已結束（畫面停格） */
+  ended?: boolean;
+  /** 雙人對戰的 2P */
+  second?: { sim: Simulation; prev: SimState };
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -44,10 +48,12 @@ export class StairDropScene {
   private rollers: THREE.Mesh[] = [];
   private lamps: THREE.Mesh[] = [];
   private lampMat = [new THREE.MeshBasicMaterial({ color: 0xffa21f }), new THREE.MeshBasicMaterial({ color: 0x7a4a18 })];
-  private shadow: THREE.Mesh;
+  private shadows: THREE.Mesh[] = [];
   private backdrop = new Backdrop();
   private platforms = new PlatformViews();
-  private hero = new Character();
+  private heroes = [new Character(OUTFITS[0]), new Character(OUTFITS[1])];
+  /** 兩位主角內插後的位置，供頭上的名牌使用 */
+  readonly heroXY = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   private puffs: Particles;
   private chips: Particles;
   private items = new Map<number, THREE.Group>();
@@ -69,8 +75,8 @@ export class StairDropScene {
   private viewH = 15;
   private offY = 0;
   private shake = 0;
-  private overT = 0;
-  private trail = 0;
+  private overT = [0, 0];
+  private trail = [0, 0];
   private portrait = false;
   private w = 1;
   private h = 1;
@@ -86,7 +92,8 @@ export class StairDropScene {
 
     this.sun.position.set(-6, 9, 12);
     this.rig.add(this.camera, this.shutter, this.truck);
-    this.scene.add(this.hemi, this.sun, this.rig, this.backdrop.group, this.platforms.group, this.hero.root);
+    this.scene.add(this.hemi, this.sun, this.rig, this.backdrop.group, this.platforms.group, ...this.heroes.map((h) => h.root));
+    this.heroes[1].root.visible = false;
 
     this.buildShutter();
     this.buildTruck();
@@ -100,12 +107,15 @@ export class StairDropScene {
       g.fillStyle = gr;
       g.fillRect(0, 0, 64, 32);
     });
-    this.shadow = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.1, 1.2),
-      new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, fog: false })
-    );
-    this.shadow.rotation.x = -Math.PI / 2;
-    this.scene.add(this.shadow);
+    const sg = new THREE.PlaneGeometry(1.1, 1.2);
+    const sm = new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, fog: false });
+    for (let i = 0; i < 2; i++) {
+      const m = new THREE.Mesh(sg, sm);
+      m.rotation.x = -Math.PI / 2;
+      m.visible = false;
+      this.shadows.push(m);
+      this.scene.add(m);
+    }
 
     this.puffs = new Particles(
       new THREE.IcosahedronGeometry(1, 1),
@@ -317,10 +327,13 @@ export class StairDropScene {
     this.platforms.clear();
     for (const [id, g] of this.items) this.releaseItem(id, g);
     this.backdrop.reset();
-    this.hero.reset();
+    for (const h of this.heroes) h.reset();
+    this.heroes[1].root.visible = false;
+    this.shadows[1].visible = false;
+    this.overT = [0, 0];
     this.puffs.clear();
     this.chips.clear();
-    this.shake = this.overT = 0;
+    this.shake = 0;
     for (const t of this.floorTags) {
       t.floor = -1;
       t.mesh.visible = false;
@@ -330,7 +343,8 @@ export class StairDropScene {
   }
 
   // ---------- 事件 → 特效 ----------
-  handle(e: SimEvent): void {
+  handle(e: SimEvent, who = 0): void {
+    const hero = this.heroes[who];
     const n = this.quality === 'high' && !this.reducedMotion ? 1 : 0.5;
     const puff = (x: number, y: number, count: number, color: number, speed: number, size = 0.13) => {
       for (let i = 0; i < count * n; i++) {
@@ -343,13 +357,13 @@ export class StairDropScene {
     };
     switch (e.type) {
       case 'land':
-        this.hero.land(e.impact);
+        hero.land(e.impact);
         this.platforms.kick(e.id, Math.min(1.2, e.impact / 8));
         puff(e.x, e.y, 3 + e.impact * 0.6, 0xfff4dc, 1.4 + e.impact * 0.12);
         if (e.impact > 9) this.addShake(0.1);
         break;
       case 'bounce':
-        this.hero.bounce();
+        hero.bounce();
         this.platforms.kick(e.id, 1);
         puff(e.x, e.y, 8, 0xffb3d4, 2.6, 0.12);
         break;
@@ -363,7 +377,7 @@ export class StairDropScene {
         puff(e.x, e.y, 6, 0xf0d2a0, 1.6, 0.18);
         break;
       case 'hurt':
-        this.hero.hurt();
+        hero.hurt();
         this.addShake(0.34);
         for (let i = 0; i < 9 * n; i++) {
           const a = (i / 9) * Math.PI * 2;
@@ -375,7 +389,7 @@ export class StairDropScene {
         break;
       case 'heal':
       case 'bottle': {
-        this.hero.cheer();
+        hero.cheer();
         const g = this.items.get(e.itemId);
         if (g) this.releaseItem(e.itemId, g);
         const c = e.type === 'heal' ? 0xff9ec2 : 0x9ff0ff;
@@ -386,7 +400,7 @@ export class StairDropScene {
         break;
       }
       case 'graze':
-        this.hero.cheer();
+        hero.cheer();
         for (let i = 0; i < 5 * n; i++) {
           this.chips.emit({ color: 0xfff27a, x: e.x, y: -e.y + 0.5, z: 0.9, vx: (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 3, g: 9, max: 0.4, size: 0.1, spin: 12 });
         }
@@ -407,6 +421,20 @@ export class StairDropScene {
         }
         break;
       default:
+    }
+  }
+
+  /** 雙人互動：踩頭與互撞 */
+  contact(type: 'stomp' | 'bump', by: 0 | 1, x: number, y: number): void {
+    const stomp = type === 'stomp';
+    if (stomp) {
+      this.heroes[by].bounce();
+      this.heroes[1 - by].land(9);
+      this.addShake(0.18);
+    }
+    for (let i = 0; i < (stomp ? 10 : 5); i++) {
+      const a = (i / (stomp ? 10 : 5)) * Math.PI * 2;
+      this.chips.emit({ color: i % 2 ? 0xffffff : 0xffe14a, x, y: -y, z: 1, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, g: 4, max: 0.32, size: 0.12, spin: 10 });
     }
   }
 
@@ -482,49 +510,17 @@ export class StairDropScene {
     const { prev, cur, alpha, dt } = f;
     const time = lerp(prev.time, cur.time, alpha);
     const camY = lerp(prev.camY, cur.camY, alpha);
-    const x = lerp(prev.x, cur.x, alpha);
-    let y = lerp(prev.y, cur.y, alpha);
-    const over = cur.status === 'over';
-    if (over) this.overT += dt;
 
     this.syncWorld(sim, camY);
     this.platforms.update(dt, time, cur);
 
-    const theme = themeOf(cur.floor);
+    const theme = themeOf(Math.max(cur.floor, f.second?.sim.s.floor ?? 0));
     if (theme !== this.look) this.look = theme;
     this.applyLook(this.look, Math.min(1, dt * 1.6));
     this.backdrop.warm((theme + 1) % THEMES.length);
 
-    // 主角
-    let hx = x;
-    if (over && cur.cause !== 'pit') y -= Math.sin(Math.min(1, this.overT / 0.5) * Math.PI) * 1.1 - Math.max(0, this.overT - 0.25) ** 2 * 26;
-    else if (over) y = cur.camY + FIELD_H + 0.75 + Math.sin(this.overT * 34) * 0.07 * Math.max(0, 1 - this.overT) + Math.min(0.8, this.overT * 0.9);
-    hx = THREE.MathUtils.clamp(hx, -HALF + 0.3, HALF - 0.3);
-    this.hero.root.position.set(hx, -y, 0.2);
-    if (over) this.hero.root.rotation.z += dt * (cur.cause === 'pit' ? 2 : 7);
-    const clear = cur.y - PLAYER_H - (cur.camY + CEILING_TEETH);
-    this.hero.update(dt, {
-      grounded: cur.ground >= 0,
-      vx: cur.vx,
-      vy: cur.vy,
-      facing: cur.facing,
-      time,
-      invuln: cur.invuln,
-      panic: THREE.MathUtils.clamp(1 - clear / 2.4, 0, 1),
-      over,
-    });
-
-    // 落點影子：在正下方最近的平台上，幫助判斷會不會踩到
-    this.placeShadow(sim, x, y, time, over);
-
-    // 高速下落的白色尾巴
-    if (cur.ground < 0 && cur.vy > 8.5 && !over) {
-      this.trail -= dt;
-      if (this.trail <= 0) {
-        this.trail = this.quality === 'high' ? 0.035 : 0.08;
-        this.puffs.emit({ color: 0xffffff, x: x + (Math.random() - 0.5) * 0.5, y: -y + 1.1, z: -0.2, max: 0.3, size: 0.1 });
-      }
-    }
+    this.drawHero(0, sim, prev, alpha, dt, time, f.ended);
+    if (f.second) this.drawHero(1, f.second.sim, f.second.prev, alpha, dt, time, f.ended);
 
     for (const g of this.items.values()) {
       g.children[0].rotation.y = time * 1.8 + g.position.x;
@@ -549,10 +545,51 @@ export class StairDropScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private placeShadow(sim: Simulation, x: number, y: number, time: number, over: boolean): void {
+  private drawHero(i: number, sim: Simulation, prev: SimState, alpha: number, dt: number, time: number, ended = false): void {
+    const cur = sim.s;
+    const hero = this.heroes[i];
+    const over = cur.status === 'over';
+    if (over) this.overT[i] += dt;
+    const t = this.overT[i];
+    const x = lerp(prev.x, cur.x, alpha);
+    let y = lerp(prev.y, cur.y, alpha);
+    if (over && cur.cause !== 'pit') y -= Math.sin(Math.min(1, t / 0.5) * Math.PI) * 1.1 - Math.max(0, t - 0.25) ** 2 * 26;
+    else if (over) y = cur.camY + FIELD_H + 0.75 + Math.sin(t * 34) * 0.07 * Math.max(0, 1 - t) + Math.min(0.8, t * 0.9);
+    const hx = THREE.MathUtils.clamp(x, -HALF + 0.3, HALF - 0.3);
+    hero.root.visible = true;
+    hero.root.position.set(hx, -y, 0.2 - i * 0.12);
+    this.heroXY[i].x = hx;
+    this.heroXY[i].y = y;
+    if (over) hero.root.rotation.z += dt * (cur.cause === 'pit' ? 2 : 7);
+    const clear = cur.y - PLAYER_H - (cur.camY + CEILING_TEETH);
+    hero.update(dt, {
+      grounded: cur.ground >= 0,
+      vx: cur.vx,
+      vy: cur.vy,
+      facing: cur.facing,
+      time,
+      invuln: cur.invuln,
+      panic: THREE.MathUtils.clamp(1 - clear / 2.4, 0, 1),
+      over,
+    });
+
+    // 落點影子：在正下方最近的平台上，幫助判斷會不會踩到
+    this.placeShadow(this.shadows[i], sim, x, y, time, over);
+
+    // 高速下落的白色尾巴
+    if (cur.ground < 0 && cur.vy > 8.5 && !ended) {
+      this.trail[i] -= dt;
+      if (this.trail[i] <= 0) {
+        this.trail[i] = this.quality === 'high' ? 0.035 : 0.08;
+        this.puffs.emit({ color: 0xffffff, x: x + (Math.random() - 0.5) * 0.5, y: -y + 1.1, z: -0.2, max: 0.3, size: 0.1 });
+      }
+    }
+  }
+
+  private placeShadow(shadow: THREE.Mesh, sim: Simulation, x: number, y: number, time: number, over: boolean): void {
     const rows = sim.tower.rows;
     const s = sim.s;
-    this.shadow.visible = false;
+    shadow.visible = false;
     if (over) return;
     for (let i = Math.max(0, sim.rowIndexAt(y - 0.05)); i < rows.length && rows[i].y < y + 7; i++) {
       if (rows[i].y < y - 0.06) continue;
@@ -561,9 +598,9 @@ export class StairDropScene {
         const px = platformX(p, time);
         if (Math.abs(x - px) > p.w / 2 + 0.2) continue;
         const h = rows[i].y - y;
-        this.shadow.position.set(THREE.MathUtils.clamp(x, px - p.w / 2 + 0.2, px + p.w / 2 - 0.2), -rows[i].y + 0.02, 0.2);
-        this.shadow.scale.setScalar(Math.max(0.55, 1 - h * 0.08));
-        this.shadow.visible = true;
+        shadow.position.set(THREE.MathUtils.clamp(x, px - p.w / 2 + 0.2, px + p.w / 2 - 0.2), -rows[i].y + 0.02, 0.2);
+        shadow.scale.setScalar(Math.max(0.55, 1 - h * 0.08));
+        shadow.visible = true;
         return;
       }
     }

@@ -27,6 +27,8 @@ export const SPIKE_SHRINK = 0.16;
 export const BOUNCE_VY = -9.6;
 export const CONVEYOR_SPEED = 2.5;
 export const CRUMBLE_TIME = 0.6;
+/** 雙人對戰時碎板重生所需秒數 */
+export const REGROW_TIME = 2;
 /** 翻板：週期中最後這段時間是打開的；之前 FLIP_WARN 秒會抖動 */
 export const FLIP_OPEN = 0.95;
 export const FLIP_WARN = 0.55;

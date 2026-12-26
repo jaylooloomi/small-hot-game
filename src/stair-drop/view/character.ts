@@ -2,13 +2,26 @@ import * as THREE from 'three';
 import { GeoBuilder, outlineMaterial } from './geo';
 
 const SKIN = 0xffd9b0;
-const HAIR = 0x2b2230;
-const SHIRT = 0xfffaf0;
-const SHORTS = 0xe8483f;
 const SLIPPER_W = 0xf4f8ff;
-const SLIPPER_B = 0x2f7fe0;
-const BAG = 0x58b8f0;
-const BAG_DARK = 0x2f86c8;
+
+/** 兩位主角：髮型、衣服、袋子與描邊都不同，不只靠顏色分辨 */
+export interface Outfit {
+  hair: number;
+  shirt: number;
+  shorts: number;
+  slipper: number;
+  bag: number;
+  bagDark: number;
+  tie: number;
+  outline: number;
+  /** 沖天炮一束，或左右兩顆包子頭 */
+  buns: boolean;
+}
+
+export const OUTFITS: readonly [Outfit, Outfit] = [
+  { hair: 0x2b2230, shirt: 0xfffaf0, shorts: 0xe8483f, slipper: 0x2f7fe0, bag: 0x58b8f0, bagDark: 0x2f86c8, tie: 0xff5d8f, outline: 0xfffdf4, buns: false },
+  { hair: 0x7a3f1e, shirt: 0xffd23f, shorts: 0x2f8f6b, slipper: 0xe8483f, bag: 0xff8fb8, bagDark: 0xd65a8c, tie: 0x43d6a0, outline: 0xffe36b, buns: true },
+];
 
 export interface CharacterPose {
   grounded: boolean;
@@ -56,9 +69,10 @@ export class Character {
   private runPhase = 0;
   private spin = 0;
 
-  constructor() {
+  constructor(private readonly fit: Outfit = OUTFITS[0]) {
+    const { hair: HAIR, shirt: SHIRT, shorts: SHORTS, slipper: SLIPPER_B, bag: BAG, bagDark: BAG_DARK } = fit;
     this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x4a4040 });
-    this.outline = outlineMaterial(0xfffdf4, 0.045);
+    this.outline = outlineMaterial(fit.outline, 0.045);
 
     this.root.add(this.squash);
     this.squash.add(this.turn);
@@ -88,13 +102,19 @@ export class Character {
     this.part(this.head, hb);
 
     // 沖天炮髮束（會晃）
-    this.sprout = this.part(
-      this.head,
-      new GeoBuilder()
-        .ball(0.05, 0xff5d8f, [0, 0.02, 0])
+    const tuft = new GeoBuilder();
+    if (fit.buns) {
+      for (const d of [-1, 1]) {
+        tuft.ball(0.15, HAIR, [d * 0.3, 0.0, 0], [1, 1, 1], 0.1, 12);
+        tuft.torus(0.11, 0.035, fit.tie, [d * 0.24, -0.07, 0], [Math.PI / 2, d * 0.6, 0]);
+      }
+    } else {
+      tuft
+        .ball(0.05, fit.tie, [0, 0.02, 0])
         .ball(0.075, HAIR, [-0.05, 0.13, 0], [0.7, 1.5, 0.7])
-        .ball(0.075, HAIR, [0.05, 0.13, 0], [0.7, 1.5, 0.7])
-    );
+        .ball(0.075, HAIR, [0.05, 0.13, 0], [0.7, 1.5, 0.7]);
+    }
+    this.sprout = this.part(this.head, tuft);
     this.sprout.position.set(0, 0.62, -0.02);
 
     // 眼睛與嘴（不描邊）
@@ -269,12 +289,13 @@ export class Character {
     this.mouth.scale.set(hurting ? 1.3 : 1, open, 0.4);
     this.head.rotation.x = p.panic > 0.4 ? -0.35 : !p.grounded && p.vy > 0 ? 0.22 : 0;
     this.head.rotation.z = Math.sin(this.runPhase) * (running ? 0.05 : 0.02);
-    this.sprout.rotation.z = THREE.MathUtils.clamp(p.vx * 0.07, -0.5, 0.5) + Math.sin(t * 11) * 0.06;
+    const sway = this.fit.buns ? 0.25 : 1;
+    this.sprout.rotation.z = (THREE.MathUtils.clamp(p.vx * 0.07, -0.5, 0.5) + Math.sin(t * 11) * 0.06) * sway;
     this.sprout.scale.y = 1 + THREE.MathUtils.clamp(p.vy * 0.05, -0.2, 0.5);
 
     // 無敵時以縮放節奏呈現，不用高頻閃爍
     const inv = p.invuln > 0 && !p.over;
     this.outline.uniforms.uT.value = inv ? 0.06 + Math.sin(t * 16) * 0.025 : 0.045;
-    (this.outline.uniforms.uColor.value as THREE.Color).set(inv ? 0xffd34d : 0xfffdf4);
+    (this.outline.uniforms.uColor.value as THREE.Color).set(inv ? 0xff9a3d : this.fit.outline);
   }
 }

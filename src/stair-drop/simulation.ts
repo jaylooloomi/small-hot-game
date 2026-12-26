@@ -25,6 +25,7 @@ import {
   MAX_HP,
   PLAYER_H,
   PLAYER_HALF,
+  REGROW_TIME,
   RUN_SPEED,
   SPIKE_SHRINK,
   STAND_TOL,
@@ -112,6 +113,11 @@ export class Simulation {
   readonly events: SimEvent[] = [];
   /** 預演時關掉，避免產生用不到的事件物件 */
   silent = false;
+  /** 以下供雙人對戰：誰推進共用的易碎計時、碎板是否重生、鏡頭要跟的領先者 */
+  ownsWorld = true;
+  regrow = false;
+  leadY = -Infinity;
+  leadFloor = 0;
 
   constructor(
     public readonly seed: number,
@@ -126,6 +132,9 @@ export class Simulation {
   fork(): Simulation {
     const f = new Simulation(this.seed, this.tower, cloneState(this.s));
     f.silent = true;
+    f.regrow = this.regrow;
+    f.leadY = this.leadY;
+    f.leadFloor = this.leadFloor;
     return f;
   }
 
@@ -142,10 +151,10 @@ export class Simulation {
     return i;
   }
 
-  platformById(id: number, nearY: number): Platform | null {
+  platformById(id: number, nearY: number, span = 2): Platform | null {
     const rows = this.tower.rows;
     const c = this.rowIndexAt(nearY);
-    for (let i = Math.max(0, c - 2); i <= Math.min(rows.length - 1, c + 2); i++) {
+    for (let i = Math.max(0, c - span); i <= Math.min(rows.length - 1, c + span); i++) {
       for (const p of rows[i].platforms) if (p.id === id) return p;
     }
     return null;
@@ -183,12 +192,19 @@ export class Simulation {
 
   private stepCrumble(): void {
     const s = this.s;
+    if (!this.ownsWorld) return;
     for (const [id, t] of s.crumble) {
-      if (t <= -1) continue;
+      if (t <= 0) {
+        if (!this.regrow) continue;
+        if (t - DT <= -REGROW_TIME) s.crumble.delete(id);
+        else s.crumble.set(id, t - DT);
+        continue;
+      }
       const n = t - DT;
       if (n <= 0) {
-        s.crumble.set(id, -1);
-        const p = this.platformById(id, s.y);
+        s.crumble.set(id, -DT);
+        // 雙人時踩碎它的可能是離得很遠的另一位
+        const p = this.platformById(id, s.y, 8);
         if (p) this.emit({ type: 'break', id, x: p.x, y: p.y, w: p.w });
         if (s.ground === id) this.leaveGround(p);
       } else s.crumble.set(id, n);
@@ -231,6 +247,10 @@ export class Simulation {
     if (p) {
       s.leaveFloor = p.floor;
       if (p.kind === 'conveyor') s.vx += p.dir * CONVEYOR_SPEED * 0.5;
+    } else {
+      // 被壓下去或踩下去：從目前這層重新起算，不能算成自己連跳好幾層
+      const from = s.ground >= 0 ? this.platformById(s.ground, s.y) : null;
+      s.leaveFloor = from ? from.floor : s.floor;
     }
     s.ground = -1;
   }
@@ -408,8 +428,8 @@ export class Simulation {
 
   private stepCamera(): void {
     const s = this.s;
-    const base = s.time < START_DELAY ? 0 : scrollSpeed(s.floor);
-    const over = s.y - s.camY - FIELD_H * 0.56;
+    const base = s.time < START_DELAY ? 0 : scrollSpeed(Math.max(s.floor, this.leadFloor));
+    const over = Math.max(s.y, this.leadY) - s.camY - FIELD_H * 0.56;
     const target = base + (over > 0 ? Math.min(2.3, over * 1.1) : 0);
     s.camSpeed += (target - s.camSpeed) * Math.min(1, DT * 7);
     s.camY += s.camSpeed * DT;
@@ -443,6 +463,21 @@ export class Simulation {
       this.addBonus(GRAZE_CEILING_POINTS);
       this.emit({ type: 'graze', what: 'ceiling', points: GRAZE_CEILING_POINTS, x: s.x, y: s.y - PLAYER_H });
     }
+  }
+
+  /** 踩到對手頭上而彈起 */
+  launch(vy: number): void {
+    this.leaveGround(null);
+    this.s.ghost = -1;
+    this.s.vy = vy;
+  }
+
+  /** 被踩：穿過腳下的平台往下掉 */
+  pushDown(vy: number): void {
+    const s = this.s;
+    if (s.ground >= 0) s.ghost = s.ground;
+    this.leaveGround(null);
+    s.vy = Math.max(s.vy, vy);
   }
 
   private hurt(cause: 'ceiling' | 'spike', floor: number): void {

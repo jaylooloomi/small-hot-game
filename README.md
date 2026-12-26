@@ -35,7 +35,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **遊戲大廳首頁**：打開 `/`（約 18 KB gzip，秒開不載入 Three.js）
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
-- **試玩垃圾車等等我**：打開 `/games/stair-drop/`（無人值守展示加 `?demo=1`；[規格與實測](docs/game-spec-stair-drop.md)）
+- **試玩垃圾車等等我**：打開 `/games/stair-drop/`，可單人玩或同畫面雙人對戰（無人值守展示加 `?demo=1`；[規格與實測](docs/game-spec-stair-drop.md)）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
 
 ## 程式與資產結構

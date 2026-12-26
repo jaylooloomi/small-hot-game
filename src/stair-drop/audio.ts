@@ -160,6 +160,12 @@ export class StairDropAudio {
     this.hit(0.03, 0.18 * v, 2600, 1.2, 0.005);
   }
 
+  bump(): void {
+    if (!this.ready) return;
+    this.hit(0.07, 0.24, 700, 1);
+    this.tone(260, 0.1, 'triangle', 0.14, 0, 150);
+  }
+
   bounce(): void {
     if (!this.ready) return;
     this.tone(190, 0.3, 'sine', 0.32, 0, 640);

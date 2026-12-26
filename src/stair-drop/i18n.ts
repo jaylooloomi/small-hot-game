@@ -60,6 +60,17 @@ export interface Copy {
   statGraze: string;
   statBottle: string;
   ranks: [string, string, string, string, string, string];
+  duel: {
+    start: string;
+    rule: string;
+    touch: string;
+    win: (n: number) => string;
+    draw: string;
+    lose: Record<LoseCause, (n: number) => string>;
+    stomp: string;
+    tally: string;
+    again: string;
+  };
 }
 
 export const RANK_FLOORS = [0, 15, 35, 65, 100, 160];
@@ -135,6 +146,17 @@ export const COPY: Record<Locale, Copy> = {
     statGraze: '驚險閃過',
     statBottle: '回收瓶',
     ranks: ['才剛穿好拖鞋', '聽到音樂才出門', '巷口攔截手', '社區追車冠軍', '清潔隊想挖角', '垃圾車看到你會加速'],
+    duel: {
+      start: '雙人對戰',
+      rule: '先出局的人輸。可以推人，也可以踩頭',
+      touch: '左半邊 1P，右半邊 2P',
+      win: (n) => `${n}P 贏了`,
+      draw: '同時出局，平手',
+      lose: { ceiling: (n) => `${n}P 被鐵捲門夾扁了`, spike: (n) => `${n}P 被扎到沒力了`, pit: (n) => `${n}P 掉進垃圾車了` },
+      stomp: '踩頭',
+      tally: '勝場',
+      again: '再比一場',
+    },
   },
   en: {
     title: 'Wait Up, Trash Truck!',
@@ -206,6 +228,17 @@ export const COPY: Record<Locale, Copy> = {
     statGraze: 'Close calls',
     statBottle: 'Bottles',
     ranks: ['Still finding slippers', 'Left when the song started', 'Corner interceptor', 'Block champion', 'Scouted by the crew', 'The truck speeds up for you'],
+    duel: {
+      start: '2 players',
+      rule: 'First one out loses. Shoving and head stomps are allowed',
+      touch: 'Left half is 1P, right half is 2P',
+      win: (n) => `${n}P wins`,
+      draw: 'Both out at once. Draw',
+      lose: { ceiling: (n) => `${n}P was flattened by the shutter`, spike: (n) => `${n}P was poked too many times`, pit: (n) => `${n}P fell into the truck` },
+      stomp: 'Stomp',
+      tally: 'Wins',
+      again: 'Rematch',
+    },
   },
   ja: {
     title: '待って！ゴミ収集車',
@@ -277,6 +310,17 @@ export const COPY: Record<Locale, Copy> = {
     statGraze: '間一髪',
     statBottle: 'ボトル',
     ranks: ['まだスリッパを探し中', '曲が鳴ってから出発', '路地の先回り名人', '町内チャンピオン', '清掃員にスカウト', '収集車が逃げ出す速さ'],
+    duel: {
+      start: '2人対戦',
+      rule: '先に脱落したら負け。押しても踏んでもOK',
+      touch: '左半分が1P、右半分が2P',
+      win: (n) => `${n}Pの勝ち`,
+      draw: '同時に脱落、引き分け',
+      lose: { ceiling: (n) => `${n}Pがシャッターに挟まれた`, spike: (n) => `${n}Pが刺されて力尽きた`, pit: (n) => `${n}Pが収集車に落ちた` },
+      stomp: '踏みつけ',
+      tally: '勝ち数',
+      again: 'もう一戦',
+    },
   },
   ko: {
     title: '쓰레기차야 기다려!',
@@ -348,6 +392,17 @@ export const COPY: Record<Locale, Copy> = {
     statGraze: '아슬아슬',
     statBottle: '재활용 병',
     ranks: ['아직 슬리퍼 찾는 중', '노래 듣고 출발', '골목 길목 지킴이', '동네 챔피언', '수거팀이 탐내는 인재', '쓰레기차가 도망가는 속도'],
+    duel: {
+      start: '2인 대전',
+      rule: '먼저 탈락하면 져요. 밀거나 밟아도 돼요',
+      touch: '왼쪽 절반은 1P, 오른쪽 절반은 2P',
+      win: (n) => `${n}P 승리`,
+      draw: '동시 탈락, 무승부',
+      lose: { ceiling: (n) => `${n}P가 셔터에 끼였어요`, spike: (n) => `${n}P가 찔려서 지쳤어요`, pit: (n) => `${n}P가 쓰레기차에 빠졌어요` },
+      stomp: '밟기',
+      tally: '승수',
+      again: '한 판 더',
+    },
   },
 };
 
