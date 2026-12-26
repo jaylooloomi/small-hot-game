@@ -1,3 +1,4 @@
+import { villageLayout, createVillage } from "./village.js";
 import { createMage } from "./mage.js";
 import { meadowTexture } from "./meadow.js";
 import { habitats } from "./habitats.js";
@@ -120,6 +121,66 @@ function cast(i, terrain = true) {
   sparks.instanceColor.needsUpdate = true;
 }
 const fox = foxEncounter(scene, part, { ball, cone, gem, ring }, colors, names);
+const layout = villageLayout();
+const village = createVillage(
+  scene,
+  layout,
+  { tube, cone, gem, ring },
+  part,
+  colors,
+  names,
+);
+let destination,
+  path = [],
+  night = 0;
+const dayColor = new T.Color(),
+  nightColor = new T.Color(0x232455);
+const glow = document.createElement("canvas");
+glow.width = glow.height = 64;
+const brush = glow.getContext("2d"),
+  gradient = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
+gradient.addColorStop(0, "#ffffff");
+gradient.addColorStop(0.1, "#fffcc9");
+gradient.addColorStop(0.24, "#ffca6d77");
+gradient.addColorStop(1, "#ffae3700");
+brush.fillStyle = gradient;
+brush.fillRect(0, 0, 64, 64);
+const lights = new Float32Array(720 * 3);
+for (let i = 0; i < 720; i++) {
+  const a = i * 2.4,
+    d = R() * 33;
+  lights.set([d * cos(a), 0.5 + R() ** 2 * 5, d * sin(a)], 3 * i);
+}
+const field = new T.BufferGeometry();
+field.setAttribute("position", new T.BufferAttribute(lights, 3));
+const stars = new T.Points(
+  field,
+  new T.PointsMaterial({
+    map: new T.CanvasTexture(glow),
+    size: 0.78,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+  }),
+);
+const lantern = new T.PointLight(0xffbd68, 0, 8);
+scene.add(stars, lantern);
+// Fade obstructing branches by clipping whole instances in the camera corridor.
+matte.onBeforeCompile = (shader) => {
+  shader.uniforms.walker = { value: pos };
+  shader.vertexShader =
+    "uniform vec3 walker;\n" +
+    shader.vertexShader.replace(
+      "#include <project_vertex>",
+      "" +
+        `#include <project_vertex>
+ vec3 center=instanceMatrix[3].xyz;
+ vec2 segment=cameraPosition.xz-walker.xz;
+ float along=clamp(dot(center.xz-walker.xz,segment)/max(dot(segment,segment),0.01),0.0,1.0);
+ if(center.y>0.8 && length(center.xz-walker.xz-along*segment)<2.7)gl_Position=vec4(2.,2.,2.,1.);
+ `,
+    );
+};
 const velocity = new V();
 let lift = 0;
 function reset() {
@@ -160,6 +221,8 @@ function reset() {
       continue;
     }
     if (b < 24 || (b < 31 && Math.abs(sin(a * 5)) < 0.46)) continue;
+    if (layout.towers.some((t) => Math.hypot(x - t.p.x, z - t.p.z) < 5))
+      continue;
     plant(ball, 0x476b41, x, 0.01, z, 1.7, 0.04);
     plant(tube, 0x633f36, x, h * 0.3, z, 0.18, h * 0.6);
     let c = pick(leaves);
@@ -190,6 +253,11 @@ function reset() {
     let x = R() * 70 - 35,
       z = R() * 70 - 35,
       b = Math.hypot(x, z);
+    if (
+      b > 22 &&
+      layout.towers.some((t) => Math.hypot(x - t.p.x, z - t.p.z) < 3.4)
+    )
+      continue;
     if (Math.abs(b - 14) < 1.45 || Math.abs(x) < 1.5) continue;
     plant(
       cone,
@@ -218,36 +286,8 @@ function reset() {
       b = 14 + R() * 1.8 - 0.9;
     plant(ball, 0xdaa976, b * cos(a), 0, b * sin(a), 0.72, 0.055, 0.53);
   }
-  // hillside village
-  for (let j = 0; j < 10; j++) {
-    let a = (j * tau) / 10,
-      x = 26 * sin(a),
-      z = 26 * cos(a),
-      h = 3 + R() * 5;
-    plant(tube, 0xffda9d, x, h / 2, z, 2, h);
-    for (let k = 0; k < 3; k++)
-      plant(
-        cone,
-        j % 2 ? 0x346780 : 0x944353,
-        x,
-        h + k * 1.25,
-        z,
-        2.9 - k * 0.64,
-        3.7,
-      );
-    for (let k = 0; k < 8; k++)
-      part(
-        world,
-        ball,
-        lit(0xffcf64),
-        x + 2 * sin((k * PI) / 4),
-        h - 1,
-        z + 2 * cos((k * PI) / 4),
-        0.33,
-        0.64,
-      );
-    plant(gem, 0xffbe45, x, h + 4.6, z, 0.24, 0.73);
-  }
+  village.reset(R);
+  destination = null;
   shrines = colors.map((c, i) => {
     let a = (i * PI) / 3 + R() * 0.23,
       b = 13 + R() * 2,
@@ -318,7 +358,7 @@ $("auto").onclick = () => {
 function manualSpell(i) {
   auto = false;
   target = null;
-  const bonded = fox.cast(i, pos);
+  const bonded = village.cast(i, time) || fox.cast(i, pos);
   cast(i, !bonded);
 }
 $("quest").onclick = () => {
@@ -358,7 +398,7 @@ function dot(x, z, c, r) {
 radar.onclick = (e) => {
   let x = e.offsetX - 60,
     y = e.offsetY - 60;
-  target = shrines
+  target = [...shrines, ...layout.towers]
     .map((s) => s.p)
     .sort(
       (a, b) =>
@@ -379,6 +419,17 @@ radar.onclick = (e) => {
     )[0];
   auto = false;
 };
+$("tower").onclick = () => {
+  const sites = village.chambers.filter(
+    (c) => c.step < 2 && c !== village.inside,
+  );
+  const nearest = sites.sort(
+    (a, b) =>
+      a.tower.p.distanceToSquared(pos) - b.tower.p.distanceToSquared(pos),
+  )[0];
+  auto = false;
+  target = nearest?.tower.p ?? new V();
+};
 $("hint").onclick = () => {
   $("entries").replaceChildren(
     ...garden.entries(names).map((text) => {
@@ -395,7 +446,17 @@ r.setAnimationLoop((now) => {
   prev = now;
   if ($("book").open) return;
   time += dt;
-  scene.background.lerp(new T.Color(sky), dt * 2);
+  night = T.MathUtils.damp(night, village.night ? 1 : 0, 2, dt);
+  scene.background.lerp(dayColor.set(sky).lerp(nightColor, night), dt * 2);
+  sun.intensity = 2.4 - night * 1.83;
+  sun.color.set(0xffdec0).lerp(nightColor, night * 0.75);
+  stars.visible = night > 0.03;
+  stars.rotation.y = time * 0.04;
+  stars.position.y = 0.28 * sin(time * 1.7);
+  lantern.position.copy(pos);
+  lantern.position.y += 2.7;
+  lantern.intensity = night * 18;
+  stars.material.opacity = night;
   let left = shrines.filter((s) => !s.done).sort((a, b) => a.order - b.order);
   if (!left.length) {
     delay += dt;
@@ -409,8 +470,20 @@ r.setAnimationLoop((now) => {
   }
   if (auto) target = left[0]?.p;
   if (target === fox.point && !fox.active) target = null;
-  if (target) dir.subVectors(target, pos).setY(0);
-  if (target === fox.point) dir.setLength(Math.max(0, dir.length() - 2.1));
+  if (destination !== target) {
+    destination = target;
+    path = target ? layout.route(pos, target) : [];
+  }
+  if (target) {
+    if (
+      path.length > 1 &&
+      Math.hypot(path[0].x - pos.x, path[0].z - pos.z) < 0.12
+    )
+      path.shift();
+    dir.subVectors(path[0], pos).setY(0);
+  }
+  if (target === fox.point && path.length === 1)
+    dir.setLength(Math.max(0, dir.length() - 2.1));
   const surface = garden.surface(pos);
   const speed =
     (auto ? 3 : fox.friend ? 8 : 6) *
@@ -426,7 +499,14 @@ r.setAnimationLoop((now) => {
   } else dir.set(0, 0, 0);
   if (surface === 1 && !target) velocity.lerp(dir, 1 - Math.exp(-dt * 4));
   else velocity.copy(dir);
-  pos.addScaledVector(velocity, dt).setY(0).clampLength(0, 33);
+  const steps = Math.max(1, Math.ceil((velocity.length() * dt) / 0.22));
+  for (let i = 0; i < steps; i++) {
+    pos
+      .addScaledVector(velocity, dt / steps)
+      .setY(0)
+      .clampLength(0, 33);
+    layout.collide(pos);
+  }
   lift = T.MathUtils.damp(lift, surface === 3 ? 1.9 : 0, 5, dt);
   pos.y = lift + 0.012;
   pose(
@@ -519,6 +599,11 @@ r.setAnimationLoop((now) => {
     dot(fox.point.x, fox.point.z, "#ffda68", 7 + sin(time * 6));
     dot(fox.point.x, fox.point.z, "#773021", 3);
   }
+  for (const c of village.chambers) {
+    const p = c.tower.p;
+    dot(p.x, p.z, c.step === 2 ? "#66ffba" : "#ffd979", target === p ? 6 : 4);
+    dot(p.x, p.z, "#30213b", 2);
+  }
   dot(pos.x, pos.z, "white", 3);
   cam.position.set(
     pos.x + zoom * sin(angle),
@@ -537,6 +622,9 @@ r.setAnimationLoop((now) => {
     1.25 + lift,
     pos.z + (fox.point.z - pos.z) * focus,
   );
+  $("tower").textContent = village.update(pos, cam.position, time);
+  const solving = village.inside && village.inside.step < 2;
+  $("tower").disabled = !!solving;
   $("status").textContent =
     "第 " +
     round +
@@ -553,6 +641,9 @@ r.setAnimationLoop((now) => {
             : names[magic] + "之術"
       : "星河重生");
   $("auto").textContent = auto ? "Ⅱ 接手探索" : "▷ 自動巡遊";
-  $("hint").textContent = garden.update(time, pos, names);
+  const hint = garden.update(time, pos, names);
+  $("hint").textContent = solving
+    ? "解開封印 · " + $("tower").textContent.replace("塔內依序施法", "")
+    : hint;
   r.render(scene, cam);
 });

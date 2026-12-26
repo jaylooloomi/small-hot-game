@@ -126,6 +126,18 @@
         transform: none;
       }
     }
+    #tower {
+      position: absolute;
+      top: 154px;
+      left: 10px;
+      font-size: 13px;
+      background: #231939ec;
+    }
+    @media (max-height: 550px) {
+      #tower {
+        top: 53px;
+      }
+    }
   </style>
   <header>
     ✧　<strong>星露谷地</strong>　✧
@@ -145,6 +157,7 @@
     "
   ></canvas>
   <button hidden id="quest"></button>
+  <button id="tower">探索星塔</button>
   <footer>
     <button id="hint" aria-label="開啟魔法圖鑑"></button>
     <div id="spells"></div>
@@ -156,6 +169,7 @@
     <p>
       喚醒第一座祭壇後，點追星狐接近牠。<br />在三公尺內施放指定法術即可同行。
     </p>
+    <p>點探索星塔，入塔後依提示施法。<br />解開三座塔的封印，召喚星夜。</p>
     <div id="entries"></div>
     <p>點地或 WASD 移動 · 拖曳環視<br />點雷達前往祭壇 · 數字 1–6 施法</p>
     <form method="dialog"><button>返回谷地</button></form>
