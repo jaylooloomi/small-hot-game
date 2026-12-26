@@ -1,3 +1,4 @@
+import { menu, clearance, exchange } from "./service.js";
 import { readPace, challengeLink, comparePace } from "./pace.js";
 import { rollStroke, rollingPose, fitGrip } from "./rolling.js";
 import { renderer, showFallback } from "./boot.js";
@@ -123,6 +124,9 @@ for (const s of [-1, 1]) {
   board(tray, 0, 0.19, s * 1.54, 9.4, 0.32, 0.19, 0xa75a31);
   board(tray, s * 4.6, 0.19, 0, 0.2, 0.32, 3.15, 0xa75a31);
 }
+const incoming = tray.clone();
+scene.add(incoming);
+incoming.visible = false;
 const ivory = 0xffe6b7;
 function dish(x, z, r) {
   const p = put(scene, new T.Group(), x, 0, z);
@@ -374,7 +378,8 @@ method.onchange = () => {
     "下一顆起・" + method.selectedOptions[0].textContent;
   method.blur();
 };
-function sample(i) {
+const flavors = menu(recipes.length);
+function sample() {
   const mixed = method.value === "mix";
   const rolled = mixed ? R() < 0.33 : method.value === "roll";
   return {
@@ -383,12 +388,13 @@ function sample(i) {
     count: 9 + Math.floor(R() * 6),
     seed: R() * 6,
     angle: R() * 0.36 - 0.18,
-    recipe: recipes[i % 6],
+    recipe: recipes[flavors.take()],
     duration: (rolled ? 7 : 5.5) + R() * 1.4,
   };
 }
 function seat(i, s) {
   const m = slots[i];
+  m.userData.spec = s;
   m.visible = true;
   m.position.set(((i % 4) - 1.5) * 2.24, 0.19, i < 4 ? -0.71 : 0.71);
   m.rotation.y = s.angle;
@@ -399,24 +405,34 @@ function seat(i, s) {
   fold(m, s, 1);
 }
 slots.forEach((m) => (m.visible = false));
-for (let i = 0; i < 5; i++) seat(i, sample(i));
+for (let i = 0; i < 5; i++) seat(i, sample());
 let total = 5,
   slot = 5,
   state,
   time = 0,
   paused = false,
   speed = 1;
-function begin() {
+let prepared, nextFlavor, savedAuto;
+function stock(index, seed) {
+  if (prepared === index && seed === undefined) return;
+  prepared = index;
+  ingredients.userData.prepare(index, seed);
+  wrappers.material.color.set(recipes[index][1]);
+}
+function begin(resume) {
   work.visible = true;
   hands.forEach((hand) => (hand.visible = true));
   if (run) {
     const spec = run.order[run.piece - 1];
     state = { ...spec, recipe: recipes[spec.flavor] };
-  } else state = sample(total + 1);
+  } else state = resume ?? sample();
+  nextFlavor = run ? run.order[run.piece]?.flavor : flavors.peek();
   const [name, dough] = state.recipe;
   skin.material.color.set(dough);
-  for (const batch of [mince, ingredients])
-    batch.userData.prepare(recipes.indexOf(state.recipe));
+  const index = recipes.indexOf(state.recipe);
+  mince.userData.prepare(index, Math.floor(state.seed * 1e8));
+  if (resume) stock(savedAuto.prepared, savedAuto.seed);
+  else stock(index);
   document.querySelector("#dish").textContent =
     name +
     (state.rolled ? "・手搓圓餃" : state.round ? "・福袋" : "・月牙") +
@@ -460,6 +476,17 @@ function frame(t) {
   const pickup = 1 - step(0, 0.16);
   const scoop = 1 - step(0.015, 0.205);
   const extraHeight = portrait ? 1.24 : 0;
+  // Move both dishes clear of the camera before restocking. All preparation
+  // starts after the last gesture preview so scrubbing never swaps the food.
+  const change = nextFlavor !== undefined && t > 0.67 && t < 0.89;
+  arrangeDishes();
+  if (change) {
+    const offset = clearance(camera, portrait ? 9.2 : 2, 2) - stack.position.x;
+    const shift = offset * (step(0.67, 0.765) - step(0.795, 0.89));
+    stack.position.x += shift;
+    bowl.position.x -= shift;
+  }
+  if (nextFlavor !== undefined && t >= 0.78) stock(nextFlavor);
   const stackZ = (stack.position.z - 1) * pickup;
   const bowlZ = (bowl.position.z - 1) * scoop;
   skin.position.set(
@@ -596,9 +623,16 @@ function frame(t) {
         step(0.51, 0.58) * (1 - step(0.875, 0.92)),
       );
   });
-  tray.position.x =
-    slot === 7 ? 14 * step(0.9, 1) : slot === 0 ? -14 * (1 - step(0, 0.16)) : 0;
-  if (slot === 7 && t > 0.9) work.position.x += tray.position.x;
+  if (!run && slot === 0 && t < 0.22) {
+    const rail = exchange(t, clearance(camera, 5.2, 4.7));
+    tray.position.x = rail.full;
+    incoming.visible = true;
+    incoming.position.x = rail.empty;
+  } else {
+    incoming.visible = false;
+    tray.position.x = 0;
+    if (slot === 0) slots.forEach((m) => (m.visible = false));
+  }
 }
 
 const $ = (id) => document.getElementById(id);
@@ -852,6 +886,17 @@ window.addEventListener("resize", () => {
   }
 });
 function start(code) {
+  if (!run)
+    savedAuto = {
+      prepared,
+      seed: ingredients.userData.seed,
+      slot,
+      state,
+      time,
+      paused,
+      items: slots.map((m) => (m.visible ? m.userData.spec : null)),
+    };
+  incoming.visible = false;
   clearPlate();
   run = { piece: 1, stage: 0, score: 0, chain: 0, waiting: false, done: false };
   run.code = code ?? "R" + String(Math.floor(100000 + 900000 * R()));
@@ -1146,8 +1191,17 @@ $("exit").onclick = () => {
   run = null;
   document.body.classList.remove("playing");
   $("panel").hidden = true;
-  time = 0;
-  begin();
+  ({ time, slot, paused } = savedAuto);
+  savedAuto.items.forEach((spec, i) => {
+    if (spec) seat(i, spec);
+    else slots[i].visible = false;
+  });
+  begin(savedAuto.state);
+  savedAuto = null;
+  $("pause").setAttribute("aria-pressed", String(paused));
+  $("pauseLabel").textContent = paused ? "繼續" : "暫停";
+  frame(time);
+  renderer.render(scene, camera);
 };
 begin();
 const clock = new T.Clock();
@@ -1223,7 +1277,7 @@ renderer.setAnimationLoop(() => {
   if (time >= 1) {
     seat(slot, state);
     slot = (slot + 1) % 8;
-    if (!slot) slots.forEach((m) => (m.visible = false));
+
     if (!run) total++;
     else run.piece++;
     time %= 1;

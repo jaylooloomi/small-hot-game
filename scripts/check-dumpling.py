@@ -65,6 +65,26 @@ def check(browser, url):
     assert not errors, errors
     page.close()
 
+    # Pause the live table, switch to a challenge and restore the same frame.
+    auto = browser.new_page(viewport={"width": 960, "height": 600})
+    auto.on("pageerror", lambda exc: errors.append(str(exc)))
+    auto.goto(url + "?quality=low")
+    auto.wait_for_selector("#dish:not(:empty)")
+    auto.click("#pause")
+    auto.wait_for_selector('#pause[aria-pressed="true"]')
+    label = auto.inner_text("#dish")
+    auto.mouse.move(0, 0)
+    image = auto.locator("canvas").screenshot()
+    auto.click("#play")
+    auto.wait_for_selector("#guide:visible")
+    auto.keyboard.press("Escape")
+    auto.wait_for_selector('#pause[aria-pressed="true"]')
+    auto.mouse.move(0, 0)
+    assert auto.inner_text("#dish") == label
+    assert auto.locator("canvas").screenshot() == image, "Paused scene changed"
+    assert not errors, errors
+    auto.close()
+
     disabled = browser.new_page()
     disabled.add_init_script("""const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function(type,...args){

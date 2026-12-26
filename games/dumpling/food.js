@@ -205,7 +205,16 @@ export function filling(parent, n, r) {
     );
     batch.count++;
   }
-  group.userData.prepare = (index) => {
+  group.userData.prepare = (
+    index,
+    seed = Math.floor(Math.random() * 4294967296),
+  ) => {
+    // Keep the tiny cuts in place when a suspended serving is restored.
+    group.userData.seed = seed;
+    const random = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
     const { base, accent, cut, leaf, meat } = mixes[index];
     for (const batch of group.children) batch.count = 0;
     const low = mince.geometry !== g;
