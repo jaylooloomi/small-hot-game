@@ -1,44 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2d2a72"/>
-      <stop offset="1" stop-color="#14123a"/>
-    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2f8f"/><stop offset="1" stop-color="#7a5bc7"/></linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset="1" stop-color="#ffe7a3"/></linearGradient>
+    <pattern id="bl" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#f2f0ff"/><circle cx="16" cy="16" r="8" fill="#a99bf2"/><circle cx="48" cy="48" r="8" fill="#a99bf2"/></pattern>
   </defs>
   <rect width="800" height="500" fill="url(#bg)"/>
-  <!-- stars -->
-  <g fill="#ffffff">
-    <circle cx="90" cy="70" r="3"/><circle cx="210" cy="140" r="2"/><circle cx="60" cy="230" r="2.5"/>
-    <circle cx="330" cy="50" r="2"/><circle cx="520" cy="110" r="3"/><circle cx="740" cy="210" r="2"/>
-    <circle cx="700" cy="60" r="2.5"/><circle cx="600" cy="440" r="2"/><circle cx="130" cy="430" r="2"/>
+  <!-- morning is clearly happening outside -->
+  <rect x="18" y="40" width="112" height="190" rx="8" fill="url(#sun)"/><circle cx="74" cy="176" r="30" fill="#fff6cf"/><path d="M74 40 V230 M18 130 H130" stroke="#2a2168" stroke-width="7"/><rect x="18" y="40" width="112" height="190" rx="8" fill="none" stroke="#2a2168" stroke-width="10"/>
+  <path d="M130 60 L520 500 H250 L130 230 Z" fill="#ffe7a3" opacity=".12"/>
+  <g transform="translate(724 128)"><rect x="-48" y="-66" width="96" height="120" rx="6" fill="#fff"/><rect x="-48" y="-66" width="96" height="30" rx="6" fill="#ff6b6b"/><g fill="#b7abf0"><rect x="-34" y="-22" width="16" height="16" rx="3"/><rect x="-8" y="-22" width="16" height="16" rx="3"/><rect x="18" y="-22" width="16" height="16" rx="3"/><rect x="-34" y="4" width="16" height="16" rx="3"/><rect x="-8" y="4" width="16" height="16" rx="3" fill="#ff6b6b"/><rect x="18" y="4" width="16" height="16" rx="3"/></g></g>
+  <!-- ringing alarm clock -->
+  <g fill="none" stroke="#ffe27a" stroke-width="10" stroke-linecap="round"><path d="M192 206 Q172 240 184 276 M168 188 Q138 240 158 296"/><path d="M448 206 Q468 240 456 276"/></g>
+  <g stroke="#2a2168" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" transform="translate(320 254) rotate(-6)">
+    <path d="M-62 92 L-84 124 M62 92 L84 124" stroke-width="18"/>
+    <path d="M-104 -62 C-112 -112 -64 -128 -38 -104 Z M104 -62 C112 -112 64 -128 38 -104 Z" fill="#ffc94d"/>
+    <circle r="108" fill="#ff6b6b"/><circle r="84" fill="#fffaf0"/>
+    <path d="M0 -70 v10 M0 60 v10 M-70 0 h10 M60 0 h10" stroke-width="6"/>
+    <path d="M-44 -28 l28 12 M44 -28 l-28 12" stroke-width="9"/><circle cx="-26" cy="-4" r="7" fill="#2a2168" stroke="none"/><circle cx="26" cy="-4" r="7" fill="#2a2168" stroke="none"/>
+    <path d="M-32 22 Q0 10 32 22 Q32 54 0 54 Q-32 54 -32 22 Z" fill="#7d1f33"/><path d="M-14 48 Q0 34 14 48" fill="#ff9d9d" stroke="none"/>
   </g>
-  <!-- moon -->
-  <path d="M700 120 A70 70 0 1 0 760 210 A56 56 0 1 1 700 120 Z" fill="#ffe9a8"/>
-  <!-- pillow hills -->
-  <path d="M0 400 Q200 350 420 400 T800 390 L800 500 L0 500 Z" fill="#221f5a"/>
-  <!-- alarm clock -->
-  <g transform="translate(360 270)">
-    <circle cx="0" cy="0" r="120" fill="#b9a6ff"/>
-    <circle cx="0" cy="0" r="98" fill="#f5f1ff"/>
-    <path d="M-120 -40 A22 22 0 0 1 -88 -88" fill="none" stroke="#b9a6ff" stroke-width="0"/>
-    <circle cx="-108" cy="-88" r="34" fill="#8e7bf0"/>
-    <circle cx="108" cy="-88" r="34" fill="#8e7bf0"/>
-    <line x1="-120" y1="-128" x2="-148" y2="-150" stroke="#8e7bf0" stroke-width="12" stroke-linecap="round"/>
-    <line x1="120" y1="-128" x2="148" y2="-150" stroke="#8e7bf0" stroke-width="12" stroke-linecap="round"/>
-    <line x1="0" y1="0" x2="0" y2="-62" stroke="#2d2a72" stroke-width="10" stroke-linecap="round"/>
-    <line x1="0" y1="0" x2="46" y2="20" stroke="#2d2a72" stroke-width="8" stroke-linecap="round"/>
-    <circle cx="0" cy="0" r="9" fill="#2d2a72"/>
-    <g fill="#2d2a72" font-family="Arial, sans-serif" font-weight="900">
-      <text x="-72" y="-64" font-size="22">z</text>
-    </g>
+  <!-- the arm of someone who is absolutely not getting up -->
+  <path d="M574 402 C612 300 560 176 420 134" fill="none" stroke="#2a2168" stroke-width="62" stroke-linecap="round"/><path d="M574 402 C612 300 560 176 420 134" fill="none" stroke="#f2b880" stroke-width="48" stroke-linecap="round"/>
+  <path d="M590 420 C612 340 596 280 566 226" fill="none" stroke="#2a2168" stroke-width="74"/><path d="M590 424 C612 340 596 280 568 230" fill="none" stroke="#5ed0c4" stroke-width="60"/>
+  <path d="M440 108 C400 84 338 88 318 112 C300 118 304 136 320 138 C306 146 314 162 332 160 C326 172 342 182 358 174 C390 184 420 178 438 164 Z" fill="#f2b880" stroke="#2a2168" stroke-width="7" stroke-linejoin="round"/><path d="M320 138 L358 134 M332 160 L364 152" stroke="#2a2168" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#ffe27a"><path d="M270 84 l-22 -24 l34 10 Z M306 66 l-4 -36 l18 28 Z M246 116 l-36 -8 l34 -8 Z"/></g>
+  <!-- sleeper with a nightcap, face squashed into the pillow -->
+  <g stroke="#2a2168" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="496" cy="336" r="46" fill="#f2b880"/><path d="M450 326 C440 280 492 262 522 284 C540 296 546 316 540 330 C516 304 478 306 450 326 Z" fill="#ff6b6b"/><path d="M452 304 C432 300 424 316 430 330" fill="none" stroke="#ff6b6b" stroke-width="13"/><circle cx="430" cy="336" r="10" fill="#fff"/>
+    <path d="M466 336 q8 8 16 0 M504 336 q8 8 16 0" fill="none"/>
   </g>
-  <!-- zZz -->
-  <g fill="#ffffff" font-family="Arial, sans-serif" font-weight="900">
-    <text x="520" y="200" font-size="44" opacity="0.7">Z</text>
-    <text x="570" y="160" font-size="34" opacity="0.5">Z</text>
-    <text x="604" y="128" font-size="24" opacity="0.35">z</text>
-  </g>
-  <!-- 5 min tag -->
-  <rect x="56" y="56" width="168" height="54" rx="27" fill="#ffffff" opacity="0.12"/>
-  <text x="140" y="92" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#ffe9a8">+5:00</text>
+  <!-- blanket mountain -->
+  <path d="M-10 420 C120 380 260 392 380 400 C440 330 560 322 640 372 C700 350 770 372 810 400 V510 H-10 Z" fill="#2a2168"/><path d="M-10 432 C120 392 260 404 384 412 C444 342 560 334 638 384 C700 362 770 384 810 412 V510 H-10 Z" fill="url(#bl)"/>
+  <!-- Zzz stays inside the safe area -->
+  <g fill="#fff" font-family="Arial, Helvetica, sans-serif" font-weight="900"><text x="520" y="118" font-size="66">Z</text><text x="580" y="76" font-size="44" opacity=".85">z</text><text x="614" y="48" font-size="30" opacity=".7">z</text></g>
+  <g transform="translate(236 452)"><rect x="-70" y="-30" width="140" height="54" rx="27" fill="#ff6b6b" stroke="#2a2168" stroke-width="6"/><text y="9" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="31" font-weight="900" fill="#fff">+5:00</text></g>
 </svg>

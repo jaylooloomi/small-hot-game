@@ -42,46 +42,41 @@ a {
 }
 
 /* ============================================================
-   1. Hero — deep teal study, otter holding a controller on a cream hill
+   1. Hero — deep teal study at night, the orange cat peeking over the cream ground
    ============================================================ */
 .site-hero {
   position: relative;
   background: var(--sky);
   color: var(--ink-cream);
   overflow: hidden;
-  padding-top: 28px;
 }
 
-.site-hero::before {
-  content: '';
+.hero-scene {
   position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(248, 242, 228, 0.09) 1.5px, transparent 1.6px);
-  background-size: 26px 26px;
+  left: 50%;
+  bottom: 0;
+  width: 1920px;
+  height: auto;
+  overflow: visible;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
 .hero-inner {
   position: relative;
   z-index: 2;
-  width: min(1200px, 100%);
+  width: min(1280px, 100%);
   margin: 0 auto;
-  padding: 0 28px;
+  padding: 108px 28px 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 740px);
   align-items: end;
-  gap: 24px;
 }
 
 .hero-copy {
-  padding: 18px 0 96px;
-}
-
-.hero-top-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  position: relative;
+  z-index: 1;
+  padding: 0 0 104px;
 }
 
 .site-title {
@@ -115,9 +110,13 @@ a {
 }
 
 .lang-pill {
+  position: absolute;
+  z-index: 3;
+  top: 26px;
+  right: 28px;
   appearance: none;
   border: 1.5px solid rgba(248, 242, 228, 0.34);
-  background: rgba(248, 242, 228, 0.1);
+  background: #34564f;
   color: var(--ink-cream);
   font-family: var(--font-round);
   font-size: 13px;
@@ -131,75 +130,20 @@ a {
 }
 
 .lang-pill:hover {
-  background: rgba(248, 242, 228, 0.2);
+  background: #496a62;
 }
 
 .lang-pill:active {
   transform: scale(0.96);
 }
 
-.hero-art {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  min-height: 330px;
-}
-
-.hero-otter {
-  position: relative;
-  z-index: 2;
+/* Scales by width only: never set a max-height or slice here, that is what used to cut off the ears. */
+.hero-cat {
   display: block;
-  width: min(330px, 86%);
+  width: 100%;
   height: auto;
-  margin-bottom: -34px;
-  animation: otter-bob 4.6s ease-in-out infinite;
-}
-
-.hero-sign {
-  position: absolute;
-  z-index: 3;
-  left: 0;
-  top: 26%;
-  transform: rotate(-6deg);
-  padding: 12px 18px 13px;
-  border-radius: 10px;
-  background: #a86d3e;
-  color: #3b2314;
-  font-weight: 900;
-  font-size: 18px;
-  line-height: 1.22;
-  text-align: center;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
-  border: 3px solid #8a5329;
-}
-
-.hero-sign::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -50px;
-  width: 12px;
-  height: 50px;
-  margin-left: -6px;
-  background: #7c4e29;
-  border-radius: 4px;
-  z-index: -1;
-}
-
-.hero-sign span {
-  display: block;
-}
-
-/* Cream hill the otter sits on; it flows straight into the cream game stage. */
-.hero-ground {
-  position: relative;
-  z-index: 3;
-  height: 84px;
-  width: 110%;
-  margin-left: -5%;
-  background: var(--paper-cream);
-  border-radius: 50% 50% 0 0 / 70px 70px 0 0;
+  margin-bottom: -1px;
+  overflow: visible;
 }
 
 /* ============================================================
@@ -209,11 +153,11 @@ a {
   position: relative;
   background: var(--paper-cream);
   color: var(--ink);
-  padding: 0 0 72px;
+  padding: 18px 0 44px;
 }
 
 .stage-inner {
-  width: min(1200px, 100%);
+  width: min(1280px, 100%);
   margin: 0 auto;
   padding: 0 28px;
 }
@@ -319,13 +263,8 @@ a {
 .game-item[data-size='feature'] .card-cover-link {
   aspect-ratio: auto;
   flex: 1 1 auto;
-  min-height: 300px;
-}
-.game-item[data-size='third'] .card-cover-wrap {
-  aspect-ratio: 4 / 3;
-}
-.game-item[data-size='quarter'] .card-cover-wrap {
-  aspect-ratio: 8 / 5;
+  /* Close to the photo's own 16:10, so neither the owner's head nor the mug is cropped. */
+  min-height: 430px;
 }
 
 /* Desktop horizontal cards: half and wide */
@@ -334,16 +273,18 @@ a {
   flex-direction: row;
 }
 .game-item[data-size='half'] .card-cover-link {
-  background: #13202b;
-}
-.game-item[data-size='half'] .card-cover {
-  object-fit: contain;
-}
-.game-item[data-size='half'] .card-cover-link,
-.game-item[data-size='wide'] .card-cover-wrap,
-.game-item[data-size='wide'] .card-cover-link {
-  width: 42%;
+  width: 44%;
   aspect-ratio: auto;
+}
+.game-item[data-size='wide'] .card-cover-wrap {
+  width: 50%;
+  min-height: 100%;
+}
+.game-item[data-size='wide'] .card-body {
+  justify-content: center;
+}
+.game-item[data-size='wide'] .card-text {
+  flex: 0 0 auto;
 }
 
 .card-body {
@@ -436,14 +377,6 @@ a {
   cursor: default;
 }
 
-.game-card.is-soon .card-cover-wrap::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 52%, rgba(35, 27, 22, 0.28));
-  pointer-events: none;
-}
-
 .btn-pill {
   appearance: none;
   display: inline-flex;
@@ -485,8 +418,23 @@ a {
 }
 
 /* ============================================================
-   3. Footer — returns to deep teal with the same otter
+   3. Footer — cat feet under the stage, then back to deep teal
    ============================================================ */
+.paws-bottom-wrap {
+  background: var(--sky);
+  overflow: hidden;
+  line-height: 0;
+}
+
+.paws-bottom-svg {
+  display: block;
+  width: 360px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+
 .site-footer {
   background: var(--sky);
   color: var(--ink-cream);
@@ -494,17 +442,11 @@ a {
 }
 
 .footer-inner {
-  width: min(1200px, 100%);
+  width: min(1224px, 100%);
   margin: 0 auto;
   display: flex;
   align-items: center;
   gap: 24px;
-}
-
-.footer-otter {
-  width: 116px;
-  height: auto;
-  flex-shrink: 0;
 }
 
 .footer-title {
@@ -639,7 +581,7 @@ a {
 /* ============================================================
    5. Tablet: two columns, feature spans the top row, last card fills the gap
    ============================================================ */
-@media (min-width: 781px) and (max-width: 1023px) {
+@media (min-width: 781px) and (max-width: 1179px) {
   .games-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
@@ -674,26 +616,29 @@ a {
     min-height: 0;
     flex: 0 0 auto;
   }
-  .game-item[data-size='third'] .card-cover-wrap {
-    aspect-ratio: 4 / 3;
-  }
-  .game-item[data-size='quarter'] .card-cover-wrap {
-    aspect-ratio: 8 / 5;
-  }
   .game-item[data-size='feature'] .card-cover-link {
     aspect-ratio: 16 / 9;
+  }
+  .game-item[data-size]:last-child .game-card {
+    flex-direction: row;
+  }
+  .game-item[data-size]:last-child .card-cover-wrap {
+    width: 50%;
   }
   .game-item[data-size='feature'] .card-title {
     font-size: 25px;
   }
   .hero-inner {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
+    grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
   }
-  .hero-otter {
-    width: min(280px, 90%);
+  .hero-scene {
+    display: none;
   }
-  .hero-sign {
-    font-size: 15px;
+  .site-title {
+    font-size: 42px;
+  }
+  .hero-copy {
+    padding-bottom: 76px;
   }
 }
 
@@ -703,53 +648,32 @@ a {
 @media (max-width: 780px) {
   .hero-inner {
     grid-template-columns: minmax(0, 1fr);
-    padding: 0 18px;
-    gap: 0;
+    padding: 64px 18px 0;
+  }
+  .lang-pill {
+    top: 18px;
+    right: 18px;
   }
   .hero-copy {
-    padding: 4px 0 0;
+    padding: 0;
   }
   .site-title {
-    font-size: clamp(38px, 12vw, 52px);
+    font-size: clamp(36px, 11.5vw, 52px);
   }
-  .hero-art {
-    min-height: 240px;
-    margin-top: 18px;
+  .hero-scene {
+    display: none;
   }
-  .hero-otter {
-    width: 230px;
-    margin-bottom: -26px;
+  .hero-cat {
+    width: calc(100% + 36px);
+    margin: 14px -18px -1px;
   }
-  .hero-sign {
-    left: 2%;
-    top: 14%;
-    font-size: 14px;
-    padding: 9px 12px 10px;
-  }
-  .hero-sign::after {
-    bottom: -34px;
-    height: 34px;
-  }
-  .hero-ground {
-    height: 56px;
-    border-radius: 50% 50% 0 0 / 40px 40px 0 0;
-  }
-  .stage-inner,
-  .footer-inner {
+  .stage-inner {
     padding-left: 18px;
     padding-right: 18px;
   }
   .site-footer {
     padding-left: 18px;
     padding-right: 18px;
-  }
-  .footer-inner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-  }
-  .footer-otter {
-    width: 90px;
   }
   .games-list {
     grid-template-columns: minmax(0, 1fr);
@@ -782,23 +706,20 @@ a {
     width: auto;
     aspect-ratio: 16 / 10;
   }
-  .game-item[data-size='half'] .card-cover {
-    object-fit: cover;
-  }
-  /* Coming-soon cards become compact horizontal tiles to keep the page dense. */
+  /* Coming-soon cards become compact tiles: a square thumbnail showing the covers' central safe area. */
   .game-item .game-card.is-soon {
     flex-direction: row;
+    align-items: center;
+    padding: 12px;
   }
-  .game-item[data-size='wide'] .game-card.is-soon .card-cover-wrap {
-    aspect-ratio: auto;
-  }
-  .game-item .game-card.is-soon .card-cover-wrap {
-    width: 40%;
-    aspect-ratio: auto;
-    min-height: 150px;
+  .game-item[data-size] .game-card.is-soon .card-cover-wrap {
+    width: 138px;
+    min-height: 0;
+    aspect-ratio: 1;
+    border-radius: 14px;
   }
   .game-item .game-card.is-soon .card-body {
-    padding: 14px 14px 16px;
+    padding: 4px 4px 4px 16px;
     gap: 8px;
   }
   .game-item .game-card.is-soon .card-title {
@@ -825,15 +746,5 @@ a {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
-  }
-}
-
-@keyframes otter-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
   }
 }

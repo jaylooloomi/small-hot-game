@@ -18,6 +18,8 @@ export interface PortalPlayableGame extends PortalGameBase {
   status: 'playable';
   /** Relative path from site root, resolved with import.meta.env.BASE_URL */
   route: string;
+  /** Portrait artwork for the desktop side-by-side card, where the 16:10 cover would leave empty bands */
+  coverImageTall?: string;
   /** Optional localStorage personal best key */
   bestStorageKey?: string;
   scoreUnit?: 'twd' | 'bites';
@@ -105,6 +107,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     size: 'half',
     route: 'serpent-apex/',
     coverImage: 'portal/serpent-cover.svg',
+    coverImageTall: 'portal/serpent-cover-tall.svg',
     copy: {
       'zh-TW': {
         title: '雙人 3D 貪食蛇',
@@ -153,6 +156,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     size: 'half',
     route: 'games/snack-sneak/',
     coverImage: 'portal/snack-cover.svg',
+    coverImageTall: 'portal/snack-cover-tall.svg',
     bestStorageKey: 'pawty_best_snack',
     scoreUnit: 'bites',
     copy: {

@@ -13,6 +13,9 @@ describe('Portal game catalog', () => {
 
     for (const game of PORTAL_GAMES) {
       expect(existsSync(resolve(PUBLIC_DIR, game.coverImage)), game.coverImage).toBe(true);
+      if (game.status === 'playable' && game.coverImageTall) {
+        expect(existsSync(resolve(PUBLIC_DIR, game.coverImageTall)), game.coverImageTall).toBe(true);
+      }
     }
   });
 

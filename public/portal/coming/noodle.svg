@@ -1,42 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ef6a4c"/>
-      <stop offset="1" stop-color="#d9412b"/>
-    </linearGradient>
-    <pattern id="ring" width="60" height="60" patternUnits="userSpaceOnUse">
-      <circle cx="30" cy="30" r="12" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.16"/>
-    </pattern>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a55"/><stop offset="1" stop-color="#d63a2a"/></linearGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff9ea"/><stop offset="1" stop-color="#f0dcb4"/></linearGradient>
   </defs>
   <rect width="800" height="500" fill="url(#bg)"/>
-  <rect width="800" height="500" fill="url(#ring)"/>
-  <!-- steam -->
-  <g fill="none" stroke="#fff4dc" stroke-width="8" stroke-linecap="round" opacity="0.85">
-    <path d="M340 170 C300 130 380 110 340 60"/>
-    <path d="M410 160 C370 120 450 100 410 46"/>
-    <path d="M480 170 C440 130 520 110 480 60"/>
-  </g>
+  <g fill="#fff" opacity=".1"><path d="M430 250 L-60 60 V190 Z"/><path d="M430 250 L-60 320 V450 Z"/><path d="M430 250 L120 -60 H250 Z"/><path d="M430 250 L390 -60 H500 Z"/><path d="M430 250 L640 -60 H780 Z"/><path d="M430 250 L860 110 V230 Z"/><path d="M430 250 L860 340 V460 Z"/></g>
+  <path d="M0 424 H800 V500 H0 Z" fill="#7a2a1c"/><path d="M0 424 H800" stroke="#ffb27a" stroke-width="8"/>
+  <!-- steam with an itchy-fingers curl -->
+  <g fill="none" stroke="#fff4dc" stroke-width="13" stroke-linecap="round" opacity=".9"><path d="M352 134 C316 100 384 78 350 36"/><path d="M590 146 C626 112 562 86 596 44"/></g>
   <!-- cup -->
-  <path d="M300 200 L500 200 L470 440 Q466 460 446 460 L354 460 Q334 460 330 440 Z" fill="#fff4dc" stroke="#d9412b" stroke-width="6"/>
-  <path d="M300 200 L500 200 L494 250 L306 250 Z" fill="#2f7d70"/>
-  <rect x="340" y="290" width="120" height="70" rx="10" fill="#ffd166"/>
-  <text x="400" y="333" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#7a2a16">3:00</text>
-  <!-- noodles spilling -->
-  <g fill="none" stroke="#f7c55d" stroke-width="6" stroke-linecap="round">
-    <path d="M330 210 C290 190 270 210 250 200"/>
-    <path d="M470 210 C510 190 530 210 552 198"/>
+  <g stroke="#4b1a12" stroke-width="6" stroke-linejoin="round">
+    <path d="M334 196 H598 L562 438 Q558 458 538 458 H394 Q374 458 370 438 Z" fill="url(#cup)"/>
+    <path d="M342 250 H590 L579 326 H353 Z" fill="#2f8f7d"/>
+    <path d="M330 184 H602 Q610 200 598 210 H334 Q322 200 330 184 Z" fill="#fff"/>
+    <!-- lid lifting, eyes peeking out -->
+    <path d="M340 186 C370 158 390 150 604 118 L618 134 C600 160 594 176 594 186 Z" fill="#4b1a12"/>
+    <path d="M328 184 C356 142 450 104 612 96 Q636 104 622 128 C520 128 410 150 340 192 Z" fill="#ffd166"/>
   </g>
-  <!-- stopwatch -->
-  <g transform="translate(140 230)">
-    <circle cx="0" cy="0" r="78" fill="#ffffff"/>
-    <circle cx="0" cy="0" r="66" fill="#fff4dc"/>
-    <rect x="-12" y="-100" width="24" height="18" rx="4" fill="#2f7d70"/>
-    <line x1="0" y1="0" x2="0" y2="-52" stroke="#d9412b" stroke-width="7" stroke-linecap="round"/>
-    <line x1="0" y1="0" x2="36" y2="0" stroke="#2f7d70" stroke-width="6" stroke-linecap="round"/>
-    <circle cx="0" cy="0" r="8" fill="#2f7d70"/>
+  <circle cx="500" cy="162" r="13" fill="#fff"/><circle cx="548" cy="156" r="13" fill="#fff"/><circle cx="496" cy="163" r="6" fill="#4b1a12"/><circle cx="544" cy="157" r="6" fill="#4b1a12"/>
+  <text x="466" y="306" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="56" font-weight="900" fill="#fff4dc">3:00</text>
+  <path d="M424 366 q12 -12 24 0 M484 366 q12 -12 24 0 M448 390 q18 18 36 0" fill="none" stroke="#4b1a12" stroke-width="7" stroke-linecap="round"/><ellipse cx="414" cy="388" rx="13" ry="8" fill="#ff9d87"/><ellipse cx="518" cy="388" rx="13" ry="8" fill="#ff9d87"/>
+  <!-- noodle escaping -->
+  <path d="M352 198 C340 240 372 262 350 300 C334 330 352 352 338 372" fill="none" stroke="#4b1a12" stroke-width="19" stroke-linecap="round"/><path d="M352 198 C340 240 372 262 350 300 C334 330 352 352 338 372" fill="none" stroke="#ffd166" stroke-width="10" stroke-linecap="round"/>
+  <!-- chopsticks propping the lid -->
+  <g stroke-linecap="round"><path d="M404 82 L612 158 M420 58 L622 146" stroke="#4b1a12" stroke-width="17"/><path d="M404 82 L612 158 M420 58 L622 146" stroke="#c98146" stroke-width="8"/></g>
+  <!-- blindfolded stopwatch: no peeking -->
+  <g transform="translate(246 332) rotate(-8)" stroke="#4b1a12" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M-12 -98 H12 V-74 H-12 Z" fill="#ffd166"/><path d="M48 -70 L60 -82" stroke-width="14"/>
+    <circle r="78" fill="#2f8f7d"/><circle r="62" fill="#fff9ea"/><path d="M0 -52 v8 M0 44 v8 M-52 0 h6 M46 0 h6"/>
+    <path d="M-79 -30 Q0 -8 79 -30 L79 4 Q0 26 -79 4 Z" fill="#4b3a8c"/><path d="M76 -18 L104 -44 L100 -16 L112 6 L76 -4 Z" fill="#4b3a8c"/>
+    <path d="M-16 36 q16 -12 32 0" fill="none"/>
   </g>
-  <!-- chopsticks -->
-  <g stroke="#2b1a10" stroke-width="10" stroke-linecap="round">
-    <line x1="560" y1="40" x2="500" y2="200"/><line x1="610" y1="40" x2="548" y2="200"/>
-  </g>
+  <path d="M176 196 q-14 22 0 30 q15 -6 0 -30 M208 184 q-10 16 0 22 q11 -4 0 -22" fill="#bdf0ff"/>
+  <!-- egg and scallions off to the sides -->
+  <g stroke="#4b1a12" stroke-width="5"><ellipse cx="84" cy="418" rx="52" ry="34" fill="#fff"/><circle cx="88" cy="414" r="19" fill="#ffb43f"/><circle cx="710" cy="426" r="22" fill="#9be07b"/><circle cx="710" cy="426" r="9" fill="#e9ffd9"/><circle cx="752" cy="404" r="17" fill="#9be07b"/><circle cx="752" cy="404" r="7" fill="#e9ffd9"/></g>
 </svg>
