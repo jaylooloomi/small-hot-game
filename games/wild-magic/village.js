@@ -302,7 +302,7 @@ export function createVillage(
             : "封印解除 ✧ " + score + " / " + (score < 3 ? 3 : 10);
       until = time + 2;
     }
-    return true;
+    return result;
   }
   function update(pos, cam, time) {
     const previous = inside;

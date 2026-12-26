@@ -138,7 +138,28 @@
         top: 53px;
       }
     }
+    #volume {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+    }
+    @media (max-height: 550px) {
+      #volume {
+        top: 112px;
+        right: 12px;
+      }
+    }
+    @media (max-width: 380px) and (min-height: 551px) {
+      #volume {
+        top: 2px;
+        right: 3px;
+        padding: 7px;
+      }
+    }
   </style>
+  <button id="volume">音效 關</button>
   <header>
     ✧　<strong>星露谷地</strong>　✧
     <p id="status"></p>

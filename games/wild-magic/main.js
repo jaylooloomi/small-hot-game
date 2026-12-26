@@ -1,3 +1,5 @@
+import { valleyAudio } from "./sound.js";
+import { phase } from "./seals.js";
 import { villageLayout, createVillage } from "./village.js";
 import { createMage } from "./mage.js";
 import { meadowTexture } from "./meadow.js";
@@ -9,6 +11,8 @@ const $ = (id) => document.getElementById(id),
   cam = new T.PerspectiveCamera(54, 1, 0.1, 180),
   r = new T.WebGLRenderer({ antialias: true });
 document.body.append(r.domElement);
+const sound = valleyAudio($("volume"));
+$("book").addEventListener("close", () => sound.pause(false));
 onresize = () => {
   r.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   r.setSize(innerWidth, innerHeight);
@@ -111,6 +115,7 @@ let origin = new V(),
 const garden = habitats(scene, { ball, cone, gem, tube });
 let combo = false;
 function cast(i, terrain = true) {
+  sound.effect("spell", i);
   if (terrain) garden.cast(i, pos, time, names);
   combo = i !== magic && time - born < 2.5;
   magic = i;
@@ -360,11 +365,12 @@ function manualSpell(i) {
   target = null;
   if (village.inside && village.inside.step < 2) {
     const step = village.inside.step;
-    village.cast(i, time);
+    sound.effect(village.cast(i, time));
     if (village.inside.step > step) cast(i, false);
     return;
   }
   const bonded = fox.cast(i, pos);
+  if (bonded) sound.effect("bond");
   cast(i, !bonded);
 }
 $("quest").onclick = () => {
@@ -444,6 +450,7 @@ $("hint").onclick = () => {
       return el;
     }),
   );
+  sound.pause(true);
   $("book").showModal();
 };
 let prev = performance.now();
@@ -505,6 +512,8 @@ r.setAnimationLoop((now) => {
   } else dir.set(0, 0, 0);
   if (surface === 1 && !target) velocity.lerp(dir, 1 - Math.exp(-dt * 4));
   else velocity.copy(dir);
+  const oldX = pos.x,
+    oldZ = pos.z;
   const steps = Math.max(1, Math.ceil((velocity.length() * dt) / 0.22));
   for (let i = 0; i < steps; i++) {
     pos
@@ -515,10 +524,12 @@ r.setAnimationLoop((now) => {
   }
   lift = T.MathUtils.damp(lift, surface === 3 ? 1.9 : 0, 5, dt);
   pos.y = lift + 0.012;
+  const actualSpeed =
+    Math.hypot(pos.x - oldX, pos.z - oldZ) / Math.max(dt, 0.001);
   pose(
     dt,
     time,
-    velocity.length(),
+    actualSpeed,
     time - born,
     colors[magic],
     lift > 0.1 || surface === 1,
@@ -651,5 +662,29 @@ r.setAnimationLoop((now) => {
   $("auto").textContent = auto ? "Ⅱ 接手探索" : "▷ 自動巡遊";
   const hint = garden.update(time, pos, names);
   $("hint").textContent = solving ? village.clue(time) : hint;
+  const inside = village.inside;
+  const beat = solving ? phase(inside, time) : -1;
+  const cue = inside
+    ? beat < 0
+      ? ""
+      : inside.kind === 1
+        ? "echo" + inside.clues[beat]
+        : inside.kind === 3
+          ? "clock"
+          : ""
+    : fox.active
+      ? "fox"
+      : "";
+  const dx = fox.point.x - pos.x,
+    dz = fox.point.z - pos.z;
+  sound.update({
+    night,
+    inside,
+    speed: actualSpeed,
+    surface,
+    height: lift,
+    cue,
+    pan: (dx * cos(angle) - dz * sin(angle)) / Math.max(1, Math.hypot(dx, dz)),
+  });
   r.render(scene, cam);
 });
