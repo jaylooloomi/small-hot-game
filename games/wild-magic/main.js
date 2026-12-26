@@ -1,3 +1,4 @@
+import { habitats } from "./habitats.js";
 import * as T from "three";
 const $ = (id) => document.getElementById(id),
   scene = new T.Scene(),
@@ -103,36 +104,15 @@ const sparks = Array.from({ length: 144 }, () =>
 );
 let origin = new V(),
   born = -10;
-let gardens = [],
-  combo = false;
+const garden = habitats(scene, { ball, cone, gem, tube });
+let combo = false;
 function cast(i) {
+  garden.cast(i, pos, time, names);
   combo = i !== magic && time - born < 2.5;
   magic = i;
   born = time;
   origin.copy(pos);
   sparks.forEach((m) => m.material.color.set(R() < 0.3 ? 0xfffeca : colors[i]));
-  if (i === 4 || i === 5) {
-    for (let k = 0; k < 32; k++) {
-      let a = R() * tau,
-        b = 1 + R() * 3;
-      plant(
-        i === 4 ? cone : ball,
-        colors[i],
-        pos.x + b * cos(a),
-        0.25,
-        pos.z + b * sin(a),
-        0.16,
-        0.25,
-      );
-    }
-    flush();
-    gardens.push(world.children.at(-1));
-    if (gardens.length > 10) {
-      const old = gardens.shift();
-      world.remove(old);
-      old.dispose();
-    }
-  }
 }
 function reset() {
   if (world) {
@@ -145,7 +125,7 @@ function reset() {
   world = new T.Group();
   scene.add(world);
   round++;
-  gardens = [];
+  garden.clear();
   combo = false;
   delay = 0;
   born = -10;
@@ -315,7 +295,23 @@ $("auto").onclick = () => {
   auto = !auto;
   target = null;
 };
-$("spell").onclick = () => cast((magic + 1) % 6);
+function manualSpell(i) {
+  auto = false;
+  target = null;
+  cast(i);
+}
+names.forEach((name, i) => {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.title = i + 1 + " · " + name + "之術";
+  button.style.borderColor = "#" + colors[i].toString(16);
+  button.onclick = () => manualSpell(i);
+  $("spells").append(button);
+});
+addEventListener("keydown", (e) => {
+  if (!$("book").open && !e.repeat && /^[1-6]$/.test(e.key))
+    manualSpell(+e.key - 1);
+});
 $("next").onclick = reset;
 const radar = $("radar"),
   ctx = radar.getContext("2d");
@@ -355,10 +351,21 @@ radar.onclick = (e) => {
     )[0];
   auto = false;
 };
+$("hint").onclick = () => {
+  $("entries").replaceChildren(
+    ...garden.entries(names).map((text) => {
+      const el = document.createElement("div");
+      el.textContent = text;
+      return el;
+    }),
+  );
+  $("book").showModal();
+};
 let prev = performance.now();
 r.setAnimationLoop((now) => {
   const dt = Math.min(0.08, (now - prev) / 1000);
   prev = now;
+  if ($("book").open) return;
   time += dt;
   scene.background.lerp(new T.Color(sky), dt * 2);
   let left = shrines.filter((s) => !s.done).sort((a, b) => a.order - b.order);
@@ -373,10 +380,11 @@ r.setAnimationLoop((now) => {
     dir.applyAxisAngle(new V(0, 1, 0), angle);
   }
   if (auto) target = left[0]?.p;
-  if (target) dir.subVectors(target, pos);
+  if (target) dir.subVectors(target, pos).setY(0);
   if (dir.length() > 0.09) {
     hero.rotation.y = Math.atan2(dir.x, dir.z);
-    pos.addScaledVector(dir.normalize(), dt * (auto ? 3 : 6));
+    const step = Math.min(dir.length(), dt * (auto ? 3 : 6));
+    pos.addScaledVector(dir.normalize(), step);
     pos.y = 0;
     pos.clampLength(0, 33);
   }
@@ -459,5 +467,6 @@ r.setAnimationLoop((now) => {
         : names[magic] + "之術"
       : "星河重生");
   $("auto").textContent = auto ? "Ⅱ 接手探索" : "▷ 自動巡遊";
+  $("hint").textContent = garden.update(time, pos, names);
   r.render(scene, cam);
 });

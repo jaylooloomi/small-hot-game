@@ -58,6 +58,51 @@
     button:hover {
       background: #754960;
     }
+    #spells button {
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-width: 2px;
+      font: bold 18px serif;
+    }
+    #hint {
+      background: #132135dc;
+      border-radius: 18px;
+      color: #ffe2a6;
+      padding: 1px 12px;
+    }
+    @media (max-height: 550px) {
+      header {
+        top: 0;
+      }
+      footer {
+        bottom: 0;
+      }
+      #radar {
+        top: 10px !important;
+        transform: scale(0.76);
+        transform-origin: top right;
+      }
+    }
+    dialog {
+      background: #14253bf5;
+      color: #fff4d6;
+      border: 1px solid #ffde9d;
+      border-radius: 22px;
+      padding: 22px;
+      text-align: center;
+      line-height: 1.7;
+    }
+    dialog::backdrop {
+      background: #14122777;
+    }
+    #hint {
+      display: block;
+      width: 100%;
+      padding: 6px;
+      margin: 0 auto;
+      cursor: pointer;
+    }
   </style>
   <header>
     ✧　<strong>星露谷地</strong>　✧
@@ -77,9 +122,16 @@
     "
   ></canvas>
   <footer>
-    <div>點雷達前往祭壇 · 拖曳環視 · 連按施法共鳴</div>
-    <button id="auto"></button><button id="spell">✦ 施法</button
-    ><button id="next">↻ 新一輪</button>
+    <button id="hint" aria-label="開啟魔法圖鑑"></button>
+    <div id="spells"></div>
+    <button id="auto"></button><button id="next">↻ 新一輪</button>
   </footer>
+  <dialog id="book">
+    <strong>魔法圖鑑</strong>
+    <p>原地依序施放兩道法術，間隔 5 秒內。<br />反轉順序可以改變地景。</p>
+    <div id="entries"></div>
+    <p>點地或 WASD 移動 · 拖曳環視<br />點雷達前往祭壇 · 數字 1–6 施法</p>
+    <form method="dialog"><button>返回谷地</button></form>
+  </dialog>
   <script type="module" src="./main.js"></script>
 </html>
