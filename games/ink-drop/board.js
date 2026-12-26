@@ -1,4 +1,4 @@
-﻿export const W = 9,
+export const W = 9,
   H = 16;
 const patterns = [
   '111',
@@ -13,6 +13,20 @@ const patterns = [
   '011/110',
   '001/111',
 ];
+export function makeSequence(length = 500) {
+  const sequence = [];
+  while (sequence.length < length) {
+    const bag = patterns.map((_, i) => i);
+    while (bag.length)
+      sequence.push(...bag.splice(Math.floor(Math.random() * bag.length), 1));
+  }
+  return sequence.slice(0, length);
+}
+function shapeFor(id) {
+  return patterns[id]
+    .split('/')
+    .map((row) => [...row].map((v) => +v * (1 + (id % 7))));
+}
 const empty = () => Array(W).fill(0);
 export function rotate(shape) {
   return shape[0].map((_, i) => shape.map((row) => row[i]).reverse());
@@ -33,38 +47,47 @@ function place(grid, shape, x, y) {
   grid.splice(0, H, ...Array.from({ length: lines }, empty), ...kept);
   return lines;
 }
+// Search only spawn-row positions reachable by legal player inputs.
 function plan(board) {
+  const queue = [{ x: board.x, s: board.shape, path: [] }];
+  const seen = new Set();
   let best = -Infinity,
-    choice,
-    s = board.shape;
-  for (let r = 0; r < 4; r++, s = rotate(s)) {
-    for (let x = 0; x <= W - s[0].length; x++) {
-      if (!fits(board.grid, s, x, 0)) continue;
-      let y = 0;
-      while (fits(board.grid, s, x, y + 1)) y++;
-      const grid = board.grid.map((row) => row.slice());
-      const lines = place(grid, s, x, y);
-      let holes = 0,
-        rough = 0;
-      const heights = empty().map((_, i) => {
-        let h = 0;
-        grid.forEach((row, j) => {
-          if (row[i]) h ||= H - j;
-          else if (h) holes++;
-        });
-        return h;
+    choice = [];
+  for (const { x, s, path } of queue) {
+    const key = x + ':' + s.map((row) => row.join('')).join('/');
+    if (seen.has(key) || !fits(board.grid, s, x, 0)) continue;
+    seen.add(key);
+    for (const [dx, shape] of [
+      [-1, s],
+      [1, s],
+      [0, rotate(s)],
+    ]) {
+      queue.push({ x: x + dx, s: shape, path: [...path, { dx, shape }] });
+    }
+    let y = 0;
+    while (fits(board.grid, s, x, y + 1)) y++;
+    const grid = board.grid.map((row) => row.slice());
+    const lines = place(grid, s, x, y);
+    let holes = 0,
+      rough = 0;
+    const heights = empty().map((_, i) => {
+      let h = 0;
+      grid.forEach((row, j) => {
+        if (row[i]) h ||= H - j;
+        else if (h) holes++;
       });
-      heights.slice(1).forEach((h, i) => (rough += Math.abs(h - heights[i])));
-      const score =
-        lines * 7 -
-        holes * 10 -
-        rough -
-        2 * Math.max(...heights) +
-        Math.random() * board.noise;
-      if (score > best) {
-        best = score;
-        choice = { s, x };
-      }
+      return h;
+    });
+    heights.slice(1).forEach((h, i) => (rough += Math.abs(h - heights[i])));
+    const score =
+      lines * 7 -
+      holes * 10 -
+      rough -
+      2 * Math.max(...heights) +
+      Math.random() * board.noise;
+    if (score > best) {
+      best = score;
+      choice = path;
     }
   }
   return choice;
@@ -76,6 +99,9 @@ export class Board {
   index = 0;
   dead = false;
   combo = 0;
+  cleared = 0;
+  attacks = 0;
+  bestCombo = 0;
   constructor(auto, sequence) {
     this.auto = auto;
     this.sequence = sequence;
@@ -83,22 +109,16 @@ export class Board {
     this.spawn();
   }
   spawn() {
-    const id =
-      this.sequence[this.index++] ??
-      Math.floor(Math.random() * patterns.length);
-    this.shape = patterns[id]
-      .split('/')
-      .map((row) => [...row].map((v) => +v * (1 + (id % 7))));
+    if (this.index + 1 >= this.sequence.length)
+      this.sequence.push(...makeSequence(patterns.length));
+    this.shape = shapeFor(this.sequence[this.index++]);
+    this.next = shapeFor(this.sequence[this.index]);
     this.x = Math.floor((W - this.shape[0].length) / 2);
     this.y = 0;
     this.elapsed = 0;
     this.dead = !fits(this.grid, this.shape, this.x, 0);
-    if (this.auto && !this.dead) {
-      const target = plan(this);
-      this.shape = target.s;
-      this.x = target.x;
-      this.dead = !fits(this.grid, this.shape, this.x, 0);
-    }
+    this.path = this.auto && !this.dead ? plan(this) : [];
+    this.grounded = 0;
     this.speed = 45 + Math.random() * 55;
   }
   move(dx, dy, s = this.shape) {
@@ -107,6 +127,26 @@ export class Board {
     this.y += dy;
     this.shape = s;
     return true;
+  }
+  advance(dt, interval) {
+    this.elapsed += dt;
+    while (this.path.length && this.elapsed >= 52) {
+      const step = this.path.shift();
+      this.move(step.dx, 0, step.shape);
+      this.elapsed -= 52;
+    }
+    if (this.path.length) return false;
+    while (this.elapsed >= interval) {
+      this.elapsed -= interval;
+      if (!this.move(0, 1)) break;
+    }
+    this.grounded = fits(this.grid, this.shape, this.x, this.y + 1)
+      ? 0
+      : this.grounded + dt;
+    return this.grounded >= (this.auto ? 90 : 360);
+  }
+  hardDrop() {
+    this.y = this.dropY();
   }
   dropY() {
     let y = this.y;
@@ -117,7 +157,14 @@ export class Board {
     const lines = place(this.grid, this.shape, this.x, this.y);
     this.combo = lines ? this.combo + 1 : 0;
     this.score += 5 + lines * lines * 100 + Math.max(0, this.combo - 1) * 50;
-    other.pending += Math.max(0, lines - 1) + (this.combo >= 2 ? 1 : 0);
+    const power = Math.max(0, lines - 1) + (this.combo >= 2 ? 1 : 0);
+    this.blocked = Math.min(this.pending, power);
+    this.pending -= this.blocked;
+    this.sent = power - this.blocked;
+    this.cleared += lines;
+    this.attacks += this.sent;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    other.pending += this.sent;
     while (this.pending > 0) {
       this.pending--;
       if (this.grid.shift().some(Boolean)) this.dead = true;

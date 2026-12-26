@@ -1,94 +1,121 @@
-// Each pair gives one pen waypoint on a 10 × 10 writing grid.
-const strokes = {
-  加: '03534839 21250609 6369 639399 6898',
-  油: '0213 0415 0916 3439 349499 376797 396999 6169',
-  上: '5158 5484 0999',
-  大: '0494 51543609 547789',
-  火: '51543609 1224 9274 547789',
-  力: '13938879 51553509',
-  分: '412304 618394 26767769 464829',
-  全: '5105 517394 3474 2686 5459 1999',
-  出: '12148482 5159 16199996',
-  手: '8122 2484 0696 525948',
-  快: '2129 0305 3234 438386 3696 61664839 667899',
-  來: '1292 5159 232506 2536 737586 7586 5619 5699',
-  吧: '1318 13333818 41919545 6165 4148479896',
-  太: '1494 51543519 547799 3849',
-  好: '311638 0323433609 519173 4595 737968',
-  '！': '6166 5869',
-};
+// Stroke outlines and pen paths are distributed separately under ARPHICPL.TXT.
 const phrases = [
-  '加油！',
-  '火力全出',
+  '加油',
+  '全力衝',
   '全力出手',
-  '上吧！',
-  '快上！',
-  '來吧！',
-  '太好！',
+  '上吧',
+  '快上',
+  '來吧',
+  '太漂亮',
   '加油加油',
   '大力出手',
-  '快來！',
-  '加分！',
+  '快來',
+  '加分',
+  '再來',
+  '再一次',
+  '我能行',
+  '拚到底',
+  '小心',
+  '衝',
+  '爆發',
+  '守住',
+  '漂亮',
 ];
 const ctx = document.querySelector('#ink').getContext('2d');
-let last = -1,
-  paths = [],
-  age = Infinity,
-  total;
+let glyphs,
+  previous,
+  queued,
+  age = 0,
+  total = 0,
+  strokes = [],
+  held = false;
+fetch(import.meta.env.BASE_URL + 'ink-drop/duel-strokes.json')
+  .then((response) => response.json())
+  .then((data) => {
+    glyphs = data.glyphs;
+  })
+  .catch(() => {
+    ctx.font = 'bold 120px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe97a';
+    ctx.fillText('加油！', 400, 133);
+  });
+export function cheer(text) {
+  queued = text;
+}
 function write() {
-  let n;
-  do n = Math.floor(Math.random() * phrases.length);
-  while (n === last);
-  last = n;
+  const options = phrases.filter((p) => p !== previous);
+  const phrase =
+    queued && queued !== previous
+      ? queued
+      : options[Math.floor(Math.random() * options.length)];
+  previous = phrase;
+  queued = null;
   age = total = 0;
-  paths = [];
-  const phrase = phrases[n],
-    slant = Math.random() * 0.13;
-  for (let i = 0; i < phrase.length; i++) {
-    const base = 400 + (i - phrase.length / 2) * 160,
-      top = 8 + Math.random() * 12;
-    for (const stroke of strokes[phrase[i]].split(' ')) {
-      let prev;
-      for (const p of stroke.match(/../g)) {
-        const point = [
-          base + 15 * (+p[0] + slant * (9 - p[1])) + Math.random() * 5,
-          top + 15 * p[1] + Math.random() * 5,
-        ];
-        if (prev) {
-          const duration =
-            Math.hypot(point[0] - prev[0], point[1] - prev[1]) *
-            (0.6 + Math.random() * 0.5);
-          paths.push({
-            prev,
-            point,
-            start: total,
-            duration,
-            width: 10 + Math.random() * 5,
-          });
-          total += duration;
-        }
-        prev = point;
+  held = false;
+  strokes = [];
+  const count = [...phrase].reduce((n, c) => n + glyphs[c].strokes.length, 0);
+  const tempo = (1950 + Math.random() * 650) / count;
+  const slant = Math.random() * 0.11;
+  for (const [index, c] of [...phrase].entries()) {
+    const glyph = glyphs[c];
+    const x = 400 + (index - phrase.length / 2) * 164 + Math.random() * 6;
+    const y = 144 + Math.random() * 10;
+    const scale = 0.155 + Math.random() * 0.012;
+    for (const [j, outline] of glyph.strokes.entries()) {
+      const median = glyph.medians[j];
+      const path = new Path2D();
+      let distance = 0;
+      path.moveTo(...median[0]);
+      for (let k = 1; k < median.length; k++) {
+        const [u, v] = median[k],
+          [a, b] = median[k - 1];
+        path.lineTo(u, v);
+        distance += Math.hypot(u - a, v - b);
       }
-      total += 35;
+      const duration =
+        tempo *
+        (0.38 + Math.min(distance, 950) / 850) *
+        (0.85 + Math.random() * 0.3);
+      strokes.push({
+        outline: new Path2D(outline),
+        path,
+        distance,
+        x,
+        y,
+        scale,
+        slant,
+        start: total,
+        duration,
+      });
+      total += duration + tempo * 0.13;
     }
+    total += 65;
   }
 }
 export function ink(dt) {
+  if (!glyphs) return;
   age += dt;
-  if (age > total + 1800 || !paths.length) write();
+  if (!strokes.length || age > total + 1600) write();
+  if (held && age < total + 1200) return;
+  held = age >= total;
   ctx.clearRect(0, 0, 800, 180);
-  ctx.globalAlpha = Math.min(1, (total + 1800 - age) / 400);
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = '#ffe97a';
-  ctx.shadowColor = '#ffac32';
-  ctx.shadowBlur = 8;
-  for (const { prev, point, start, duration, width } of paths) {
+  ctx.globalAlpha = Math.min(1, (total + 1600 - age) / 400);
+  ctx.fillStyle = ctx.strokeStyle = '#ffe578';
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const stroke of strokes) {
+    const { outline, path, distance, x, y, scale, slant, start, duration } =
+      stroke;
     if (age < start) break;
-    const t = Math.min(1, (age - start) / duration);
-    ctx.lineWidth = width;
-    ctx.beginPath();
-    ctx.moveTo(...prev);
-    ctx.lineTo(...point.map((v, i) => prev[i] + (v - prev[i]) * t));
-    ctx.stroke();
+    ctx.save();
+    ctx.transform(scale, 0, slant * scale, -scale, x, y);
+    if (age >= start + duration) ctx.fill(outline);
+    else {
+      ctx.clip(outline);
+      ctx.lineWidth = 180;
+      ctx.setLineDash([(distance * (age - start)) / duration, distance + 1]);
+      ctx.stroke(path);
+    }
+    ctx.restore();
   }
 }
