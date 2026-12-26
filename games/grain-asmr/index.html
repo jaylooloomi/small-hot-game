@@ -1,0 +1,83 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>穀物慢時光 · Grain ASMR</title>
+  <style>
+    body {
+      margin: 0;
+      background: #182023;
+      color: #fff4db;
+      font: 14px system-ui;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    header,
+    nav {
+      position: fixed;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #141818cd;
+      padding: 6px;
+      border: 1px solid #fff2;
+      border-radius: 30px;
+      backdrop-filter: blur(14px);
+    }
+    header {
+      top: 14px;
+      left: 14px;
+      padding: 9px 16px;
+    }
+    nav {
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    button,
+    a {
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      padding: 8px 10px;
+      border-radius: 22px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    a {
+      padding: 0 6px 0 0;
+    }
+    button:hover,
+    #next {
+      background: #efbe78;
+      color: #24190e;
+    }
+    .clean header,
+    .clean nav {
+      display: none;
+    }
+    @media (max-width: 430px) {
+      button {
+        padding: 7px 5px;
+      }
+      nav {
+        gap: 1px;
+      }
+    }
+  </style>
+  <header><a href="../../">‹ 大廳</a>｜穀物慢時光　<span></span></header>
+  <nav>
+    <button id="next"></button><button id="pause">暫停</button
+    ><button id="speed">1×</button><button id="sound">開聲音</button
+    ><button id="hide">隱藏</button>
+  </nav>
+  <script type="module" src="./main.js"></script>
+</html>
