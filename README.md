@@ -70,6 +70,7 @@ worker/                        # Cloudflare Workers + D1 分數重播驗算與 O
 - [docs/game-spec-cat.md](docs/game-spec-cat.md)：喵的破壞王玩法規格 v1。
 - [docs/assets.md](docs/assets.md)：3D 模型、PBR 貼圖與 HDRI 素材授權清單（100% CC0 / 原創）。
 - [docs/design/README.md](docs/design/README.md)：第一關手機直式線框設計與 Phase 1 寫實視覺驗證報告。
+- [docs/roadmap.md](docs/roadmap.md)：後續開發清單（進行中、已排入、等待條件）。
 - [docs/status.md](docs/status.md)：專案進度匯總。
 - [docs/ideas.md](docs/ideas.md)：30 個題材總表與篩選五關（3 秒鉤子、全球共同經驗、一指操作、可截圖比較數字、失敗也好笑）。
 - [docs/shortlist.md](docs/shortlist.md)：挑選清單（第 1 款貓的復仇、第 2 款上課偷吃零食），含候補與暫緩。
