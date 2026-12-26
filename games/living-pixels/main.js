@@ -1,3 +1,4 @@
+import { createRiver, lightHarbor, quay } from "./harbor.js";
 import { bridge, bridges, sites, waypoint } from "./routes.js";
 import { landmarks, makeRescue } from "./rescue.js";
 import * as T from "three";
@@ -8,9 +9,9 @@ const r = new T.WebGLRenderer(),
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
 document.body.append(r.domElement);
 scene.background = new T.Color(0x0b1326);
-const sun = new T.DirectionalLight(0xffedcd, 2);
+const sun = new T.DirectionalLight(0xffedcd, 1.65);
 sun.position.set(6, 12, 5);
-scene.add(sun, new T.HemisphereLight(0xc1dbff, 0x987da0, 1.45));
+scene.add(sun, new T.HemisphereLight(0xc1dbff, 0x987da0, 0.81));
 const cube = new T.BoxGeometry(),
   leaf = new T.IcosahedronGeometry(1, 0),
   round = new T.CylinderGeometry(0.75, 1, 1, 12);
@@ -18,16 +19,33 @@ function mesh(parent, x, y, z, w, h, d, color, geo = cube, lit = true) {
   const obj = new T.Mesh(
     geo,
     lit
-      ? new T.MeshStandardMaterial({ color })
+      ? new T.MeshLambertMaterial({ color })
       : new T.MeshBasicMaterial({ color }),
   );
   obj.position.set(x, y, z);
   obj.scale.set(w, h, d);
+  obj.castShadow = lit;
+  obj.receiveShadow = lit;
   parent.add(obj);
   return obj;
 }
 import { makeRandom, nextSeed } from "./night.js";
 const params = new URLSearchParams(location.search);
+let quality = params.get("mode") || "auto";
+let lite = quality === "lite";
+let slowFrames = 0;
+function updateQuality() {
+  $("quality").textContent =
+    quality === "auto" ? "自動畫質" : lite ? "流暢" : "精緻";
+  $("quality").title = lite ? "流暢模式" : "精緻模式";
+}
+$("quality").onclick = () => {
+  quality = quality === "auto" ? "lite" : quality === "lite" ? "full" : "auto";
+  lite = quality === "lite";
+  slowFrames = 0;
+  resize();
+};
+
 let seed = /^\d{1,10}$/.test(params.get("seed"))
   ? Number(params.get("seed")) >>> 0
   : Math.floor(Math.random() * 4294967296);
@@ -47,23 +65,54 @@ $("share").onclick = async () => {
 };
 const V = T.Vector3,
   pick = (a) => a[Math.floor(rand() * a.length)];
-const hero = new T.Group();
+const arch = new T.CircleGeometry(0.5, 16, 0, Math.PI);
+const hero = new T.Group(),
+  body = new T.Group();
 scene.add(hero);
-mesh(hero, 0, 0.88, 0, 0.43, 0.88, 0.38, 0xfde8c4, round);
-mesh(hero, 0, 1.48, 0, 0.32, 0.34, 0.32, 0x372134, leaf);
-mesh(hero, 0, 1.75, 0, 0.64, 0.09, 0.64, 0xffbb4e, round);
-mesh(hero, 0, 1.88, 0, 0.38, 0.24, 0.38, 0xf99337, round);
-mesh(hero, 0, 1.3, 0, 0.38, 0.16, 0.38, 0xe13931, round);
-mesh(hero, 0.52, 0.94, 0.1, 0.21, 0.34, 0.21, 0xffdf71, round, false);
-const legs = [-1, 1].map((i) =>
-  mesh(hero, i * 0.16, 0.28, 0, 0.17, 0.6, 0.2, 0x53435b),
-);
-const water = mesh(scene, 0, -0.45, 0, 130, 0.3, 130, 0x145572);
+hero.add(body);
+mesh(body, 0, 0.88, 0, 0.43, 0.88, 0.38, 0xfde8c4, round);
+mesh(body, 0, 1.48, 0, 0.32, 0.34, 0.32, 0x372134, leaf);
+mesh(body, 0, 1.75, 0, 0.64, 0.09, 0.64, 0xffbb4e, round);
+mesh(body, 0, 1.88, 0, 0.38, 0.24, 0.38, 0xf99337, round);
+mesh(body, 0, 1.3, 0, 0.38, 0.16, 0.38, 0xe13931, round);
+const lantern = new T.Group();
+body.add(lantern);
+lantern.position.set(0.62, 1.07, 0.27);
+mesh(lantern, 0, -0.24, 0, 0.185, 0.33, 0.185, 0xffdf71, round, false);
+for (const y of [-0.43, -0.05])
+  mesh(lantern, 0, y, 0, 0.21, 0.07, 0.21, 0x67311b, round);
+mesh(body, 0.44, 1.12, 0.12, 0.23, 0.48, 0.22, 0xdda567, round).rotation.z =
+  0.97;
+const arm = mesh(body, -0.39, 0.97, 0, 0.2, 0.54, 0.23, 0xdda567, round);
+const scarf = mesh(body, 0, 1.22, -0.63, 0.26, 0.1, 0.72, 0xde2321);
+for (const sign of [-1, 1])
+  mesh(
+    body,
+    0.113 * sign,
+    1.49,
+    0.294,
+    0.055,
+    0.092,
+    0.055,
+    0xffed8a,
+    leaf,
+    false,
+  );
+let stride = 0;
+const legs = [-1, 1].map((sign) => {
+  const hip = new T.Group();
+  hip.position.set(0.155 * sign, 0.54, 0);
+  mesh(hip, 0, -0.24, 0, 0.17, 0.5, 0.2, 0x53435b);
+  mesh(hip, 0, -0.46, 0.06, 0.2, 0.14, 0.32, 0x392730);
+  hero.add(hip);
+  return hip;
+});
+const river = createRiver(scene, r);
+const lighting = lightHarbor(scene, r, sun, lantern);
 const world = new T.Group();
 scene.add(world);
 let lights = [],
   trees = [],
-  ripples = [],
   night = 0,
   weather,
   clock = 0,
@@ -106,6 +155,13 @@ function tree(x, z, kind) {
       color,
       leaf,
     );
+  if (kind === undefined) {
+    for (const child of [...g.children]) {
+      child.position.add(g.position);
+      world.add(child);
+    }
+    world.remove(g);
+  }
   return g;
 }
 const climates = [
@@ -117,9 +173,9 @@ const climates = [
 // Keep moving lights and player-grown trees independent of the static scenery.
 function batchScenery() {
   const groups = new Map();
-  const dynamic = new Set([...ripples, ...lights.map((l) => l.bulb)]);
+  const dynamic = new Set([...lights.map((l) => l.bulb)]);
   for (const obj of world.children) {
-    if (!obj.isMesh || dynamic.has(obj)) continue;
+    if (!obj.isMesh || obj.userData.street || dynamic.has(obj)) continue;
     const key = obj.geometry.uuid + obj.material.type;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(obj);
@@ -139,6 +195,7 @@ function batchScenery() {
       obj.material.dispose();
       world.remove(obj);
     });
+    batch.castShadow = batch.receiveShadow = !!material.isMeshLambertMaterial;
     world.add(batch);
   }
 }
@@ -166,7 +223,7 @@ function reset() {
   world.clear();
   trees = [];
   lights = [];
-  ripples = [];
+
   win = 0;
   goal = null;
   if (night) seed = nextSeed(seed);
@@ -179,7 +236,10 @@ function reset() {
   pos.set(-4, 0, -4);
   const box = (...a) => mesh(world, ...a);
   for (const side of [-1, 1]) {
-    box(0, -0.5, side * 9, 72, 1, 14, 0x566078);
+    const road = box(0, -0.5, side * 9, 72, 1, 14, 0x566078);
+    road.userData.street = true;
+    road.castShadow = false;
+    quay(road.material);
     for (let x = -22; x <= 22; x += 4) {
       if (side > 0) {
         // Cargo piers, mooring lamps and skiffs along the south bank.
@@ -233,7 +293,9 @@ function reset() {
       for (let y = 1.4; y < h - 0.4; y += 2)
         for (const a of [-1, 1]) {
           const c = rand() < 0.8 ? 0xffbd62 : 0x406685;
-          box(x + a, y, side * 9.47, 1, 1.45, 0.1, c, cube, false);
+          box(x + a, y - 0.18, -9.47, 1, 1.08, 0.1, c, cube, false);
+          box(x + a, y + 0.35, -9.47, 1, 1, 0.1, c, arch, false);
+          box(x + a, y - 0.76, -9.35, 1.24, 0.12, 0.35, 0x93684c);
           box(x + a, y, side * 9.38, 0.09, 1.5, 0.1, 0x34293e);
           box(x + a, y + 0.22, side * 9.38, 1, 0.09, 0.1, 0x34293e);
         }
@@ -260,18 +322,6 @@ function reset() {
   for (const x of bridges)
     for (let i = -8; i <= 8; i++)
       box(x, -0.09, i * 0.25, 4, 0.2, 0.235, i % 2 ? 0x98675a : 0xad8063);
-  for (let i = 0; i < 100; i++)
-    ripples.push(
-      box(
-        rand() * 74 - 37,
-        -0.26,
-        rand() * 3.8 - 1.9,
-        rand() * 1.6,
-        0.02,
-        0.06,
-        pick([0x398ba6, 0x87dad7, 0xffb666]),
-      ),
-    );
   batchScenery();
 }
 reset();
@@ -368,12 +418,19 @@ function walk(dt) {
     }
     pos.copy(next).clamp(new V(-34, 0, -7), new V(34, 0, 7));
   }
-  legs.forEach(
-    (o, i) =>
-      (o.rotation.x = dir.length()
-        ? Math.sin(clock * 11 + i * Math.PI) * 0.55
-        : 0),
-  );
+  const moving = dir.lengthSq() > 0;
+  if (moving) stride += dt * 11;
+  const swing = moving ? Math.sin(stride) : 0;
+  legs[0].rotation.x = 0.58 * swing;
+  legs[1].rotation.x = -0.58 * swing;
+  body.position.y = moving
+    ? 0.058 * Math.abs(swing)
+    : 0.018 * Math.sin(clock * 3);
+  arm.rotation.x = -0.48 * swing;
+  lantern.rotation.x = 0.25 * swing + 0.06 * Math.cos(clock * 3);
+  scarf.rotation.x = (moving ? -0.12 : -0.78) + 0.14 * Math.sin(clock * 6);
+  scarf.position.z = -0.34 - 0.31 * Math.cos(scarf.rotation.x);
+  scarf.position.y = 1.27 + 0.31 * Math.sin(scarf.rotation.x);
   rescue.update(pos, clock, dt, auto);
   for (const l of left)
     if (Math.hypot(l.x - pos.x, l.z - pos.z) < 1.2) {
@@ -411,6 +468,7 @@ const rt = new T.WebGLRenderTarget(1, 1),
   post = new T.Scene(),
   screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
 const uniforms = {
+  lite: { value: false },
   tex: { value: rt.texture },
   atlas: { value: new T.CanvasTexture(atlas) },
   grid: { value: new T.Vector2() },
@@ -422,27 +480,38 @@ post.add(
       uniforms,
       vertexShader:
         "varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
-      fragmentShader: `varying vec2 v; uniform sampler2D tex,atlas;uniform vec2 grid;
+      fragmentShader: `varying vec2 v; uniform bool lite; uniform sampler2D tex,atlas;uniform vec2 grid;
 void main(){
  vec2 p=v*grid;
  vec3 c=texture2D(tex,(floor(p)+.5)/grid).rgb;
  float b=max(c.r,max(c.g,c.b));
- float id=floor(clamp(sqrt(b)*15.,0.,15.));
+ float id=floor(clamp(pow(b,.45)*15.,0.,15.));
+ vec3 glow=vec3(0.);
+ if(!lite)for(int i=0;i<8;i++){
+   float angle=float(i)*2.39996;
+   vec2 offset=vec2(cos(angle),sin(angle))*(1.+float(i)*.35);
+   vec3 neighbor=texture2D(tex,(floor(p)+.5+offset)/grid).rgb;
+   glow+=max(neighbor-.42,vec3(0.))*.058;
+ }
  float ink=texture2D(atlas,(fract(p)+vec2(id,0.))/vec2(16.,1.)).a;
- gl_FragColor=vec4((c*(.29+ink*2.4)+.003)*(1.-.85*dot(v-.5,v-.5)),1.);
+ gl_FragColor=vec4((c*(.16+ink*3.25)+vec3(.001,.002,.005)+glow)*(1.-1.13*dot(v-.5,v-.5)),1.);
  #include <colorspace_fragment>
 }`,
     }),
   ),
 );
 function resize() {
+  updateQuality();
+  uniforms.lite.value = lite;
+  r.setPixelRatio(lite ? Math.min(1, 1100 / innerWidth) : 1);
   r.setSize(innerWidth, innerHeight);
 
   uniforms.grid.value
     .set(innerWidth, innerHeight)
-    .divideScalar(near ? 10 : 5)
+    .divide(new T.Vector2(near ? 8 : 4, near ? 12 : 6))
     .ceil();
-  rt.setSize(uniforms.grid.value.x, uniforms.grid.value.y);
+  const factor = lite ? 1 : 2;
+  rt.setSize(uniforms.grid.value.x * factor, uniforms.grid.value.y * factor);
   const h = (near ? 4 : 10) * Math.max(1, (0.85 * innerHeight) / innerWidth);
   cam.top = h;
   cam.bottom = -h;
@@ -453,11 +522,25 @@ function resize() {
 onresize = resize;
 resize();
 let last = 0;
+document.addEventListener("visibilitychange", () => {
+  last = 0;
+});
 r.setAnimationLoop((ms) => {
-  const dt = Math.min(0.08, (ms - last) / 1000);
+  const dt = last ? Math.min(0.25, (ms - last) / 1000) : 0;
   last = ms;
-  clock += dt;
-  walk(dt);
+  if (quality === "auto" && !lite) {
+    slowFrames = dt > 0.05 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+    if (slowFrames >= 18) {
+      lite = true;
+      resize();
+    }
+  }
+  // Keep movement and bridge collision checks stable during slow renders.
+  const steps = Math.max(1, Math.ceil(dt / 0.06));
+  for (let i = 0; i < steps; i++) {
+    clock += dt / steps;
+    walk(dt / steps);
+  }
   festival(trees, clock, win, pos, ending);
   for (const t of trees) {
     const dx = t.position.x - pos.x,
@@ -489,10 +572,6 @@ r.setAnimationLoop((ms) => {
     : trees.length >= 25
       ? "已種滿"
       : "種樹";
-  ripples.forEach((o, i) => {
-    o.position.x += dt * (0.4 + (i % 4) * 0.3);
-    if (o.position.x > 37) o.position.x = -37;
-  });
   for (let i = 0; i < 900; i += 3) {
     coords[i + 1] = (coords[i + 1] + 10 - (win ? -4 : 1) * dt) % 10;
     coords[i] += dt * Math.sin(i + clock);
@@ -532,6 +611,8 @@ r.setAnimationLoop((ms) => {
         : "種樹決定結局");
   if (win && rescue.following && !auto)
     $("hint").textContent = "六燈齊明　送小橘回家後換夜";
+  lighting(lights, clock, lite);
+  river(cam, clock, lite);
   r.setRenderTarget(rt);
   r.render(scene, cam);
   r.setRenderTarget(null);
