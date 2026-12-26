@@ -19,6 +19,8 @@ const ICON = {
 };
 const CAMERAS: readonly [CameraMode, string][] = [['orbit', '環繞'], ['follow', '跟拍'], ['free', '自由']];
 const SPEEDS = [0.5, 1, 2] as const;
+/** 1× 時的整體節奏：珠子與搖臂等比例放慢，物理行為不變 */
+const PACE = 0.65;
 
 function numberParam(name: string, fallback: number, min: number, max: number): number {
   const raw = params.get(name);
@@ -162,13 +164,13 @@ function start(scene: MarbleScene): void {
     requestAnimationFrame(frame);
     const dt = Math.min(0.25, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!paused) sim.advance(Math.min(dt, 0.1) * speed);
-    audio.update(sim.marbles.map((m) => m.speed), sim.drainEvents(), paused);
+    if (!paused) sim.advance(Math.min(dt, 0.1) * speed * PACE);
+    audio.update(sim.marbles.map((m) => m.speed * speed * PACE), sim.drainEvents(), paused);
     if (sim.totalLaps !== shownLaps) {
       shownLaps = sim.totalLaps;
       $('ml-laps').textContent = String(shownLaps);
       const lap = sim.laps[sim.laps.length - 1];
-      if (lap) $('ml-last').textContent = `${lap.seconds.toFixed(1)} 秒`;
+      if (lap) $('ml-last').textContent = `${(lap.seconds / PACE).toFixed(1)} 秒`;
     }
     scene.render(sim, dt);
   };
