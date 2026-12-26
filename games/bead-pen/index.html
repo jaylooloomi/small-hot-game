@@ -24,40 +24,6 @@
       display: block;
       touch-action: none;
     }
-    header,
-    footer {
-      position: absolute;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      white-space: nowrap;
-    }
-    header {
-      top: 4%;
-      width: min(90%, 1000px);
-      justify-content: space-between;
-    }
-    strong {
-      font: 1000 22px Arial;
-      letter-spacing: -1px;
-    }
-    b {
-      color: #ee592f;
-    }
-    small {
-      letter-spacing: 2px;
-    }
-    footer {
-      bottom: 4%;
-      background: #fff8e8;
-      padding: 8px;
-      border-radius: 26px;
-      box-shadow:
-        0 5px #c47e59,
-        0 12px 24px #81391935;
-    }
     button,
     input,
     select {
@@ -88,24 +54,6 @@
     .clean footer {
       display: none;
     }
-    @media (max-width: 690px) {
-      footer {
-        width: min(96%, 370px);
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 6px;
-      }
-      button,
-      input,
-      select {
-        padding: 10px;
-        font-size: 14px;
-      }
-      small {
-        display: none;
-      }
-    }
-
     [hidden],
     .clean aside {
       display: none !important;
@@ -193,21 +141,6 @@
       padding: 5px 14px;
       font-size: 13px;
     }
-    @media (max-width: 840px) {
-      footer {
-        width: min(96%, 370px);
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: 5px;
-      }
-      footer > * {
-        padding: 9px;
-        font-size: 14px;
-      }
-      small {
-        display: none;
-      }
-    }
     @media (max-height: 510px) {
       header {
         top: 1%;
@@ -229,32 +162,6 @@
         padding: 5px;
       }
     }
-    @media (max-width: 365px) {
-      strong {
-        font-size: 16px;
-      }
-      footer > * {
-        font-size: 13px;
-        padding: 7px;
-      }
-      input {
-        width: 82px;
-      }
-      #message {
-        font-size: 12px;
-      }
-    }
-    footer:has(#share:not([hidden])) #guess,
-    footer:has(#share:not([hidden])) #next,
-    footer:has(#share:not([hidden])) select {
-      display: none;
-    }
-    @media (max-width: 840px) {
-      footer:has(#share:not([hidden])) {
-        max-width: 310px;
-      }
-    }
-
     #live,
     #host {
       background: #273146;
@@ -281,12 +188,6 @@
     #answers button:disabled {
       cursor: default;
     }
-    @media (max-width: 870px) {
-      #live {
-        padding: 9px;
-        font-size: 14px;
-      }
-    }
     @media (max-width: 420px) {
       #line #message {
         font-size: 12px;
@@ -299,10 +200,6 @@
         font-size: 14px;
       }
     }
-    footer:has(#share:not([hidden])) #live {
-      display: none;
-    }
-
     @media (min-width: 620px) and (min-height: 460px) {
       .audience {
         width: min(88%, 880px);
@@ -455,15 +352,33 @@
     </div>
   </dialog>
   <header>
-    <strong><b>●</b> DOT CLUB　<small>磁力排珠筆</small></strong
-    ><span
-      ><button id="project" title="開啟另一個視窗，只顯示珠板與直播題目">
+    <strong
+      ><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="1" y="1" width="34" height="34" rx="11" fill="#292e41" />
+        <g fill="#fff5df">
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="24" cy="12" r="4" />
+          <circle cx="12" cy="24" r="4" />
+        </g>
+        <circle cx="24" cy="24" r="4" fill="#ffb51a" />
+      </svg>
+      DOT CLUB <small>磁力排珠筆</small></strong
+    >
+    <nav aria-label="直播及顯示">
+      <button id="live">直播猜圖</button>
+      <button id="project" title="開啟另一個視窗，只顯示珠板與直播題目">
         觀眾窗
       </button>
-      <button id="schedule">排播</button> <button id="sound">聲音 關</button>
-      <button id="hide">隱藏 H</button></span
-    >
+      <button id="schedule" aria-haspopup="dialog">排播</button>
+      <button id="sound" aria-pressed="false">聲音 關</button>
+      <button id="hide" aria-keyshortcuts="H" title="按 H 或點畫面可以還原">
+        隱藏 H
+      </button>
+    </nav>
   </header>
+  <div id="cursor" hidden aria-hidden="true"></div>
+  <div id="loupe" hidden aria-hidden="true"></div>
+  <span class="sr" id="position" aria-live="polite"></span>
   <aside id="quiz" hidden>
     <div id="line">
       <span id="message" aria-live="polite"></span
@@ -487,22 +402,34 @@
     </div>
   </aside>
   <footer id="tools">
-    <span id="hint" hidden>從凸珠起筆可擦除</span>
-    <button id="guess">猜圖</button><button id="live">直播猜圖</button>
-    <button id="play">Ⅱ 暫停</button><button id="next">下一幅 ↠</button
-    ><select aria-label="速度">
-      <option>0.5×</option>
-      <option selected>1×</option>
-      <option>2×</option>
-      <option>4×</option></select
-    ><input maxlength="4" placeholder="輸入文字" aria-label="最多四字" /><button
-      id="write"
-    >
-      寫字</button
-    ><button id="draw">手繪</button><button id="clear">清空</button
-    ><button id="undo" hidden>復原</button
-    ><button id="share" hidden>複製連結</button
-    ><button id="replay" hidden>重播</button>
+    <span id="hint" role="status" hidden>從凸珠起筆可擦除</span>
+    <div id="playback" role="group" aria-label="播放">
+      <button id="play">Ⅱ 暫停</button>
+      <button id="next">下一幅</button>
+      <select aria-label="速度">
+        <option>0.5×</option>
+        <option selected>1×</option>
+        <option>2×</option>
+        <option>4×</option>
+      </select>
+    </div>
+    <div id="lettering" role="group" aria-label="指定文字">
+      <input maxlength="4" placeholder="最多四字" aria-label="輸入最多四字" />
+      <button id="write">寫字</button>
+    </div>
+    <div id="drawing" role="group" aria-label="創作">
+      <button id="draw">手繪</button>
+      <button id="clear" title="清空畫板開始新作，可復原">清空</button>
+      <button id="undo" aria-keyshortcuts="Control+Z Meta+Z" hidden>
+        復原
+      </button>
+      <button id="redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z" hidden>
+        重做
+      </button>
+      <button id="share" hidden>複製連結</button>
+      <button id="replay" hidden>重播</button>
+    </div>
+    <button id="guess">猜圖挑戰</button>
   </footer>
   <script type="module" src="../../src/bead-pen/startup.ts"></script>
 </html>

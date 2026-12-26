@@ -45,6 +45,18 @@ def verify(origin):
         page.click("#again")
         page.click("#exit")
         page.click("#clear")
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("Space")
+        page.keyboard.press("Shift+ArrowDown")
+        page.keyboard.press("Shift+ArrowLeft")
+        draft = "sessionStorage.getItem('bead-pen:draft')"
+        three = page.evaluate(draft)
+        assert len(three) == 6
+        page.keyboard.press("Control+z")
+        assert len(page.evaluate(draft)) == 4
+        page.keyboard.press("Control+Shift+z")
+        assert page.evaluate(draft) == three
+        page.click("#clear")
         for i in range(5):
             page.touchscreen.tap(146 + i * 10, 310)
         page.click("#play")

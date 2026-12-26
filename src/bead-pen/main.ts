@@ -1,5 +1,7 @@
+import { BoardCursor } from './cursor';
 import { Audience } from './audience';
 import './editor.css';
+import './controls.css';
 import { Playlist } from './playlist';
 import { setupEditor } from './editor';
 import {
@@ -18,7 +20,7 @@ import {
 } from './motion';
 import { socketPanel, caseShadow, chromeStudio } from './materials';
 import { BeadSound } from './sound';
-import { encodeDrawing, decodeDrawing } from './drawing';
+import { strokeCells, encodeDrawing, decodeDrawing } from './drawing';
 import {
   shuffle,
   award,
@@ -273,6 +275,7 @@ $('sound').onclick = () => {
   audio ??= new BeadSound();
   void audio.resume();
   audible = !audible;
+  $('sound').setAttribute('aria-pressed', String(audible));
   $('sound').textContent = audible ? '聲音 開' : '聲音 關';
 };
 const raised = new Set<number>(),
@@ -543,6 +546,7 @@ function previewChallenge(deck: Question[]) {
   $('summary').textContent = '共五題，每題七秒。越早猜中，得分越高。';
   $('start').onclick = () => quiz(true, false, deck);
   quizPreview = true;
+  $('live').hidden = true;
   $('schedule').hidden = true;
   begin('GO');
   resize();
@@ -659,22 +663,45 @@ function keepDraft() {
   }
 }
 
+const redoStack: number[][] = [];
+const cursor = new BoardCursor(raised, (x, y) => {
+  const point = new T.Vector3(x, y, 0).project(camera);
+  return {
+    x: ((point.x + 1) * innerWidth) / 2,
+    y: ((1 - point.y) * innerHeight) / 2,
+    diameter: innerWidth / (camera.right - camera.left),
+  };
+});
+window.addEventListener('resize', () => cursor.update());
+canvas.setAttribute(
+  'aria-label',
+  '磁力珠板。方向鍵移動，空白鍵切換鋼珠，Shift 加方向鍵連畫。',
+);
+canvas.onblur = () => cursor.hide();
+function historyButtons() {
+  ($('undo') as HTMLButtonElement).disabled = !historyStack.length;
+  ($('redo') as HTMLButtonElement).disabled = !redoStack.length;
+}
 function saveStroke() {
+  redoStack.length = 0;
   historyStack.push([...raised]);
   if (historyStack.length > 40) historyStack.shift();
+  historyButtons();
 }
-$('undo').onclick = () => {
-  const previous = historyStack.pop();
-  if (!previous) {
-    $('hint').textContent = '沒有更早的筆畫';
-    return;
-  }
+function restoreStroke(redo: boolean) {
+  const previous = (redo ? redoStack : historyStack).pop();
+  if (!previous) return;
+  const destination = redo ? historyStack : redoStack;
+  destination.push([...raised]);
   needsRender = true;
   raised.clear();
   previous.forEach((id) => raised.add(id));
+  historyButtons();
   keepDraft();
-  $('hint').textContent = '已復原上一筆';
-};
+  $('hint').textContent = redo ? '已重做一筆' : '已復原一筆';
+}
+$('undo').onclick = () => restoreStroke(false);
+$('redo').onclick = () => restoreStroke(true);
 $('share').onclick = async () => {
   if (!raised.size) {
     $('hint').textContent = '先畫一幅作品再複製';
@@ -692,6 +719,12 @@ $('share').onclick = async () => {
 };
 function mode(hand: boolean, pause = false) {
   manual = hand;
+  cursor.hide();
+  canvas.tabIndex = hand ? 0 : -1;
+  $('tools').classList.toggle('manual', hand);
+  $('live').hidden = hand || playing || quizPreview;
+  $('redo').hidden = !hand;
+  if (!hand) redoStack.length = 0;
   if (hand) contactId = -1;
   paused = pause;
   pen.visible = !hand;
@@ -700,6 +733,7 @@ function mode(hand: boolean, pause = false) {
   $('draw').textContent = draft && !drawing ? '續畫' : '手繪';
   $('share').hidden = $('undo').hidden = !hand;
   if (!hand) historyStack.length = 0;
+  historyButtons();
   $('hint').hidden = $('replay').hidden = !hand;
   input.hidden = $('write').hidden = hand;
   $('play').textContent = hand ? '▶ 自動' : pause ? '▶ 繼續' : 'Ⅱ 暫停';
@@ -773,6 +807,7 @@ $('replay').onclick = () => {
 const hide = () => {
   if (!playing && !quizPreview) {
     document.body.classList.toggle('clean');
+    cursor.hide();
     resize();
   }
 };
@@ -781,16 +816,54 @@ const params = new URLSearchParams(location.search);
 onkeydown = (e) => {
   if (
     interrupted ||
-    document.querySelector('#editor[open]') ||
-    e.target === input ||
-    e.repeat
+    document.querySelector('dialog[open]') ||
+    e.target === input
   )
     return;
+  if (manual) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      restoreStroke(e.shiftKey);
+      return;
+    }
+    if (e.target === canvas || e.key.startsWith('Arrow')) {
+      if (e.target !== canvas) canvas.focus({ preventScroll: true });
+      if (
+        cursor.key(e, (id, add) => {
+          saveStroke();
+          toggle(id, add);
+          keepDraft();
+        })
+      ) {
+        $('hint').textContent = '方向鍵移動 · 空白鍵放珠或擦除 · Shift 連畫';
+        return;
+      }
+    }
+  }
+  if (e.repeat) return;
+  if (e.key === 'Escape') {
+    if (document.body.classList.contains('clean')) hide();
+    else if (playing || quizPreview) $('exit').click();
+    else if (manual) $('play').click();
+    return;
+  }
+  if (
+    !manual &&
+    !playing &&
+    !quizPreview &&
+    e.code === 'Space' &&
+    (e.target === document.body || e.target === canvas)
+  ) {
+    e.preventDefault();
+    $('play').click();
+    return;
+  }
   if (
     live &&
     e.code === 'Space' &&
     e.target !== $('exit') &&
-    e.target !== $('sound')
+    e.target !== $('sound') &&
+    e.target !== $('project')
   ) {
     e.preventDefault();
     host.click();
@@ -817,20 +890,15 @@ function drag(e: PointerEvent) {
   );
   if (!p) return;
   if (!last) {
-    if (cell(Math.round(p.x), Math.round(p.y)) < 0) return;
+    const id = cell(Math.round(p.x), Math.round(p.y));
+    if (id < 0) return;
     saveStroke();
+    paint = !raised.has(id);
+    toggle(id, paint);
+  } else {
+    for (const id of strokeCells(last, p)) toggle(id, paint);
   }
-  const from = last || p,
-    n = Math.ceil(from.distanceTo(p) * 2) || 1;
-  for (let j = 1; j <= n; j++) {
-    const v = from.clone().lerp(p, j / n),
-      x = Math.round(v.x),
-      y = Math.round(v.y);
-    const i = cell(x, y);
-    if (i < 0) continue;
-    if (!last) paint = !raised.has(i);
-    toggle(i, paint);
-  }
+  cursor.show(Math.round(p.x), Math.round(p.y), e.pointerType === 'touch');
   last = p;
 }
 canvas.onpointerdown = (e) => {
@@ -846,7 +914,12 @@ canvas.onpointerdown = (e) => {
   }
 };
 canvas.onpointermove = drag;
+canvas.onfocus = () => {
+  if (manual && canvas.matches(':focus-visible')) cursor.show(0, 0);
+};
+
 canvas.onlostpointercapture = () => {
+  cursor.hide();
   if (last) keepDraft();
 };
 window.addEventListener('pagehide', keepDraft);

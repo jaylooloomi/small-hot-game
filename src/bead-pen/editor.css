@@ -155,30 +155,7 @@
     margin: 0;
     padding: 6px;
   }
-  header {
-    width: 95%;
-  }
-  header button {
-    padding: 9px;
-    font-size: 13px;
-  }
-  strong {
-    font-size: 16px;
-  }
 }
-@media (max-width: 390px) {
-  header strong {
-    font-size: 13px;
-  }
-  header button {
-    font-size: 12px;
-    padding: 7px;
-  }
-  header strong b {
-    font-size: 13px;
-  }
-}
-
 #requests li:last-child {
   border-bottom: 0;
 }
@@ -210,42 +187,5 @@
     content: ' · 上下滑動看更多';
     font-size: 12px;
     color: #885737;
-  }
-}
-@media (max-width: 350px) {
-  header strong {
-    font-size: 11px;
-  }
-  header button {
-    padding: 6px;
-  }
-}
-
-@media (max-width: 560px) {
-  header strong {
-    font-size: 0;
-    display: none;
-  }
-  header {
-    justify-content: center;
-  }
-  header strong b {
-    font-size: 20px;
-  }
-  header span {
-    display: flex;
-    gap: 4px;
-  }
-  header button {
-    padding: 8px;
-    font-size: 12px;
-  }
-}
-@media (max-width: 360px) {
-  header button {
-    padding: 7px 5px;
-  }
-  header span {
-    gap: 3px;
   }
 }
