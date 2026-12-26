@@ -36,6 +36,7 @@ class MrtDashApp {
   private pointerId = -1;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private hitstopTimer = 0;
   private bestSec = 0;
   private bestDodged = 0;
   private isNewRecord = false;
@@ -49,6 +50,11 @@ class MrtDashApp {
   private bestBadgeEl!: HTMLElement;
   private dodgedPillEl!: HTMLElement;
   private dodgedValEl!: HTMLElement;
+  private punchedPillEl!: HTMLElement;
+  private punchedValEl!: HTMLElement;
+  private btnPunchEl!: HTMLButtonElement;
+  private punchCdMaskEl!: HTMLElement;
+  private comicPopLayerEl!: HTMLElement;
   private topClockEl!: HTMLElement;
   private btnMuteEl!: HTMLButtonElement;
   private btnPauseEl!: HTMLButtonElement;
@@ -68,6 +74,7 @@ class MrtDashApp {
   private resHeadlineEl!: HTMLElement;
   private resTimeEl!: HTMLElement;
   private resDodgedEl!: HTMLElement;
+  private resPunchedEl!: HTMLElement;
   private resCauseEl!: HTMLElement;
   private rankTitleEl!: HTMLElement;
   private rankCommentEl!: HTMLElement;
@@ -135,6 +142,7 @@ class MrtDashApp {
           <a class="pill-dark" id="btn-portal" href="${portalHref}" aria-label="返回大廳">${ICONS.back}<span>大廳</span></a>
           <div class="pill-dark hidden" id="best-badge"></div>
           <div class="dodged-pill hidden" id="dodged-pill">${ICONS.commuter}<span id="dodged-val">0</span></div>
+          <div class="punched-pill hidden" id="punched-pill"><span>👊</span><span id="punched-val">0</span></div>
         </div>
         <div class="top-right-group">
           <button type="button" class="icon-circle" id="btn-mute" aria-label="切換音效">${ICONS.soundOn}</button>
@@ -143,8 +151,16 @@ class MrtDashApp {
       </header>
 
       <div class="top-clock hidden" id="top-clock">0:00</div>
+      <div class="comic-pop-layer" id="comic-pop-layer"></div>
 
-      <div class="play-guide" id="play-guide">← → 左右閃避<br/>被擠到就按 ↑ 往前擠！</div>
+      <button type="button" class="btn-punch hidden" id="btn-punch" aria-label="揮拳揍飛擋路人潮">
+        <span class="punch-cd-mask" id="punch-cd-mask"></span>
+        <span class="punch-icon">👊</span>
+        <span class="punch-text">揍人</span>
+        <span class="punch-key-hint">空白鍵</span>
+      </button>
+
+      <div class="play-guide" id="play-guide">← → 左右閃避 · 按 ↑ 往前擠<br/>按「空白鍵」或右下角 👊 揍飛擋路人！</div>
       <div class="lose-line-hint" id="lose-line-hint">被擠出黃線外就搭不到這班車！</div>
 
       <div class="push-up-anchor" id="push-up-anchor">
@@ -157,12 +173,12 @@ class MrtDashApp {
           <h1 class="title-logo" aria-label="搶上捷運">
             <span>搶</span><span>上</span><span>捷</span><span>運</span>
           </h1>
-          <p class="title-sub">閃開湧下車的人潮，硬擠上這班早八捷運！</p>
+          <p class="title-sub">閃開湧下車的人潮，擋路的直接一拳揍飛！</p>
         </div>
 
         <div class="title-cta">
           <button type="button" class="btn-gold" id="btn-start">衝進月台</button>
-          <p class="title-controls-note">方向鍵・WASD 移動（直接拖曳畫面也行）</p>
+          <p class="title-controls-note">方向鍵・WASD 移動（可拖曳）· 空白鍵／右下按鈕 👊 揍人</p>
         </div>
       </section>
 
@@ -197,6 +213,11 @@ class MrtDashApp {
               <div class="res-stat-val" id="res-dodged">0<small> 人</small></div>
               <div class="res-stat-label">閃過人潮</div>
             </div>
+            <div class="res-divider"></div>
+            <div>
+              <div class="res-stat-val" id="res-punched">0<small> 人</small></div>
+              <div class="res-stat-label">揍飛路人</div>
+            </div>
           </div>
 
           <div class="res-cause" id="res-cause"></div>
@@ -227,6 +248,11 @@ class MrtDashApp {
     this.bestBadgeEl = document.getElementById('best-badge')!;
     this.dodgedPillEl = document.getElementById('dodged-pill')!;
     this.dodgedValEl = document.getElementById('dodged-val')!;
+    this.punchedPillEl = document.getElementById('punched-pill')!;
+    this.punchedValEl = document.getElementById('punched-val')!;
+    this.btnPunchEl = document.getElementById('btn-punch') as HTMLButtonElement;
+    this.punchCdMaskEl = document.getElementById('punch-cd-mask')!;
+    this.comicPopLayerEl = document.getElementById('comic-pop-layer')!;
     this.topClockEl = document.getElementById('top-clock')!;
     this.btnMuteEl = document.getElementById('btn-mute') as HTMLButtonElement;
     this.btnPauseEl = document.getElementById('btn-pause') as HTMLButtonElement;
@@ -245,6 +271,7 @@ class MrtDashApp {
     this.resHeadlineEl = document.getElementById('res-headline')!;
     this.resTimeEl = document.getElementById('res-time')!;
     this.resDodgedEl = document.getElementById('res-dodged')!;
+    this.resPunchedEl = document.getElementById('res-punched')!;
     this.resCauseEl = document.getElementById('res-cause')!;
     this.rankTitleEl = document.getElementById('rank-title')!;
     this.rankCommentEl = document.getElementById('rank-comment')!;
@@ -260,6 +287,11 @@ class MrtDashApp {
     document.getElementById('btn-pause-title')!.addEventListener('click', () => this.goTitle());
     document.getElementById('btn-back-title')!.addEventListener('click', () => this.goTitle());
     document.getElementById('btn-share')!.addEventListener('click', () => void this.copyShare());
+    this.btnPunchEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.handlePunch();
+    });
 
     this.btnPauseEl.addEventListener('click', () => {
       if (this.sim.status === 'playing') this.pauseGame();
@@ -286,6 +318,12 @@ class MrtDashApp {
       } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
         e.preventDefault();
         this.input.down = true;
+      } else if (
+        (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'KeyZ' || e.code === 'KeyF') &&
+        this.sim.status === 'playing'
+      ) {
+        e.preventDefault();
+        if (!e.repeat) this.handlePunch();
       } else if ((e.code === 'Space' || e.code === 'Enter') && (this.sim.status === 'title' || (this.sim.status === 'over' && this.resultShown))) {
         e.preventDefault();
         this.startGame();
@@ -370,9 +408,49 @@ class MrtDashApp {
     this.btnPortalEl.classList.add('hidden');
     this.bestBadgeEl.classList.add('hidden');
     this.dodgedPillEl.classList.remove('hidden');
+    this.punchedPillEl.classList.remove('hidden');
+    this.btnPunchEl.classList.remove('hidden');
     this.topClockEl.classList.remove('hidden');
     this.btnMuteEl.classList.add('hidden');
     this.btnPauseEl.classList.remove('hidden');
+    this.comicPopLayerEl.innerHTML = '';
+    this.hitstopTimer = 0;
+  }
+
+  handlePunch(): void {
+    const events = this.sim.triggerPunch();
+    if (!events.length) return;
+    for (const ev of events) {
+      if (ev.type === 'punch_hit') {
+        const hits = ev.hitCount ?? 1;
+        this.sound.playPunchHit(hits);
+        this.scene.spawnPunchImpact(ev.x ?? this.sim.player.x, ev.z ?? this.sim.player.z - 0.8, hits);
+        this.hitstopTimer = hits >= 2 ? 0.055 : 0.038;
+        const scr = this.scene.projectWorldToScreen(ev.x ?? this.sim.player.x, 1.5, ev.z ?? this.sim.player.z - 0.8);
+        const words =
+          hits >= 3
+            ? ['全壘打！！', '清場神拳！']
+            : hits === 2
+              ? ['雙殺！', '通通閃開！']
+              : ev.koCount === 0
+                ? ['震退！', '再補一拳！']
+                : ['砰！', '扁飛！', '別擋路！', '讓開啦！'];
+        const label = words[Math.floor(Math.random() * words.length)];
+        this.spawnComicPop(label, scr.x, scr.y, hits >= 2);
+      } else if (ev.type === 'punch_swing') {
+        this.sound.playPunchSwing();
+      }
+    }
+  }
+
+  private spawnComicPop(text: string, x: number, y: number, isMulti: boolean): void {
+    const el = document.createElement('div');
+    el.className = `comic-pop${isMulti ? ' is-multi' : ''}`;
+    el.textContent = text;
+    el.style.left = `${Math.max(70, Math.min(window.innerWidth - 70, x))}px`;
+    el.style.top = `${Math.max(80, Math.min(window.innerHeight - 100, y))}px`;
+    this.comicPopLayerEl.appendChild(el);
+    window.setTimeout(() => el.remove(), 750);
   }
 
   pauseGame(): void {
@@ -414,6 +492,8 @@ class MrtDashApp {
     this.btnPortalEl.classList.remove('hidden');
     this.btnMuteEl.classList.remove('hidden');
     this.dodgedPillEl.classList.add('hidden');
+    this.punchedPillEl.classList.add('hidden');
+    this.btnPunchEl.classList.add('hidden');
     this.topClockEl.classList.add('hidden');
     this.btnPauseEl.classList.add('hidden');
 
@@ -432,6 +512,8 @@ class MrtDashApp {
     this.isNewRecord = this.saveBest(snap.elapsed, snap.dodgedCount);
 
     this.dodgedPillEl.classList.add('hidden');
+    this.punchedPillEl.classList.add('hidden');
+    this.btnPunchEl.classList.add('hidden');
     this.topClockEl.classList.add('hidden');
     this.btnPauseEl.classList.add('hidden');
     this.playGuideEl.classList.remove('visible');
@@ -460,6 +542,7 @@ class MrtDashApp {
     this.resHeadlineEl.textContent = snap.elapsed >= 60 ? '硬是撐過尖峰！' : '沒擠上車！';
     this.resTimeEl.innerHTML = `${mins}:${secs}<small>.${hundredths}</small>`;
     this.resDodgedEl.innerHTML = `${snap.dodgedCount}<small> 人</small>`;
+    this.resPunchedEl.innerHTML = `${snap.punchedCount}<small> 人</small>`;
     this.resCauseEl.textContent = culpritSpec.causeText;
     this.culpritBubbleEl.textContent = culpritSpec.culpritLabel;
 
@@ -474,7 +557,7 @@ class MrtDashApp {
   private async copyShare(): Promise<void> {
     const snap = this.sim.getSnapshot();
     const culprit = CROWD_SPECS[snap.culpritKind];
-    const text = `🚇【搶上捷運】我在早八尖峰硬撐了 ${snap.elapsed.toFixed(2)} 秒、閃過 ${snap.dodgedCount} 位下車人潮！稱號：「${snap.rank.title}」（最後${culprit.causeText}）來挑戰我👉 https://jaylooloomi.github.io/stream-playbox/games/mrt-dash/`;
+    const text = `🚇【搶上捷運】我在早八尖峰硬撐了 ${snap.elapsed.toFixed(2)} 秒、閃過 ${snap.dodgedCount} 位人潮、一拳揍飛 ${snap.punchedCount} 人！稱號：「${snap.rank.title}」（最後${culprit.causeText}）來挑戰我👉 https://jaylooloomi.github.io/stream-playbox/games/mrt-dash/`;
     try {
       await navigator.clipboard.writeText(text);
       this.showToast('已複製戰績文案！快貼給朋友挑戰');
@@ -499,6 +582,14 @@ class MrtDashApp {
 
     const dt = Math.min(0.05, Math.max(0, (now - this.lastTs) / 1000));
     this.lastTs = now;
+
+    // Brief comic hitstop freeze on meaty punch impacts!
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      this.scene.render(dt * 0.08, this.sim.getSnapshot());
+      requestAnimationFrame((t) => this.loop(t));
+      return;
+    }
 
     // Smoothly decay pointer drag velocity between move events
     if (this.pointerActive) {
@@ -528,8 +619,16 @@ class MrtDashApp {
   private syncLiveHud(snap: MrtSnapshot): void {
     if (snap.status === 'playing') {
       this.dodgedValEl.textContent = String(snap.dodgedCount);
+      this.punchedValEl.textContent = String(snap.punchedCount);
       this.topClockEl.textContent = formatStopwatch(snap.elapsed);
       this.dangerVignetteEl.style.opacity = String(Math.min(1, snap.dangerRatio * 1.15));
+
+      // Update Punch button cooldown sweep
+      const cd = snap.player.punchCooldown;
+      const cdMax = Math.max(0.1, snap.player.punchCooldownMax);
+      const cooling = cd > 0.01;
+      this.btnPunchEl.classList.toggle('is-cooling', cooling);
+      this.punchCdMaskEl.style.height = cooling ? `${Math.min(100, (cd / cdMax) * 100).toFixed(1)}%` : '0%';
 
       const showGuide = snap.elapsed < 3.6;
       this.playGuideEl.classList.toggle('visible', showGuide);

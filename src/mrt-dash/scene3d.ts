@@ -164,6 +164,14 @@ interface BumpParticle {
   maxLife: number;
 }
 
+interface ShockRing {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  age: number;
+  maxAge: number;
+  maxScale: number;
+}
+
 interface CrowdMeshRecord {
   group: THREE.Group;
   kind: CrowdKind;
@@ -190,6 +198,12 @@ export class MrtDashScene3D {
   private heroRightLeg!: THREE.Object3D;
   private heroLeftArm!: THREE.Object3D;
   private heroRightArm!: THREE.Object3D;
+  private punchGloveGroup!: THREE.Group;
+  private punchArcMesh!: THREE.Mesh;
+  private punchArcMat!: THREE.MeshBasicMaterial;
+  private shockRings: ShockRing[] = [];
+  private ringGeom = new THREE.RingGeometry(0.35, 0.56, 24);
+  private coralSparkMat = new THREE.MeshBasicMaterial({ color: 0xff6b84 });
 
   private dioramaHero = new THREE.Group();
   private dioramaCulpritSlot = new THREE.Group();
@@ -700,6 +714,35 @@ export class MrtDashScene3D {
     shadow.position.y = 0.02;
     this.heroGroup.add(shadow);
 
+    // Oversized cartoon golden-coral punching fist + glowing crescent wind arc (pops out on punch!)
+    this.punchGloveGroup = new THREE.Group();
+    const glove = this.makeOutlined(new THREE.SphereGeometry(0.34, 14, 12), this.toonMat(0xffd24c), 1.09);
+    glove.scale.set(1.15, 0.92, 1.25);
+    this.punchGloveGroup.add(glove);
+    const cuff = this.makeOutlined(new THREE.CylinderGeometry(0.22, 0.24, 0.18, 12), this.toonMat(0xff5a6e), 1.1);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.z = -0.34;
+    this.punchGloveGroup.add(cuff);
+    this.punchGloveGroup.visible = false;
+    this.heroBodyRoot.add(this.punchGloveGroup);
+
+    this.punchArcMat = new THREE.MeshBasicMaterial({
+      color: 0xffe878,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.punchArcMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.65, 1.38, 22, 1, -Math.PI * 0.42, Math.PI * 0.84),
+      this.punchArcMat
+    );
+    this.punchArcMesh.rotation.x = -Math.PI / 2;
+    this.punchArcMesh.rotation.z = -Math.PI / 2;
+    this.punchArcMesh.position.set(0, 0.72, 0.45);
+    this.punchArcMesh.visible = false;
+    this.heroBodyRoot.add(this.punchArcMesh);
+
     this.mainGroup.add(this.heroGroup);
   }
 
@@ -929,6 +972,56 @@ export class MrtDashScene3D {
     }
   }
 
+  spawnPunchImpact(x: number, z: number, hitCount: number): void {
+    this.shake = Math.min(0.62, this.shake + 0.24 + hitCount * 0.12);
+    const count = Math.min(22, 10 + hitCount * 5);
+    for (let i = 0; i < count; i++) {
+      const mat = i % 3 === 0 ? this.coralSparkMat : i % 3 === 1 ? this.starMat : this.sweatMat;
+      const m = new THREE.Mesh(this.sparkGeom, mat);
+      m.position.set(x, 0.95, z);
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = 3.2 + Math.random() * 4.2;
+      this.mainGroup.add(m);
+      this.particles.push({
+        mesh: m,
+        vx: Math.cos(a) * spd,
+        vy: 3.4 + Math.random() * 3.8,
+        vz: Math.sin(a) * spd - 1.2,
+        life: 0,
+        maxLife: 0.48 + Math.random() * 0.22,
+      });
+    }
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: hitCount >= 2 ? 0xff7a96 : 0xffe56b,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(this.ringGeom, mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, 0.72, z);
+    this.mainGroup.add(ring);
+    this.shockRings.push({
+      mesh: ring,
+      mat,
+      age: 0,
+      maxAge: 0.34,
+      maxScale: hitCount >= 2 ? 4.4 : 3.2,
+    });
+  }
+
+  projectWorldToScreen(x: number, y: number, z: number): { x: number; y: number } {
+    const w = this.container.clientWidth || 1;
+    const h = this.container.clientHeight || 1;
+    this.projTmp.set(x, y, z).project(this.camera);
+    return {
+      x: (this.projTmp.x * 0.5 + 0.5) * w,
+      y: (-this.projTmp.y * 0.5 + 0.5) * h,
+    };
+  }
+
   /** Projects hero & culprit 3D anchors into screen pixels so contextual arrows/bubbles lock onto them! */
   getScreenAnchors(snap: MrtSnapshot): {
     heroScreen: { x: number; y: number } | null;
@@ -1014,8 +1107,33 @@ export class MrtDashScene3D {
         const stride = snap.status === 'playing' ? Math.sin(p.stepPhase) * 0.55 : Math.sin(this.time * 2.4) * 0.08;
         this.heroLeftLeg.rotation.x = stride;
         this.heroRightLeg.rotation.x = -stride;
-        this.heroLeftArm.rotation.x = -stride * 0.8;
-        this.heroRightArm.rotation.x = stride * 0.8;
+
+        // Expressive cartoon giant-fist punch extension & shock arc!
+        if (p.punchTimer > 0 && snap.status === 'playing') {
+          const prog = 1 - p.punchTimer / 0.24; // 0 -> 1
+          const thrust = Math.sin(Math.min(1, prog * 1.45) * Math.PI);
+          const handSign = p.punchHand;
+          this.punchGloveGroup.visible = true;
+          this.punchGloveGroup.position.set(handSign * 0.36, 0.72, 0.45 + thrust * 1.25);
+          const gScale = 0.75 + thrust * 0.85;
+          this.punchGloveGroup.scale.setScalar(gScale);
+          this.punchGloveGroup.rotation.z = handSign * (0.25 - prog * 0.5);
+
+          this.punchArcMesh.visible = true;
+          this.punchArcMesh.scale.setScalar(0.75 + prog * 1.15);
+          this.punchArcMesh.position.set(0, 0.72, 0.55 + prog * 0.75);
+          this.punchArcMat.opacity = Math.max(0, (1 - prog) * 0.88);
+
+          this.heroBodyRoot.rotation.y += handSign * thrust * 0.45;
+          this.heroLeftArm.rotation.x = handSign < 0 ? -1.45 * thrust : 0.45;
+          this.heroRightArm.rotation.x = handSign > 0 ? -1.45 * thrust : 0.45;
+        } else {
+          this.punchGloveGroup.visible = false;
+          this.punchArcMesh.visible = false;
+          this.heroLeftArm.rotation.x = -stride * 0.8;
+          this.heroRightArm.rotation.x = stride * 0.8;
+        }
+
         this.heroBodyRoot.position.y =
           snap.status === 'playing' ? Math.abs(Math.sin(p.stepPhase)) * 0.09 : Math.abs(Math.sin(this.time * 2.4)) * 0.03;
       }
@@ -1028,11 +1146,19 @@ export class MrtDashScene3D {
         rec.group.position.set(c.x, c.fallY, c.z);
         if (c.falling) {
           rec.bodyRoot.rotation.x = c.fallRot;
-          rec.bodyRoot.rotation.z = c.fallRot * 0.45;
+          rec.bodyRoot.rotation.z = c.punched ? c.fallRot * 0.85 : c.fallRot * 0.45;
+          rec.bodyRoot.rotation.y = c.punched ? c.fallRot * 0.7 : 0;
+        } else if (c.stunTimer > 0) {
+          // Dizzy wobble on heavy luggage hit!
+          rec.bodyRoot.position.y = 0.06;
+          rec.bodyRoot.rotation.z = Math.sin(this.time * 38) * 0.24;
+          rec.bodyRoot.rotation.x = -0.18;
+          rec.bodyRoot.scale.set(1.12, 0.9, 1.12);
         } else {
           const hop = Math.abs(Math.sin(c.swayPhase * 2.2));
           rec.bodyRoot.position.y = hop * (c.kind === 'luggage' ? 0.08 : 0.16);
           rec.bodyRoot.rotation.x = c.kind === 'phone_dasher' ? 0.28 : 0.1;
+          rec.bodyRoot.rotation.y = 0;
           rec.bodyRoot.rotation.z = Math.sin(c.swayPhase * 2.2) * 0.09;
           rec.leftLeg.rotation.x = Math.sin(c.swayPhase * 2.2) * 0.5;
           rec.rightLeg.rotation.x = -Math.sin(c.swayPhase * 2.2) * 0.5;
@@ -1044,7 +1170,7 @@ export class MrtDashScene3D {
         if (!activeIds.has(id)) this.releaseCrowdMesh(id);
       }
 
-      // Step impact particles
+      // Step impact particles & shockwave rings
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
         pt.life += dt;
@@ -1057,6 +1183,19 @@ export class MrtDashScene3D {
         if (pt.life >= pt.maxLife) {
           this.mainGroup.remove(pt.mesh);
           this.particles.splice(i, 1);
+        }
+      }
+      for (let i = this.shockRings.length - 1; i >= 0; i--) {
+        const sr = this.shockRings[i];
+        sr.age += dt;
+        const t = Math.min(1, sr.age / sr.maxAge);
+        const eased = 1 - Math.pow(1 - t, 3);
+        sr.mesh.scale.setScalar(0.6 + eased * sr.maxScale);
+        sr.mat.opacity = (1 - t) * 0.88;
+        if (sr.age >= sr.maxAge) {
+          this.mainGroup.remove(sr.mesh);
+          sr.mat.dispose();
+          this.shockRings.splice(i, 1);
         }
       }
 
@@ -1106,8 +1245,11 @@ export class MrtDashScene3D {
     this.disposed = true;
     this.resizeObserver.disconnect();
     this.sparkGeom.dispose();
+    this.ringGeom.dispose();
     this.sweatMat.dispose();
     this.starMat.dispose();
+    this.coralSparkMat.dispose();
+    this.punchArcMat.dispose();
     this.gradientMap.dispose();
     this.outlineMat.dispose();
     this.renderer.dispose();

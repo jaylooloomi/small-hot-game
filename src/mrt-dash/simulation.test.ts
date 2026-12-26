@@ -116,4 +116,38 @@ describe('MrtDashSimulation (1:1 neochi-hitsuji crowd-shove mechanics)', () => {
     expect(formatCommuteClock(13.6)).toBe('上午 08:13');
     expect(formatStopwatch(73)).toBe('1:13');
   });
+
+  it('punches blocking commuters flying off the platform and stuns heavy luggage on first hit', () => {
+    const sim = new MrtDashSimulation(makeDeterministicRng());
+    sim.start();
+    sim.crowds = [];
+    sim.player.x = 0;
+    sim.player.z = 1.0;
+
+    const c1 = sim.spawnEntity('commuter', -0.4, -0.2, 1.0);
+    const lug = sim.spawnEntity('luggage', 0.6, -0.5, 1.0);
+
+    const evs = sim.triggerPunch();
+    expect(evs.some((e) => e.type === 'punch_hit' && e.hitCount === 2 && e.koCount === 1)).toBe(true);
+    expect(c1.punched).toBe(true);
+    expect(c1.falling).toBe(true);
+    expect(sim.punchedCount).toBe(1);
+    // Heavy luggage takes 2 punches: knocked back & stunned on hit #1
+    expect(lug.falling).toBe(false);
+    expect(lug.stunTimer).toBeGreaterThan(0);
+    // Multi-hit reduces cooldown below normal!
+    expect(sim.player.punchCooldown).toBeGreaterThan(0);
+    expect(sim.player.punchCooldown).toBeLessThan(1.2);
+    // Cannot punch again while on cooldown
+    expect(sim.triggerPunch()).toEqual([]);
+
+    // Wait out cooldown and finish off the luggage traveler with punch #2!
+    for (let i = 0; i < 25; i++) sim.update(0.05, IDLE);
+    lug.x = sim.player.x;
+    lug.z = sim.player.z - 1.0;
+    const evs2 = sim.triggerPunch();
+    expect(evs2.some((e) => e.type === 'punch_hit' && e.koCount === 1)).toBe(true);
+    expect(lug.punched).toBe(true);
+    expect(sim.punchedCount).toBe(2);
+  });
 });

@@ -100,6 +100,24 @@ export class MrtSoundEngine {
     this.tone(740 + (this.bgmStep % 4) * 55, 0.045, 'sine', 0.055, 0);
   }
 
+  /** Crisp cartoon whoosh when swinging a punch */
+  playPunchSwing(): void {
+    this.unlock();
+    this.tone(420, 0.09, 'triangle', 0.16, 0, 140);
+  }
+
+  /** Juicy comic punch impact ("啪咻—咚！") with celebratory chime on multi-KO */
+  playPunchHit(hitCount = 1): void {
+    this.unlock();
+    this.tone(190, 0.16, 'triangle', 0.42, 0, 56);
+    this.tone(620, 0.075, 'sawtooth', 0.18, 0, 180);
+    if (hitCount >= 2) {
+      this.tone(880, 0.12, 'triangle', 0.22, 0.05, 1320);
+    } else {
+      this.tone(540, 0.08, 'sine', 0.16, 0.04, 780);
+    }
+  }
+
   playUiClick(): void {
     this.unlock();
     this.tone(560, 0.06, 'triangle', 0.16, 0, 740);

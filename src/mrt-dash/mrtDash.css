@@ -152,10 +152,152 @@ body {
 }
 
 .dodged-pill.hidden,
+.punched-pill.hidden,
 .top-clock.hidden,
 .icon-circle.hidden,
-.pill-dark.hidden {
+.pill-dark.hidden,
+.btn-punch.hidden {
   display: none !important;
+}
+
+.punched-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(58, 22, 46, 0.78);
+  border: 2px solid rgba(255, 134, 158, 0.45);
+  color: #ffd166;
+  font-size: 16px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+}
+
+/* Tactile storybook Punch Button (matches golden 3D pill style, all Traditional Chinese!) */
+.btn-punch {
+  position: fixed;
+  right: clamp(16px, 3vw, 30px);
+  bottom: clamp(18px, 3.6vh, 34px);
+  z-index: 22;
+  pointer-events: auto;
+  appearance: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 3.5px solid #fff8dc;
+  background: linear-gradient(180deg, #ff8f5e 0%, #f44f72 100%);
+  color: #fffdf5;
+  font-family: var(--font-round);
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow:
+    0 6px 0 #b3264a,
+    0 12px 26px rgba(16, 16, 48, 0.48),
+    inset 0 3px 0 rgba(255, 255, 255, 0.48);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.14s ease;
+}
+
+.btn-punch:hover:not(.is-cooling) {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+}
+
+.btn-punch:active:not(.is-cooling) {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 2px 0 #b3264a, 0 6px 14px rgba(16, 16, 48, 0.4);
+}
+
+.btn-punch.is-cooling {
+  filter: saturate(0.45) brightness(0.84);
+  cursor: default;
+}
+
+.punch-cd-mask {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 0%;
+  background: rgba(24, 20, 52, 0.56);
+  pointer-events: none;
+}
+
+.punch-icon {
+  position: relative;
+  z-index: 2;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.punch-text {
+  position: relative;
+  z-index: 2;
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-shadow: 0 2px 0 rgba(120, 20, 48, 0.55);
+}
+
+.punch-key-hint {
+  position: relative;
+  z-index: 2;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 800;
+  opacity: 0.9;
+}
+
+/* Comic onomatopoeia popups ("砰！", "扁飛！", "雙殺！") */
+.comic-pop-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 21;
+  overflow: hidden;
+}
+
+.comic-pop {
+  position: fixed;
+  transform: translate(-50%, -50%) scale(0.5);
+  font-size: 32px;
+  font-weight: 900;
+  color: #fff4a3;
+  white-space: nowrap;
+  -webkit-text-stroke: 7px #2a2c6e;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 4px 0 rgba(18, 18, 48, 0.5));
+  animation: comic-burst 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.comic-pop.is-multi {
+  font-size: 42px;
+  color: #ff9cb2;
+  -webkit-text-stroke: 8px #331942;
+}
+
+@keyframes comic-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.4) rotate(-8deg);
+  }
+  22% {
+    opacity: 1;
+    transform: translate(-50%, -75%) scale(1.18) rotate(4deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -110%) scale(1.0) rotate(-2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -145%) scale(0.85) rotate(0deg);
+  }
 }
 
 /* Center clock perched inside the glowing moon/station-clock orb (1:1 neochi-02!) */
@@ -533,18 +675,18 @@ body {
 .res-stats {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: 1fr 1px 1fr;
+  grid-template-columns: 1fr 1px 1fr 1px 1fr;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .res-divider {
-  height: 44px;
+  height: 40px;
   border-left: 2px dashed #d8d9f0;
 }
 
 .res-stat-val {
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 900;
   color: #353463;
   font-variant-numeric: tabular-nums;
@@ -710,6 +852,18 @@ body {
     font-size: 32px;
   }
   .res-stat-val {
-    font-size: 26px;
+    font-size: 22px;
+  }
+  .btn-punch {
+    width: 82px;
+    height: 82px;
+    right: 14px;
+    bottom: 18px;
+  }
+  .punch-icon {
+    font-size: 24px;
+  }
+  .punch-text {
+    font-size: 14px;
   }
 }

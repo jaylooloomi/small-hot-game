@@ -20,6 +20,10 @@ export const DANGER_ZONE_START_Z = 2.05;
 export const PLAYER_START_Z = 1.1;
 export const PLAYER_MIN_Z = -6.8;
 export const PLAYER_RADIUS = 0.45;
+export const PUNCH_DURATION = 0.24;
+export const PUNCH_COOLDOWN = 1.6;
+export const PUNCH_RANGE_Z = 2.35;
+export const PUNCH_RANGE_X = 1.7;
 
 export function getCommuterRank(elapsedSec: number): {
   rank: CommuterRank;
@@ -66,6 +70,7 @@ export class MrtDashSimulation {
   public status: MrtGameStatus = 'title';
   public elapsed = 0;
   public dodgedCount = 0;
+  public punchedCount = 0;
   public waveLevel = 1;
   public player: PlayerState;
   public crowds: CrowdEntity[] = [];
@@ -95,6 +100,10 @@ export class MrtDashSimulation {
       facingAngle: 0, // 0 = facing camera on title; Math.PI = facing upstream during play
       stumbleTimer: 0,
       hitCooldown: 0,
+      punchTimer: 0,
+      punchCooldown: 0,
+      punchCooldownMax: PUNCH_COOLDOWN,
+      punchHand: 1,
       squash: 0,
       falling: false,
       fallY: 0,
@@ -119,6 +128,7 @@ export class MrtDashSimulation {
     this.status = 'title';
     this.elapsed = 0;
     this.dodgedCount = 0;
+    this.punchedCount = 0;
     this.waveLevel = 1;
     this.player = this.makeInitialPlayer();
     this.spawnAccum = 0;
@@ -132,6 +142,7 @@ export class MrtDashSimulation {
     this.status = 'playing';
     this.elapsed = 0;
     this.dodgedCount = 0;
+    this.punchedCount = 0;
     this.waveLevel = 1;
     this.culpritKind = 'commuter';
     this.culpritShirtIdx = 0;
@@ -178,6 +189,9 @@ export class MrtDashSimulation {
       swayAmp: kind === 'phone_dasher' ? 0.08 : kind === 'luggage' ? 0.14 : 0.35,
       shirtColorIdx: Math.floor(this.rng() * 6),
       falling: false,
+      punched: false,
+      stunTimer: 0,
+      hp: kind === 'luggage' ? 2 : 1,
       fallY: 0,
       fallVy: 0,
       fallRot: 0,
@@ -235,6 +249,86 @@ export class MrtDashSimulation {
         this.spawnEntity(kind, x, CORRIDOR_TOP_Z - i * 0.55, speedScale);
       }
     }
+  }
+
+  /** Unleashes a comedic cartoon punch that sends blocking commuters flying off the platform! */
+  triggerPunch(): MrtEvent[] {
+    if (this.status !== 'playing') return [];
+    const p = this.player;
+    if (p.falling || p.punchCooldown > 0) return [];
+
+    p.punchTimer = PUNCH_DURATION;
+    p.punchHand = p.punchHand === 1 ? -1 : 1;
+    p.squash = 0.65;
+    // Small heroic forward step burst when swinging!
+    p.vz = Math.min(p.vz, -2.4);
+
+    let hitCount = 0;
+    let koCount = 0;
+    let hitCenterX = p.x;
+    let hitCenterZ = p.z - 0.9;
+    let mainKind: CrowdKind | undefined;
+
+    for (const c of this.crowds) {
+      if (c.falling) continue;
+      const dx = c.x - p.x;
+      const dz = c.z - p.z; // negative = upstream in front of hero
+      const inFront = dz <= 0.75 + c.radius * 0.5 && dz >= -(PUNCH_RANGE_Z + c.radius * 0.65);
+      const inWidth = Math.abs(dx) <= PUNCH_RANGE_X + c.radius * 0.5;
+      if (!inFront || !inWidth) continue;
+
+      hitCount += 1;
+      c.hp -= 1;
+      c.hitFlash = 1.0;
+      if (hitCount === 1) {
+        hitCenterX = c.x;
+        hitCenterZ = c.z;
+        mainKind = c.kind;
+      }
+
+      const sideSign = Math.abs(dx) < 0.12 ? (p.punchHand > 0 ? 1 : -1) : Math.sign(dx);
+
+      if (c.hp <= 0) {
+        // Comic home-run KO: launch commuter spinning high into the clouds!
+        koCount += 1;
+        this.punchedCount += 1;
+        if (!c.counted) {
+          c.counted = true;
+          this.dodgedCount += 1;
+        }
+        c.falling = true;
+        c.punched = true;
+        c.fallVy = 7.4 + this.rng() * 2.4;
+        c.vx = sideSign * (7.2 + this.rng() * 3.0);
+        c.vz = -6.8 - this.rng() * 2.5;
+      } else {
+        // Heavy luggage traveler gets blasted backward + dizzy stun (2nd punch KOs!)
+        c.z -= 1.65;
+        c.vz = -3.8;
+        c.vx = sideSign * 3.4;
+        c.stunTimer = 0.65;
+      }
+    }
+
+    // Multi-hit bonus: hitting 2+ commuters cuts cooldown in half for exhilarating crowd combos!
+    const cd = hitCount >= 2 ? PUNCH_COOLDOWN * 0.55 : PUNCH_COOLDOWN;
+    p.punchCooldown = cd;
+    p.punchCooldownMax = cd;
+
+    if (hitCount > 0) {
+      return [
+        {
+          type: 'punch_hit',
+          kind: mainKind,
+          hitCount,
+          koCount,
+          x: hitCenterX,
+          z: hitCenterZ,
+          intensity: Math.min(1.8, 0.85 + hitCount * 0.3),
+        },
+      ];
+    }
+    return [{ type: 'punch_swing', x: p.x, z: p.z - 0.7 }];
   }
 
   update(dtSec: number, input: MrtInputState): MrtEvent[] {
@@ -299,6 +393,8 @@ export class MrtDashSimulation {
     const p = this.player;
     if (p.stumbleTimer > 0) p.stumbleTimer = Math.max(0, p.stumbleTimer - dt);
     if (p.hitCooldown > 0) p.hitCooldown = Math.max(0, p.hitCooldown - dt);
+    if (p.punchTimer > 0) p.punchTimer = Math.max(0, p.punchTimer - dt);
+    if (p.punchCooldown > 0) p.punchCooldown = Math.max(0, p.punchCooldown - dt);
     if (p.squash > 0) p.squash = Math.max(0, p.squash - dt * 5.5);
 
     let moveX = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -444,12 +540,30 @@ export class MrtDashSimulation {
       if (c.falling) {
         c.fallVy -= 19.5 * dt;
         c.fallY += c.fallVy * dt;
-        c.z += c.vz * dt * 0.55;
-        c.x += c.vx * dt * 0.4;
-        c.fallRot += dt * 6.8;
-        if (c.fallY < -6.5) {
+        if (c.punched) {
+          c.x += c.vx * dt;
+          c.z += c.vz * dt;
+          c.fallRot += dt * 15.5;
+        } else {
+          c.z += c.vz * dt * 0.55;
+          c.x += c.vx * dt * 0.4;
+          c.fallRot += dt * 6.8;
+        }
+        if (c.fallY < -6.5 || c.z < CORRIDOR_TOP_Z - 9) {
           this.crowds.splice(i, 1);
         }
+        continue;
+      }
+
+      if (c.stunTimer > 0) {
+        c.stunTimer = Math.max(0, c.stunTimer - dt);
+        c.vx *= Math.pow(0.05, dt);
+        c.vz *= Math.pow(0.08, dt);
+        c.x += c.vx * dt;
+        c.z += c.vz * dt;
+        const maxX = CORRIDOR_HALF_W - c.radius - 0.05;
+        c.x = Math.max(-maxX, Math.min(maxX, c.x));
+        c.z = Math.max(CORRIDOR_TOP_Z + 0.2, c.z);
         continue;
       }
 
@@ -531,6 +645,7 @@ export class MrtDashSimulation {
       status: this.status,
       elapsed: this.elapsed,
       dodgedCount: this.dodgedCount,
+      punchedCount: this.punchedCount,
       dangerRatio,
       inDangerZone: this.status === 'playing' && dangerRatio > 0.18,
       player: this.player,

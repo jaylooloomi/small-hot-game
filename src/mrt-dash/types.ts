@@ -114,6 +114,9 @@ export interface CrowdEntity {
   swayAmp: number;
   shirtColorIdx: number;
   falling: boolean;
+  punched: boolean;
+  stunTimer: number;
+  hp: number;
   fallY: number;
   fallVy: number;
   fallRot: number;
@@ -130,6 +133,10 @@ export interface PlayerState {
   facingAngle: number;
   stumbleTimer: number;
   hitCooldown: number;
+  punchTimer: number;
+  punchCooldown: number;
+  punchCooldownMax: number;
+  punchHand: -1 | 1;
   squash: number;
   falling: boolean;
   fallY: number;
@@ -150,9 +157,11 @@ export interface MrtInputState {
 }
 
 export interface MrtEvent {
-  type: 'bump' | 'passed' | 'wave' | 'danger' | 'gameover';
+  type: 'bump' | 'passed' | 'wave' | 'danger' | 'gameover' | 'punch_swing' | 'punch_hit';
   kind?: CrowdKind;
   intensity?: number;
+  hitCount?: number;
+  koCount?: number;
   x?: number;
   z?: number;
 }
@@ -161,6 +170,7 @@ export interface MrtSnapshot {
   status: MrtGameStatus;
   elapsed: number;
   dodgedCount: number;
+  punchedCount: number;
   dangerRatio: number; // 0 (safe) -> 1 (about to fall off bottom edge)
   inDangerZone: boolean;
   player: PlayerState;
