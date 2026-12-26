@@ -95,7 +95,9 @@ body:not(.sd-portrait) .sd-hud::after { left: calc(var(--r) + 12px); width: 222p
 .sd-hints.on { opacity: 1; }
 .sd-hints p { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: clamp(15px, 2.2vh, 20px); }
 .sd-hintTop, .sd-hintBottom { background: var(--red); color: #fff; padding: 4px 16px 6px; border-radius: 999px; }
+/* 等主角落到第一塊平台後才出現，不蓋住起跳 */
 .sd-hintTop { top: calc(var(--t) + 40px); }
+.sd-hints.on .sd-hintTop { animation: sd-late 0.3s 1.3s backwards; }
 .sd-hintBottom { top: calc(var(--b) - 36px); }
 .sd-hintMove { top: calc(var(--t) + (var(--b) - var(--t)) * 0.8); display: flex; align-items: center; gap: 7px; background: rgba(42, 31, 51, 0.86); padding: 8px 18px 8px 10px; border-radius: 16px; }
 .sd-hintMove span { margin-left: 5px; }
@@ -177,6 +179,7 @@ html[lang='ko'] .sd-portrait .sd-title h1 { font-size: min(14vw, 66px); }
 
 @keyframes sd-pop { 0% { opacity: 0; scale: 0.5; translate: 0 8px; } 14% { opacity: 1; scale: 1.18; } 26% { scale: 1; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 -34px; } }
 @keyframes sd-banner { 0% { opacity: 0; translate: 0 -18px; scale: 0.92; } 12%, 74% { opacity: 1; translate: 0 0; scale: 1; } 100% { opacity: 0; translate: 0 -10px; } }
+@keyframes sd-late { from { opacity: 0; } }
 @keyframes sd-beat { 50% { transform: scale(1.18); } }
 @keyframes sd-in { from { opacity: 0; transform: translateY(24px) scale(0.95); } }
 @keyframes sd-hurt { 0% { opacity: 0.85; } 100% { opacity: 0; } }

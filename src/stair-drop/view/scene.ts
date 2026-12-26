@@ -473,7 +473,7 @@ export class StairDropScene {
     g.font = '900 104px "Arial Black", "Noto Sans TC", sans-serif';
     g.fillText(`B${floor}`, 128, 70, 246);
     t.tex.needsUpdate = true;
-    t.mesh.position.set(0, -y + 1.35, -6.1);
+    t.mesh.position.set(0, -y + 1.35, -5.3);
     t.mesh.visible = true;
   }
 

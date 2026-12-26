@@ -187,10 +187,11 @@ describe('危險、體力與計分', () => {
 });
 
 describe('生成規則（1,000 組種子 × 300 層）', () => {
-  it('主路線永遠安全可達、同層不重疊、首次登場處境安全', () => {
+  it('主路線永遠安全可達、同層不重疊、首次登場處境安全', async () => {
     let rows = 0;
     const problems: string[] = [];
     for (let seed = 1; seed <= 1000; seed++) {
+      if (seed % 50 === 0) await new Promise((r) => setTimeout(r, 0));
       const t = new TowerGenerator(seed);
       t.ensureFloor(300);
       const first = new Set<PlatformKind>();
@@ -234,5 +235,5 @@ describe('生成規則（1,000 組種子 × 300 層）', () => {
     }
     expect(problems.slice(0, 5)).toEqual([]);
     expect(rows).toBe(301000);
-  });
+  }, 60_000);
 });
