@@ -376,14 +376,28 @@ view.canvas.onpointermove = (e) => {
 };
 
 let last = performance.now();
+let lost = false;
+view.canvas.addEventListener('webglcontextlost', () => {
+  lost = true;
+  view.idle();
+});
+view.canvas.addEventListener('webglcontextrestored', () => {
+  lost = false;
+  last = performance.now();
+  settle = 24;
+});
 document.addEventListener('visibilitychange', () => {
+  view.idle();
+  settle = 24;
+  pointer = undefined;
   last = performance.now();
 });
 function frame(now: number) {
   const activeSeconds = Math.max(0, (now - last) / 1000);
   const delta = Math.min(0.1, activeSeconds);
   last = now;
-  if ((mode === 'trace' || paused) && settle <= 0) {
+  if (document.hidden || lost || ((mode === 'trace' || paused) && settle <= 0)) {
+    view.idle();
     requestAnimationFrame(frame);
     return;
   }
@@ -444,6 +458,14 @@ function frame(now: number) {
         : 0;
     if (!paused && (sweep || (after < 0 && p.r > 0))) sound.scrape(sweep ? 1 : p.r / 18);
     sweeping = sweep;
+    // A completed character can stay on the compositor until the blade
+    // returns. Input, resizing and context restoration invalidate the hold.
+    if (!sweep && after >= 0 && settle <= 0 && (!guessing ? after / 235 : quizTime - seconds) >= 0.8) {
+      view.idle();
+      requestAnimationFrame(frame);
+      return;
+    }
+    if (!paused) view.sample(activeSeconds);
     if (sweep) {
       pointer = undefined;
       sand.sweep(blade);

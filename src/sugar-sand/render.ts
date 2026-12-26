@@ -1,3 +1,4 @@
+import { Resolution } from './quality';
 import { SIZE } from './sand';
 import * as T from 'three';
 
@@ -44,7 +45,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(0, SIZE, SIZE, 0, 0.1, 100);
   camera.position.z = 50;
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: false, depth: false });
   host.prepend(renderer.domElement);
   const geo = new T.BufferGeometry();
   const surface = new Float32Array(SIZE * SIZE);
@@ -60,17 +61,31 @@ export function studio(host: HTMLElement, onResize: () => void) {
     accent: { value: new T.Color() },
     fleck: { value: 0.95 },
   };
-  new ResizeObserver(() => {
-    const s = Math.min(1800, Math.ceil(host.clientWidth * devicePixelRatio));
+  const resolution = new Resolution();
+  function resize() {
+    const s = resolution.size;
     renderer.setSize(s, s, false);
-    onResize();
     uniforms.scale.value = s / SIZE;
+    onResize();
+  }
+  new ResizeObserver(() => {
+    resolution.reset(host.clientWidth, devicePixelRatio);
+    resize();
   }).observe(host);
+  renderer.domElement.addEventListener('webglcontextrestored', onResize);
+  // A soft shadow covers several neighboring grains. Use one in every
+  // four grid cells and keep the entire surface for the crystal pass.
+  const shadowGeo = new T.BufferGeometry();
+  const centers = new T.BufferAttribute(new Float32Array(Math.ceil(SIZE / 4) * SIZE * 3), 3).setUsage(
+    T.DynamicDrawUsage,
+  );
+  shadowGeo.setAttribute('position', centers);
   for (const shadow of [true, false]) {
     const material = new T.ShaderMaterial({
       uniforms,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       vertexShader: `
  attribute vec2 slope; uniform float scale,seed;
  varying float grain;
@@ -102,7 +117,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
  if(d>1.)discard;
  ${
    shadow
-     ? 'gl_FragColor=vec4(.11,.039,.009,.058*(1.-d));'
+     ? 'gl_FragColor=vec4(.11,.039,.009,.208*(1.-d));'
      : `
  float crown=sqrt(max(0.,1.-d));
  vec3 facet=normalize(vec3(p,crown));
@@ -116,7 +131,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
  }
  }`,
     });
-    const points = new T.Points(geo, material);
+    const points = new T.Points(shadow ? shadowGeo : geo, material);
     points.frustumCulled = false;
     points.renderOrder = shadow ? 0 : 1;
     scene.add(points);
@@ -132,6 +147,12 @@ export function studio(host: HTMLElement, onResize: () => void) {
   scene.add(tool, shade);
   return {
     canvas: renderer.domElement,
+    sample(seconds: number) {
+      if (resolution.sample(seconds)) resize();
+    },
+    idle() {
+      resolution.skip();
+    },
     flavor(color: string, accent: string, fleck: number) {
       uniforms.accent.value.set(accent);
       uniforms.fleck.value = fleck;
@@ -150,7 +171,8 @@ export function studio(host: HTMLElement, onResize: () => void) {
         sweep = false,
         lift = 0,
       } = pose ?? { x: 0, y: 0, radius: 0, angle: 0, lean: 0, travel: 0, visible: false };
-      let n = 0;
+      let n = 0,
+        ns = 0;
       const c = Math.cos(angle),
         s = Math.sin(angle);
       // Include the blade load in the same surface as the stationary ridges
@@ -180,10 +202,19 @@ export function studio(host: HTMLElement, onResize: () => void) {
         const q = (n / 3) * 2;
         slope.array[q] = ((a < SIZE - 1 ? field[i + 1] : z) - (a ? field[i - 1] : z)) * 0.5;
         slope.array[q + 1] = ((field[i + SIZE] ?? z) - (field[i - SIZE] ?? z)) * 0.5;
+        if (((a + 2 * b) & 3) === 0) {
+          centers.array[ns++] = a;
+          centers.array[ns++] = SIZE - b;
+          centers.array[ns++] = Math.min(z, 30);
+        }
         xyz[n++] = a;
         xyz[n++] = SIZE - b;
         xyz[n++] = Math.min(z, 30);
       }
+      centers.clearUpdateRanges();
+      if (ns) centers.addUpdateRange(0, ns);
+      centers.needsUpdate = true;
+      shadowGeo.setDrawRange(0, ns / 3);
       slope.clearUpdateRanges();
       if (n) slope.addUpdateRange(0, (n / 3) * 2);
       slope.needsUpdate = true;

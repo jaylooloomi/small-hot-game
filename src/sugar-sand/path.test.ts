@@ -30,6 +30,19 @@ describe('guided writing', () => {
       expect(sand.height.reduce((a, b) => a + b, 0)).toBeCloseTo(used, 1);
     });
   }
+  it('follows both arms of the 福 hairpin when the pointer skips the apex', () => {
+    for (const seed of [13, 21, 26]) {
+      let state = seed;
+      const random = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+      const stroke = handwriting(letters.福, random)[1];
+      const trace = new Trace(stroke);
+      trace.begin(trace.tip);
+      for (let j = 1; j < stroke.length + 8; j += 8)
+        trace.move(stroke[Math.min(j, stroke.length - 1)], () => {});
+      expect(trace.misses).toBe(0);
+      expect(trace.done).toBe(true);
+    }
+  });
   it('rejects a distant start and lets a missed stroke recover with a penalty', () => {
     const trace = new Trace(handwriting([[50, 50, 5, 230, 50, 6]], () => 0.5)[0]);
     expect(trace.begin(trace.stroke.at(-1)!)).toBe(false);

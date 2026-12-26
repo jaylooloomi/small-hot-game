@@ -90,9 +90,11 @@ export class Trace {
         this.last = undefined;
         return;
       }
-      for (let i = this.index + 1; i <= Math.min(this.index + 5, this.stroke.length - 1); i++) {
+      for (let i = this.index + 1; i <= Math.min(this.index + 18, this.stroke.length - 1); i++) {
         const e = distance(p, this.stroke[i]);
-        if (e < d) {
+        // A sparse pointer event can straddle the hairpin in 福. Accept
+        // a longer advance only when the outgoing arm is close to the pen.
+        if (e < d && (i - this.index <= 5 || e < 5)) {
           best = i;
           d = e;
         }
