@@ -39,6 +39,7 @@ describe('Portal game catalog', () => {
       'ring-sort',
       'serpent-apex',
       'snack-sneak',
+      'spin-arena',
       'stair-drop',
     ]);
 

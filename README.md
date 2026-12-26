@@ -8,6 +8,7 @@
 > - 🫧 **啵啵快手機（Pop Rush）**：https://jaylooloomi.github.io/vtuber-playbox/games/bubble-rush/
 > - 🪙 **貓貓存錢屋（Kitty Coin Bank）**：https://jaylooloomi.github.io/vtuber-playbox/games/cat-bank/
 > - 🪵 **疊環大師（Ring Stack Master）**：https://jaylooloomi.github.io/vtuber-playbox/games/ring-sort/
+> - 🌀 **陀螺擂台（Last Top Spinning）3D 陀螺對戰**：https://jaylooloomi.github.io/vtuber-playbox/games/spin-arena/
 > - 🚛 **垃圾車等等我（Wait Up, Trash Truck!）**：https://jaylooloomi.github.io/vtuber-playbox/games/stair-drop/
 > - 🧰 **2am VTuber 直播配件庫**：https://github.com/jaylooloomi/vtuber-kit
 > - 🪵 **木軌彈珠沙盒（Marble Loop）**：https://jaylooloomi.github.io/vtuber-playbox/games/marble-loop/
@@ -44,6 +45,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **試玩疊環大師**：打開 `/games/ring-sort/`（直播待機背景：`?auto=1&ui=0&speed=2`，自動無限過關、隱藏介面）
 - **試玩垃圾車等等我**：打開 `/games/stair-drop/`，可單人玩或同畫面雙人對戰（無人值守展示加 `?demo=1`；[規格與實測](docs/game-spec-stair-drop.md)）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
+- **試玩陀螺擂台**：打開 `/games/spin-arena/`（單人、同機雙人；`?demo=1` 為無人值守展示；[規格](docs/game-spec-spin-arena.md)）
 
 ## 程式與資產結構
 

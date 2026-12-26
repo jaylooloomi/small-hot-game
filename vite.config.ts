@@ -17,6 +17,7 @@ export default defineConfig({
         ringSort: resolve(__dirname, 'games/ring-sort/index.html'),
         stairDrop: resolve(__dirname, 'games/stair-drop/index.html'),
         marbleLoop: resolve(__dirname, 'games/marble-loop/index.html'),
+        spinArena: resolve(__dirname, 'games/spin-arena/index.html'),
       },
       output: {
         manualChunks(id) {
