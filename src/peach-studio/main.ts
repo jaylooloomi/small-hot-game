@@ -1,5 +1,6 @@
 import { Collage, type Decal, type Edit } from './collage';
 import { Workbench } from './workbench';
+import { drawPair } from './comparison';
 import {
   manicure,
   decorate,
@@ -528,6 +529,11 @@ function reset() {
   controls();
 }
 function controls() {
+  el('compare').textContent = reference ? '看 A/B' : '留作 A';
+  el('finish').textContent = reference ? '完成 B' : '完成';
+  el('compare').title = reference
+    ? '並排展示 A 和 B'
+    : '暫存這件作品，再修改一款來比較';
   el('case-tools').hidden = mode !== 0 || !manual || finished;
   el('finish-tools').hidden = mode !== 2 || !manual || finished;
   el('auto').hidden = manual;
@@ -1097,13 +1103,76 @@ el('finish').onclick = () => {
   controls();
   update();
 };
-el('save').onclick = () => {
+function renderPhoto() {
   stars.forEach((s) => (s.visible = false));
   workbench.render();
+}
+function download(source: HTMLCanvasElement, label: string) {
   const a = document.createElement('a');
-  a.download = 'Peach-Studio-' + Date.now() + '.png';
-  a.href = canvas.toDataURL();
+  a.download = 'Peach-Studio-' + label + Date.now() + '.png';
+  a.href = source.toDataURL();
   a.click();
+}
+el('save').onclick = () => {
+  renderPhoto();
+  download(canvas, '');
+};
+let reference: HTMLCanvasElement | undefined;
+const pair = document.querySelector<HTMLDialogElement>('#pair')!;
+const poster = pair.querySelector('canvas')!;
+function revise() {
+  if (mode === 1) reset();
+  else {
+    finished = false;
+    elapsed = 0;
+    controls();
+  }
+  update();
+}
+// Render the same physical crop for both works, even after a screen rotation.
+// Use the original artwork instead of enlarging a low-DPI phone screenshot.
+function capturePiece() {
+  const c = surface(656, 1084);
+  try {
+    renderer.setDrawingBufferSize(c.canvas.width, c.canvas.height, 1);
+    span = 1420;
+    const halfWidth = (span * c.canvas.width) / c.canvas.height / 2;
+    Object.assign(camera, {
+      left: -halfWidth,
+      right: halfWidth,
+      top: span / 2,
+      bottom: -span / 2,
+    });
+    camera.updateProjectionMatrix();
+    uploadArtwork();
+    workbench.invalidate();
+    renderPhoto();
+    c.drawImage(canvas, 0, 0);
+    return c.canvas;
+  } finally {
+    resize();
+    renderPhoto();
+  }
+}
+el('compare').onclick = () => {
+  const piece = capturePiece();
+  if (!reference) {
+    reference = piece;
+    revise();
+    return;
+  }
+  drawPair(poster, reference, piece);
+  pair.returnValue = 'close';
+  pair.showModal();
+};
+el('pair-save').onclick = () => download(poster, 'AB-');
+pair.onclose = () => {
+  if (pair.returnValue === 'edit') revise();
+  if (pair.returnValue === 'clear') {
+    reference = undefined;
+    el('compare').textContent = '留作 A';
+    poster.getContext('2d')!.clearRect(0, 0, poster.width, poster.height);
+  }
 };
 el('fresh').onclick = el('again').onclick = () => {
   reset();
@@ -1141,6 +1210,7 @@ el('play').onclick = () => {
 };
 el('hide').onclick = () => document.body.classList.add('clean');
 window.onkeydown = (e) => {
+  if (pair.open) return;
   if (e.key.toLowerCase() === 'h') {
     document.body.classList.toggle('clean');
     if (mode === 0) update();

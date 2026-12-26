@@ -157,9 +157,66 @@
         background: #fffbf1eb;
       }
       #make,
-      #finish {
+      #finish,
+      #compare,
+      #pair-save {
         background: #913948;
         color: white;
+      }
+      #pair {
+        background: #fff8f1;
+        color: #673743;
+        border: none;
+        border-radius: 24px;
+        width: min(96vw, 86vh, 740px);
+        padding: clamp(8px, 2vw, 22px);
+        max-width: 96vw;
+        max-height: 96dvh;
+        text-align: center;
+        box-shadow: 0 20px 80px #6e304c55;
+      }
+      #pair::backdrop {
+        background: #4217278f;
+        backdrop-filter: blur(8px);
+      }
+      #pair canvas {
+        width: 100%;
+        border-radius: 16px;
+      }
+      #pair form {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        margin-top: 8px;
+        gap: 4px;
+      }
+      #pair button {
+        font-size: 14px;
+        padding: 9px 12px;
+      }
+      #pair button:not(#pair-save) {
+        background: #f6e6e0;
+      }
+      @media (max-height: 510px) and (orientation: landscape) {
+        #pair[open] {
+          width: min(92vw, 110vh);
+          display: flex;
+          padding: 8px;
+        }
+        #pair canvas {
+          width: 68%;
+        }
+        #pair form {
+          flex-direction: column;
+          margin: auto;
+        }
+      }
+      @media (max-width: 360px) {
+        #result button,
+        #pair button {
+          font-size: 12px;
+          padding: 9px 6px;
+        }
       }
       footer {
         bottom: max(12px, env(safe-area-inset-bottom));
@@ -258,10 +315,24 @@
         <button id="fresh">換款</button><button id="watch">回輪播</button>
       </nav>
       <nav id="result" hidden>
+        <button id="compare">留作 A</button>
         <button id="save">儲存照片</button><button id="again">再玩一次</button>
         <button id="resume">回輪播</button>
       </nav>
     </footer>
+    <dialog id="pair" aria-label="作品並排比較">
+      <canvas
+        width="1440"
+        height="1460"
+        aria-label="左邊是作品 A，右邊是作品 B"
+      ></canvas>
+      <form method="dialog">
+        <button type="button" id="pair-save">下載對照圖</button>
+        <button value="edit">改 B</button>
+        <button value="clear">清除 A</button>
+        <button value="close">關閉</button>
+      </form>
+    </dialog>
     <script type="module" src="/src/peach-studio/main.ts"></script>
   </body>
 </html>
