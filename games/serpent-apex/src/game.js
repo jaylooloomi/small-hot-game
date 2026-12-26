@@ -83,6 +83,7 @@ export class Game {
     this.elapsed = 0;
     this.countdown = 0;
     this.specialTimer = 5;
+    this.nextHazardAt = this.diff.hazardRate;
     this.warnedTen = false;
     this.winner = null;
     this.status = 'menu';
@@ -124,10 +125,20 @@ export class Game {
   }
 
   queueDirection(name, playerId = 0) {
-    if (this.status !== 'playing' || !DIRS[name]) return false;
+    if ((this.status !== 'playing' && this.status !== 'countdown') || !DIRS[name]) return false;
     const p = this.players[playerId];
     if (!p || !p.alive) return false;
     const d = DIRS[name];
+    if (this.status === 'countdown') {
+      // Allow buffering 1 initial turn during countdown so controls feel crisp right on "GO!"
+      if (d.x === -p.dir.x && d.z === -p.dir.z) return false;
+      if (d.x === p.dir.x && d.z === p.dir.z) {
+        p.queue.length = 0;
+        return false;
+      }
+      p.queue = [{ ...d }];
+      return true;
+    }
     const last = p.queue.length ? p.queue[p.queue.length - 1] : p.dir;
     if (d.x === -last.x && d.z === -last.z) return false;
     if (d.x === last.x && d.z === last.z) return false;
@@ -334,7 +345,10 @@ export class Game {
       // Check collision against rival segments
       for (const rival of this.players) {
         if (rival === p || !rival.alive) continue;
-        const rivalEnd = rival.cells.length - ((grows.get(rival.id) || 0) > 0 ? 0 : 1);
+        // Only treat the rival's tail cell as vacating if the rival is actually stepping this tick and not growing!
+        const rivalStepping = nextByPlayer.has(rival.id);
+        const rivalTailVacates = rivalStepping && (grows.get(rival.id) || 0) === 0;
+        const rivalEnd = rival.cells.length - (rivalTailVacates ? 1 : 0);
         let hitIdx = -1;
         for (let i = 0; i < rivalEnd; i++) {
           if (rival.cells[i].x === n.x && rival.cells[i].z === n.z) {
@@ -345,7 +359,7 @@ export class Game {
         if (hitIdx < 0) continue;
 
         if (p.bladeGraceTimer > 0) {
-          // Just finished a slash — brief grace to glide cleanly past the cut zone
+          // Just finished a slash or contested food — brief grace to glide cleanly past
           continue;
         }
         if (p.bladeTimer > 0) {
@@ -355,10 +369,14 @@ export class Game {
           }
           if (hitIdx === 0 && rival.bladeTimer > 0) {
             // Blade clash!
-            pendingSlashes.push({ kind: 'clash', attacker: p, victim: rival, at: n });
+            if (!pendingSlashes.some((s) => s.kind === 'clash')) {
+              pendingSlashes.push({ kind: 'clash', attacker: p, victim: rival, at: n });
+            }
           } else if (hitIdx === 0 || rival.cells.length <= BLADE_MIN_SURVIVOR_LEN) {
             // Direct head cleave or already-short rival cleaved cleanly
-            pendingSlashes.push({ kind: 'headCut', attacker: p, victim: rival, at: n });
+            if (!pendingSlashes.some((s) => s.kind === 'headCut' && s.attacker === p && s.victim === rival)) {
+              pendingSlashes.push({ kind: 'headCut', attacker: p, victim: rival, at: n });
+            }
           } else {
             // Classic Blade Sever: slice off rival's tail from cutFrom onward!
             const cutFrom = Math.min(rival.cells.length - 1, Math.max(BLADE_MIN_SURVIVOR_LEN, hitIdx));
@@ -379,7 +397,11 @@ export class Game {
       const swap = a.x === p1.cells[0].x && a.z === p1.cells[0].z &&
                    b.x === p0.cells[0].x && b.z === p0.cells[0].z;
       const foodCell = [...claims.keys()].some((f) => f.x === a.x && f.z === a.z && f.x === b.x && f.z === b.z);
-      if (!foodCell && ((a.x === b.x && a.z === b.z) || swap)) {
+      if (foodCell && a.x === b.x && a.z === b.z) {
+        // Both snakes reached the same food simultaneously — grant brief overlap grace so they don't immediately crash on the shared cell
+        p0.bladeGraceTimer = Math.max(p0.bladeGraceTimer, 0.35);
+        p1.bladeGraceTimer = Math.max(p1.bladeGraceTimer, 0.35);
+      } else if ((a.x === b.x && a.z === b.z) || swap) {
         const b0 = p0.bladeTimer > 0;
         const b1 = p1.bladeTimer > 0;
         if (b0 && b1) {
@@ -390,12 +412,12 @@ export class Game {
           }
         } else if (b0 && !b1) {
           dying.delete(p0.id);
-          if (p1.invincibleTimer <= 0) {
+          if (p1.invincibleTimer <= 0 && !pendingSlashes.some((s) => s.kind === 'headCut' && s.attacker === p0 && s.victim === p1)) {
             pendingSlashes.push({ kind: 'headCut', attacker: p0, victim: p1, at: a });
           }
         } else if (b1 && !b0) {
           dying.delete(p1.id);
-          if (p0.invincibleTimer <= 0) {
+          if (p0.invincibleTimer <= 0 && !pendingSlashes.some((s) => s.kind === 'headCut' && s.attacker === p1 && s.victim === p0)) {
             pendingSlashes.push({ kind: 'headCut', attacker: p1, victim: p0, at: b });
           }
         } else {
@@ -470,7 +492,8 @@ export class Game {
       if (idx >= 0) this.foods.splice(idx, 1);
     }
     this.ensureFoods();
-    if (this.totalEaten > 0 && this.mode.hazards && this.totalEaten % this.diff.hazardRate === 0) {
+    if (this.mode.hazards && this.totalEaten >= this.nextHazardAt) {
+      this.nextHazardAt += this.diff.hazardRate;
       this.spawnObstacles();
     }
   }

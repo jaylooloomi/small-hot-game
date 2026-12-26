@@ -250,6 +250,7 @@ function onGameEvent(type, data = {}) {
 
     case 'respawn': {
       const p = worldPos(data.at);
+      snakeViews[id].reset();
       fx.shockwave(p, PLAYER_TINT[id], 3.2, 0.55);
       audio.playSpawn();
       ui.toast(`${playerName(id)} 重生 · 短暫無敵`, 1000);
@@ -270,7 +271,14 @@ function onGameEvent(type, data = {}) {
   }
 }
 
+function clearActiveFocus() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+}
+
 function startRun(mode, diff, versus, botDiff = null) {
+  clearActiveFocus();
   runId++;
   audio.unlock();
   audio.startAmbient();
@@ -279,10 +287,12 @@ function startRun(mode, diff, versus, botDiff = null) {
   obstacleView.clear();
   fx.clear();
   game.start(mode, diff, versus, botDiff);
+  for (let i = 0; i < 2; i++) game.setBoost(false, i);
   ui.showPlaying();
 }
 
 function goMenu() {
+  clearActiveFocus();
   runId++;
   game.versus = ui.versus;
   game.botDiff = ui.activeBotDiff;
@@ -297,7 +307,8 @@ function goMenu() {
 }
 
 function togglePause() {
-  if (game.status === 'playing') {
+  if (game.status === 'playing' || game.status === 'countdown') {
+    for (let i = 0; i < 2; i++) game.setBoost(false, i);
     game.pause();
     ui.showPause();
     audio.playUI();
@@ -307,7 +318,9 @@ function togglePause() {
 }
 
 function resumeRun() {
+  clearActiveFocus();
   if (game.status !== 'paused') return;
+  for (let i = 0; i < 2; i++) game.setBoost(false, i);
   audio.unlock();
   game.resume();
   ui.hidePause();
@@ -325,7 +338,12 @@ function cycleCamera() {
   ui.setCamera(mode);
   audio.unlock();
   audio.playUI();
-  ui.toast('CAMERA · ' + mode.toUpperCase(), 900);
+  const names = {
+    dynamic: '2.5D 立體斜角',
+    tactical: '高空戰術俯視',
+    orbit: '自由 3D 環繞（可滑鼠拖曳旋轉）',
+  };
+  ui.toast('視角切換 · ' + (names[mode] || mode), 1200);
 }
 
 ui.setCamera(cameraRig.mode);
@@ -359,32 +377,39 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.code === 'Space' && (game.status === 'menu' || game.status === 'over')) {
+    if (e.repeat) return;
     e.preventDefault();
     startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff);
   } else if (e.code === 'KeyE') {
+    if (e.repeat) return;
     e.preventDefault();
     audio.unlock();
     game.activateBlade(0);
   } else if (e.code === 'Slash' || e.code === 'Period' || e.code === 'Numpad0') {
+    if (e.repeat) return;
     e.preventDefault();
     audio.unlock();
     game.activateBlade(isTwoHuman ? 1 : 0);
   } else if (e.code === 'ShiftLeft' || e.code === 'KeyQ') {
     e.preventDefault();
     audio.unlock();
-    game.setBoost(true, 0);
+    if (game.status === 'playing') game.setBoost(true, 0);
   } else if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight') {
     e.preventDefault();
     audio.unlock();
-    game.setBoost(true, isTwoHuman ? 1 : 0);
+    if (game.status === 'playing') game.setBoost(true, isTwoHuman ? 1 : 0);
   } else if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (e.repeat) return;
     e.preventDefault();
     togglePause();
   } else if (e.code === 'KeyC') {
+    if (e.repeat) return;
     cycleCamera();
   } else if (e.code === 'KeyM') {
+    if (e.repeat) return;
     toggleAudio();
   } else if (e.code === 'Enter') {
+    if (e.repeat) return;
     e.preventDefault();
     if (game.status === 'menu' || game.status === 'over') startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff);
     else if (game.status === 'paused') resumeRun();
@@ -393,6 +418,7 @@ window.addEventListener('keydown', (e) => {
       game.activateBlade(1);
     }
   } else if (e.code === 'KeyR' && game.status !== 'menu') {
+    if (e.repeat) return;
     startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff);
   }
 });

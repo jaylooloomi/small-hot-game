@@ -81,11 +81,12 @@ export class CameraRig {
       let mx = 0, mz = 0;
       for (const h of alive) { mx += h.x; mz += h.z; }
       if (alive.length) { mx /= alive.length; mz /= alive.length; }
-      this.desiredTarget.set(mx * 0.03, 0.1, mz * 0.03);
+      // Restore iconic ~47° 2.5D/3D angled perspective while keeping the full arena cleanly framed
+      this.desiredTarget.set(mx * 0.08, 0.25, mz * 0.08 + ARENA * 0.04);
       this.desiredPos.set(
-        mx * 0.03,
-        ARENA * 1.6 * this.userZoom,
-        mz * 0.03 + ARENA * 0.28 * this.userZoom
+        mx * 0.12,
+        ARENA * 0.98 * this.userZoom,
+        mz * 0.08 + ARENA * 0.96 * this.userZoom
       );
     } else {
       const follow = 0.4;

@@ -98,7 +98,10 @@ export class PathSampler {
     let tv = tailDir;
     if (!tv && cells.length > 1) {
       const prev = cells[cells.length - 2];
-      tv = { x: last.x - prev.x, z: last.z - prev.z };
+      tv = {
+        x: Math.sign(wrapDelta(last.x, prev.x, this.grid)),
+        z: Math.sign(wrapDelta(last.z, prev.z, this.grid)),
+      };
     }
     tv = tv || frontDir;
     const tailPos = this.posAt(cells.length + 1, last.x, last.z).addScaledVector(this._dir.set(tv.x, 0, tv.z), this.cell);

@@ -152,6 +152,7 @@ export class SnakeView {
     this.group.add(this.ridge);
 
     const poolGeo = new THREE.PlaneGeometry(CELL * 2.1, CELL * 2.1);
+    poolGeo.rotateX(-Math.PI / 2);
     poolGeo.setAttribute('aGlow', new THREE.InstancedBufferAttribute(new Float32Array(MAX_POOLS), 1));
     poolGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(MAX_POOLS * 3), 3));
     this.pools = new THREE.InstancedMesh(

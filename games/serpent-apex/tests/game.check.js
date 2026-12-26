@@ -343,3 +343,67 @@ test('電腦 AI 刀光判斷：困難 AI 在對手變長且靠近時主動啟動
   const d2 = decideBotAction(game, 1, 'hard', () => 0.1);
   assert.equal(d2.dirName, 'down', '刀光啟動後應朝對手身體斬下去');
 });
+
+test('2P 雙打回歸：吃滿門檻時水晶障礙只會生成一次，不會每步狂刷塞滿全場', () => {
+  const { game, events } = startVersus();
+  game.players[0].eaten = game.diff.hazardRate;
+  // 連續推進 6 步但沒再吃到食物，障礙生成事件只能觸發 1 次
+  for (let i = 0; i < 6; i++) {
+    game.foods = game.foods.filter((f) => f.z !== game.players[0].cells[0].z && f.z !== game.players[1].cells[0].z);
+    readyAndStep(game, [0, 1]);
+  }
+  const spawnCount = events.filter((e) => e.type === 'obstacleSpawn').length;
+  assert.equal(spawnCount, 1, `門檻達成後應只生成 1 波障礙，實際生成 ${spawnCount} 波`);
+  assert.ok(game.obstacles.length <= 2, `第一波障礙數不應超過 2 顆，實際為 ${game.obstacles.length}`);
+});
+
+test('2P 雙打回歸：對手本幀沒步進時，撞到對手靜止尾巴必須判撞擊而非穿模', () => {
+  const { game } = startVersus();
+  const [p1, p2] = game.players;
+  // P2 靜止在 z=10，尾端在 (8,10)
+  p2.cells = [
+    { x: 12, z: 10 }, { x: 11, z: 10 }, { x: 10, z: 10 }, { x: 9, z: 10 }, { x: 8, z: 10 },
+  ];
+  p2.dir = { x: 1, z: 0 };
+  // P1 加速先走一步撞向 P2 還沒離開的尾巴 (8,10)
+  p1.cells = [
+    { x: 8, z: 9 }, { x: 8, z: 8 }, { x: 8, z: 7 }, { x: 8, z: 6 }, { x: 8, z: 5 },
+  ];
+  p1.dir = { x: 0, z: 1 };
+  game.foods = game.foods.filter((f) => f.x !== 8 || f.z !== 10);
+
+  readyAndStep(game, [0]); // 只讓 P1 步進，P2 不步進
+  assert.equal(p1.alive, false, 'P1 撞到 P2 靜止尾巴應判定碰撞');
+  assert.equal(p1.cause, 'rival');
+});
+
+test('2P 雙打回歸：相鄰頭對頭互換位置且單方開刀光時只結算 1 次破擊分', () => {
+  const { game, events } = startVersus();
+  const [p1, p2] = game.players;
+  p1.cells = [{ x: 10, z: 10 }, { x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }];
+  p2.cells = [{ x: 11, z: 10 }, { x: 12, z: 10 }, { x: 13, z: 10 }, { x: 14, z: 10 }, { x: 15, z: 10 }];
+  p1.dir = { x: 1, z: 0 };
+  p2.dir = { x: -1, z: 0 };
+  game.foods = game.foods.filter((f) => f.z !== 10);
+  game.activateBlade(1);
+
+  readyAndStep(game, [0, 1]);
+  assert.equal(p2.alive, true);
+  assert.equal(p1.alive, false);
+  assert.equal(p2.slashes, 1, '正面破擊只應計次 1 次');
+  assert.equal(p2.score, 50, '正面破擊獎勵只應加 +50 一次');
+  assert.equal(events.filter((e) => e.type === 'bladeHeadCut').length, 1);
+});
+
+test('2P 雙打回歸：倒數 3 秒期間可預輸入初始轉向，開局即刻順暢轉彎', () => {
+  const game = new Game();
+  game.start('classic', 'standard', true);
+  assert.equal(game.status, 'countdown');
+  assert.equal(game.queueDirection('down', 0), true);
+  assert.equal(game.queueDirection('up', 1), true);
+  game.update(3.1);
+  assert.equal(game.status, 'playing');
+  readyAndStep(game, [0, 1]);
+  assert.deepEqual(game.players[0].dir, { x: 0, z: 1 });
+  assert.deepEqual(game.players[1].dir, { x: 0, z: -1 });
+});

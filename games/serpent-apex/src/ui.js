@@ -292,7 +292,7 @@ export class UI {
   }
 
   setCamera(mode) {
-    const labels = { dynamic: '視角 · 跟隨', tactical: '視角 · 俯視', orbit: '視角 · 環繞' };
+    const labels = { dynamic: '視角 · 2.5D 立體', tactical: '視角 · 俯視', orbit: '視角 · 自由 3D' };
     this.el.btnCamera.textContent = labels[mode] || '視角';
   }
 
@@ -340,15 +340,22 @@ export class UI {
     if (game.versus && p2) {
       this.displayScores[1] += (p2.score - this.displayScores[1]) * Math.min(1, dt * 12);
       this.el.score2.textContent = Math.round(this.displayScores[1]).toLocaleString();
-      this.el.p2Chain.textContent = '×' + (1 + Math.max(0, p2.combo - 1) * 0.25).toFixed(2);
+      this.el.p2Chain.textContent = p2.alive
+        ? '×' + (1 + Math.max(0, p2.combo - 1) * 0.25).toFixed(2)
+        : `重生 ${Math.max(0.1, p2.respawnTimer).toFixed(1)}s`;
       this.el.vTime.textContent = remaining;
-      this.el.vLength.textContent = String(p1.cells.length).padStart(2, '0') + ' : ' + String(p2.cells.length).padStart(2, '0');
+      this.el.vLength.textContent =
+        (p1.alive ? String(p1.cells.length).padStart(2, '0') : '重生')
+        + ' : '
+        + (p2.alive ? String(p2.cells.length).padStart(2, '0') : '重生');
       this.el.vFood.textContent = String(game.foods.length).padStart(2, '0');
       this.el.energyP1.style.width = (p1.energy * 100).toFixed(1) + '%';
       this.el.energyP2.style.width = (p2.energy * 100).toFixed(1) + '%';
       this.el.energyBarP1.classList.toggle('boosting', p1.boosting);
       this.el.energyBarP2.classList.toggle('boosting', p2.boosting);
     } else {
+      this.el.length.textContent = String(p1.cells.length).padStart(2, '0');
+      this.el.speed.textContent = (game.diff.baseStep / Math.max(0.03, p1.stepDuration)).toFixed(2);
       this.el.time.textContent = remaining;
       this.el.comboX.textContent = '×' + p1Mult.toFixed(2);
       this.el.comboFill.style.width = (p1.combo > 0 ? Math.min(100, (p1.comboTimer / 4.8) * 100) : 0) + '%';
