@@ -26,6 +26,8 @@
 
 > 資產自動化壓縮與校準腳本位於 `scripts/optimize-assets.mjs`（使用 `@gltf-transform` + `meshoptimizer` + `sharp`）。
 
+> 《陀螺擂台》（`src/spin-arena/`）沒有外部素材：模型、貼圖、環境反射與音效全由程式即時生成；大廳封面 `public/portal/thumb-spin.jpg` 為遊戲實機畫面。介面字體沿用 Google Fonts 的 Noto Sans TC／Noto Serif TC（SIL OFL 1.1）。
+
 ---
 
 ## 2. 寫實主角升級選項調查（免費 vs 付費比較）

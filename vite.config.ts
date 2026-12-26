@@ -16,6 +16,7 @@ export default defineConfig({
         catBank: resolve(__dirname, 'games/cat-bank/index.html'),
         ringSort: resolve(__dirname, 'games/ring-sort/index.html'),
         marbleLoop: resolve(__dirname, 'games/marble-loop/index.html'),
+        spinArena: resolve(__dirname, 'games/spin-arena/index.html'),
       },
       output: {
         manualChunks(id) {
