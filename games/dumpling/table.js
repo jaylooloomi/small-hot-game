@@ -1,3 +1,4 @@
+﻿import { rollStroke, rollingPose, fitGrip } from "./rolling.js";
 import { renderer, showFallback } from "./boot.js";
 import {
   displaySettings,
@@ -336,7 +337,8 @@ function fold(m, s, f) {
   g.computeVertexNormals();
   if (coarse) g.setIndex(coarseTray);
   g.computeBoundingSphere();
-  updateEdge(m, f);
+  m.userData.lip.visible = !s.rolled || f < 0.985;
+  if (m.userData.lip.visible) updateEdge(m, f);
 }
 const skin = wrapper(work),
   slots = Array.from({ length: 8 }, () => wrapper(tray));
@@ -357,14 +359,29 @@ function applyQuality() {
   ingredients.userData.setDetail(tier);
 }
 applyQuality();
+const method = document.getElementById("method");
+method.value = new URLSearchParams(location.search).get("style") ?? "mix";
+if (method.selectedIndex < 0) method.value = "mix";
+method.onchange = () => {
+  const url = new URL(location.href);
+  if (method.value === "mix") url.searchParams.delete("style");
+  else url.searchParams.set("style", method.value);
+  history.replaceState(null, "", url);
+  document.getElementById("dish").textContent =
+    "下一顆起・" + method.selectedOptions[0].textContent;
+  method.blur();
+};
 function sample(i) {
+  const mixed = method.value === "mix";
+  const rolled = mixed ? R() < 0.33 : method.value === "roll";
   return {
-    round: R() < 0.48,
+    rolled,
+    round: rolled || (mixed ? R() < 0.5 : method.value === "pouch"),
     count: 9 + Math.floor(R() * 6),
     seed: R() * 6,
     angle: R() * 0.36 - 0.18,
     recipe: recipes[i % 6],
-    duration: 5.5 + R() * 1.4,
+    duration: (rolled ? 7 : 5.5) + R() * 1.4,
   };
 }
 function seat(i, s) {
@@ -400,15 +417,28 @@ function begin() {
   for (const batch of [mince, ingredients])
     batch.userData.prepare(recipes.indexOf(state.recipe));
   document.querySelector("#dish").textContent =
-    name + (state.round ? "・福袋" : "・月牙") + "　" + (total - 4) + " 顆";
+    name +
+    (state.rolled ? "・手搓圓餃" : state.round ? "・福袋" : "・月牙") +
+    "　" +
+    (total - 4) +
+    " 顆";
 }
 const hands = [-1, 1].map((sign) => createHand(scene, sign));
 const smooth = T.MathUtils.smoothstep;
+const ballCenter = new T.Vector3(),
+  ballSize = new T.Vector3();
 function frame(t) {
   const step = (a, b) => smooth(t, a, b);
   const lift = step(0.7, 0.88),
     release = step(0.87, 0.98),
-    f = step(0.26, 0.67);
+    f = step(0.26, state.rolled ? 0.603 : 0.67);
+  const {
+    contact: rolling,
+    slide,
+    turn,
+  } = state.rolled
+    ? rollingPose(t, state.seed)
+    : { contact: 0, slide: 0, turn: 0 };
 
   const x = ((slot % 4) - 1.5) * 2.24 * lift,
     z = 1 + ((slot < 4 ? -4.26 : -2.84) - 1) * lift;
@@ -417,14 +447,18 @@ function frame(t) {
     0.14 * step(0.26, 0.42) * (1 - lift) +
     0.98 * sin(lift * PI) +
     0.11 * lift;
-  work.position.set(x, y, z);
-  work.rotation.y = state.angle * f + 0.09 * sin(f * PI * 2);
+  work.position.set(x, y + 0.43 * rolling, z);
+  // Rotate around the centre of the ball, rather than its bottom vertex.
+  const pivot = 0.74 * (state.height ?? 1);
+  skin.rotation.x = 0.33 * turn;
+  skin.rotation.z = 0.27 * slide;
+  work.rotation.y = state.angle * f + 0.09 * sin(f * PI * 2) + 0.54 * slide;
   work.scale.setScalar(1 - 0.28 * lift);
   const pickup = 1 - step(0, 0.16);
   skin.position.set(
-    5.65 * pickup,
+    5.65 * pickup + pivot * sin(skin.rotation.z),
     1.22 * pickup + 0.48 * sin(PI * pickup),
-    -0.75 * pickup,
+    -0.75 * pickup - pivot * sin(skin.rotation.x),
   );
   skin.rotation.y = -work.rotation.y * pickup;
   if (skin.userData.lastFold !== f || skin.userData.state !== state) {
@@ -449,25 +483,34 @@ function frame(t) {
   fillingShadow.visible = grounded > 0.01;
   fillingShadow.scale.set(0.85 * grounded, 0.77 * grounded, 1);
   fillingShadow.position.x = stuffing.position.x;
+  if (state.rolled) {
+    ballCenter.copy(work.position);
+    ballCenter.y += pivot * work.scale.y;
+    ballSize.set(0.79, pivot, 0.79 * fullness).multiplyScalar(work.scale.y);
+  }
   hands.forEach((p, i) => {
     const sign = i * 2 - 1;
     const reach = i ? 0 : 1 - step(0.215, 0.292);
     const returning = step(0.885, 1);
     const pinch = sin(f * PI) * sin(f * 31);
+    const rub = sign * slide;
     const close = step(0.18, 0.34) * (1 - release);
     const grip =
       (close * (0.47 + 0.45 * f + 0.08 * pinch) + 0.42 * reach) *
         (1 - returning) +
       returning * (i ? 0 : 0.42);
     const yaw =
-      0.85 - 0.21 * close + (0.69 + sign * x * 0.089) * lift * (1 - returning);
+      0.85 -
+      0.21 * close +
+      0.72 * rolling +
+      (0.69 + sign * x * 0.089) * lift * (1 - returning);
     // Anchor the pinch between the index finger and thumb to the folding edge.
     const edge = 1.45 * (1 - f) + (state.round ? 0.62 : 1.04) * f;
     const gripDistance =
       (edge - (state.round ? 0.4 : 0.27) * sin(PI * f)) * (1 - 0.28 * lift);
     const grasp = gripDistance * (1 - reach) + 0.41 * reach;
     const toBowl = i ? 0 : stuffing.position.x;
-    const toStack = skin.position.x;
+    const toStack = 5.65 * pickup;
     const handY = i ? skin.position.y : stuffing.position.y * reach;
     p.position.set(
       x + sign * (grasp + 0.47 * sin(yaw) - 0.17) + toBowl + i * toStack,
@@ -489,13 +532,24 @@ function frame(t) {
       0.86 * sin(PI * returning);
     p.position.z +=
       ((i ? 0.25 : 1) - 0.51 * cos(0.85) - 0.12 - p.position.z) * returning;
+    p.position.x -= sign * 0.34 * rolling;
+    p.position.z += rub * 0.33 - 0.49 * rolling;
+    p.position.y += 0.72 * rolling + 0.14 * turn * sign;
     p.rotation.set(
-      0.12 * pinch,
+      0.12 * pinch - 0.57 * rolling + sign * 0.19 * turn,
       -sign * yaw,
       sign * (0.055 + 0.09 * lift * (1 - returning)),
       "YXZ",
     );
-    p.userData.pose(grip, pinch);
+    p.userData.pose(grip, pinch, rolling);
+    if (state.rolled)
+      fitGrip(
+        p,
+        sign,
+        ballCenter,
+        ballSize,
+        step(0.51, 0.58) * (1 - step(0.875, 0.92)),
+      );
   });
   tray.position.x =
     slot === 7 ? 14 * step(0.9, 1) : slot === 0 ? -14 * (1 - step(0, 0.16)) : 0;
@@ -505,6 +559,15 @@ function frame(t) {
 const $ = (id) => document.getElementById(id);
 const playSound = kitchenAudio($("sound"));
 const actions = ["放餡", "捏褶", "封口"];
+function rollingStep() {
+  return state.rolled && run.stage === 2;
+}
+function action(index, rolled = state.rolled) {
+  return rolled && index === 2 ? "搓圓" : actions[index];
+}
+function instruction() {
+  return rollingStep() ? "來回滑動搓圓，金色放開" : instructions[run.stage];
+}
 const stops = [0.215, 0.38, 0.55];
 let run = null;
 const recordKey = "dumpling.best.v2";
@@ -516,19 +579,20 @@ try {
   canSave = false;
 }
 function bookLabel() {
-  $("book").textContent = "集章冊 " + stamps.size + "/12";
+  $("book").textContent = "集章冊 " + stamps.size + "/18";
 }
 bookLabel();
 function nameFor(id) {
+  if (id >= 12) return recipes[id - 12][0] + "・圓餃";
   return recipes[Math.floor(id / 2)][0] + "・" + (id % 2 ? "福袋" : "月牙");
 }
 function showBook() {
-  $("albumTitle").textContent = "手作金印　" + stamps.size + " / 12";
+  $("albumTitle").textContent = "手作金印　" + stamps.size + " / 18";
   $("storage").textContent = canSave
     ? "進度保存在這個瀏覽器。"
     : "無法寫入瀏覽器，目前只保留本次進度。";
   $("stamps").replaceChildren(
-    ...Array.from({ length: 12 }, (_, id) => {
+    ...Array.from({ length: 18 }, (_, id) => {
       const btn = document.createElement("button");
       btn.dataset.earned = String(stamps.has(id));
       btn.textContent = (stamps.has(id) ? "★ " : "○ ") + nameFor(id);
@@ -561,7 +625,9 @@ function choose(index) {
   $("steps").textContent =
     nameFor(row.id) +
     "　" +
-    row.steps.map((step, i) => actions[i] + " " + step.points).join(" · ");
+    row.steps
+      .map((step, i) => action(i, row.id >= 12) + " " + step.points)
+      .join(" · ");
   $("tip").textContent = advice(row.steps);
 }
 function positionGrades() {
@@ -587,7 +653,7 @@ function reviewPlate(best) {
   $("openBook").textContent =
     "★ " +
     stamps.size +
-    "/12" +
+    "/18" +
     (run.review.added ? "　+" + run.review.added : "") +
     "　›";
   $("openBook").setAttribute(
@@ -622,7 +688,7 @@ function hideReview() {
 }
 const query = new URLSearchParams(location.search);
 const shared = query.get("order");
-const fixedOrder = /^[0-9]{6}$/.test(shared ?? "");
+const fixedOrder = /^R?[0-9]{6}$/.test(shared ?? "");
 const instructions = [
   "白線到金色，點一下放餡",
   "左右滑動捏褶，金色放開",
@@ -682,6 +748,7 @@ function present() {
   tray.visible = false;
   plate.visible = true;
   servings.forEach((copy, i) => {
+    copy.children[0].visible = !run.order[i].rolled;
     copy.userData.shadow.scale.copy(slots[i].userData.shadow.scale);
     copy.userData.shadow.position.copy(slots[i].userData.shadow.position);
     copy.rotation.y = slots[i].rotation.y + (i < 2 ? 0 : PI);
@@ -714,7 +781,7 @@ window.addEventListener("resize", () => {
 function start(code) {
   clearPlate();
   run = { piece: 1, stage: 0, score: 0, chain: 0, waiting: false, done: false };
-  run.code = code ?? String(Math.floor(100000 + 900000 * R()));
+  run.code = code ?? "R" + String(Math.floor(100000 + 900000 * R()));
   run.attempts = [];
   run.order = orderFor(run.code);
   run.perfect = 0;
@@ -740,7 +807,7 @@ function updateScore() {
   $("score").textContent = run.score + " 分　" + run.chain + " 連擊";
   $("dish").textContent =
     state.recipe[0] +
-    (state.round ? "・福袋" : "・月牙") +
+    (state.rolled ? "・手搓圓餃" : state.round ? "・福袋" : "・月牙") +
     "　" +
     run.piece +
     " / 4";
@@ -778,23 +845,25 @@ function advance(dt) {
       run.center = state.targets[run.stage];
       $("guide").hidden = false;
       $("guide").style.setProperty("--target", run.center * 100 + "%");
-      $("instruction").textContent = instructions[run.stage];
+      $("instruction").textContent = instruction();
       $("result").textContent = "也可等白線到金色，點按鈕或按空白鍵";
 
       $("tap").disabled = false;
       $("tap").textContent =
-        actions[run.stage] + "　·　" + (run.stage + 1) + " / 3";
+        action(run.stage) + "　·　" + (run.stage + 1) + " / 3";
     } else return;
   }
   if (gesture) {
     gesture.seconds += dt;
-    run.position = progressFor(
-      run.stage,
-      gesture.dx,
-      gesture.seconds,
-      innerWidth,
-      run.piece,
-    );
+    run.position = gesture.roll
+      ? gesture.roll(gesture.dx)
+      : progressFor(
+          run.stage,
+          gesture.dx,
+          gesture.seconds,
+          innerWidth,
+          run.piece,
+        );
     $("guide").style.setProperty("--position", run.position * 100 + "%");
     return;
   }
@@ -829,20 +898,32 @@ canvas.onpointerdown = (e) => {
   e.preventDefault();
   if (run.stage === 0) return tap();
   canvas.setPointerCapture(e.pointerId);
-  gesture = { id: e.pointerId, x: e.clientX, dx: 0, seconds: 0 };
-  $("instruction").textContent =
-    run.stage === 1 ? "滑到金色區放開" : "保持按壓，金色放開";
+  gesture = {
+    id: e.pointerId,
+    x: e.clientX,
+    dx: 0,
+    seconds: 0,
+    roll: rollingStep() ? rollStroke(0, innerWidth) : null,
+  };
+  $("instruction").textContent = rollingStep()
+    ? "來回滑動，金色放開"
+    : run.stage === 1
+      ? "滑到金色區放開"
+      : "保持按壓，金色放開";
   $("tap").disabled = true;
   advance(0);
 };
 canvas.onpointermove = (e) => {
-  if (gesture?.id === e.pointerId) gesture.dx = e.clientX - gesture.x;
+  if (gesture?.id === e.pointerId) {
+    gesture.dx = e.clientX - gesture.x;
+    gesture.roll?.(gesture.dx);
+  }
 };
 function resetGesture() {
   if (!gesture) return;
   gesture = null;
   $("tap").disabled = false;
-  $("instruction").textContent = instructions[run.stage];
+  $("instruction").textContent = instruction();
   if (lost) return;
   frame(time);
   renderer.render(scene, camera);
@@ -877,6 +958,7 @@ function tap(byGesture = false) {
   run.attempts.push({
     points,
     gesture: byGesture,
+    rolled: state.rolled,
     delta: run.position - run.center,
   });
   if (points === 100) run.perfect++;
@@ -886,7 +968,7 @@ function tap(byGesture = false) {
   if (run.stage === 2) state.height = 0.75 + 0.29 * quality;
   skin.userData.lastFold = null;
   $("result").textContent =
-    actions[run.stage] +
+    action(run.stage) +
     (points === 100
       ? " 完美！"
       : points === 70
@@ -921,7 +1003,7 @@ function tap(byGesture = false) {
   run.waiting = false;
   $("tap").disabled = true;
   $("tap").textContent =
-    run.stage === 3 ? "裝盤中…" : "準備" + actions[run.stage];
+    run.stage === 3 ? "裝盤中…" : "準備" + action(run.stage);
   updateScore();
 }
 $("tap").onclick = () => tap();

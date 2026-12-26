@@ -83,9 +83,10 @@ export function createHand(scene, sign) {
   ]);
   const fingers = Array.from({ length: 4 }, () => loft(root, glove, 10, 0.017));
   const thumb = loft(root, glove, 9, 0.023);
-  let prevCurl, prevPinch;
-  root.userData.pose = (curl, pinch) => {
-    if (curl === prevCurl && pinch === prevPinch) return;
+  let prevCurl, prevPinch, prevCup;
+  root.userData.pose = (curl, pinch, cup = 0) => {
+    if (curl === prevCurl && pinch === prevPinch && cup === prevCup) return;
+    prevCup = cup;
     prevCurl = curl;
     prevPinch = pinch;
     for (let i = 0; i < 4; i++) {
@@ -96,7 +97,7 @@ export function createHand(scene, sign) {
       const spread = (3 - i) * 0.015 * (1 - curl) - 0.05 * i;
       const joint = (t, h, r) => [
         tip + (1.18 - tip) * t,
-        h,
+        h - 0.31 * cup * (1 - t) ** 2,
         z + spread * (1 - t),
         w * r,
         w * r * 0.94,
@@ -114,7 +115,7 @@ export function createHand(scene, sign) {
         joint(1, 0, 1.21),
       ]);
     }
-    const gap = 0.62 - 0.26 * curl - 0.05 * pinch;
+    const gap = 0.22 * cup + 0.62 - 0.26 * curl - 0.05 * pinch;
     const x = 0.18 + 0.08 * curl;
     thumb([
       [x, -0.12, 0.29 + gap, 0.012, 0.015],

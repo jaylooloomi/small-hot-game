@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="zh-Hant">
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -551,16 +551,52 @@
       color: #ffda88;
       margin: 10px;
     }
+    #method {
+      margin-top: 8px;
+      background: #2b170fe6;
+      border: 1px solid #ffdc9a88;
+      color: #fff5de;
+      border-radius: 18px;
+      padding: 7px 10px;
+      font: 14px system-ui;
+      cursor: pointer;
+    }
+    .playing #method {
+      display: none;
+    }
+    @media (max-width: 400px) {
+      header b {
+        display: none;
+      }
+      #dish {
+        font-size: 13px;
+      }
+      strong {
+        font-size: 21px;
+      }
+    }
+    @media (max-height: 500px) {
+      #method {
+        margin-top: 4px;
+        padding: 4px 8px;
+      }
+    }
   </style>
   <div id="graphics" role="status" hidden>
     <span></span>
-    <div hidden><a id="preview">觀看 11 秒預覽</a><a href="">重新載入</a></div>
+    <div hidden><a id="preview">觀看 18 秒預覽</a><a href="">重新載入</a></div>
   </div>
   <header>
     <b>手作</b>
     <div>
       <strong>日日餃子</strong>
       <div id="dish"></div>
+      <select id="method" aria-label="自動播放包法，下一顆起生效">
+        <option value="mix">混合包法</option>
+        <option value="roll">手搓圓餃</option>
+        <option value="pouch">福袋餃</option>
+        <option value="crescent">月牙餃</option>
+      </select>
     </div>
   </header>
   <button id="sound" aria-pressed="false">音效 關</button>

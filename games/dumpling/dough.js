@@ -9,12 +9,14 @@ export const N = 192,
 export function createPattern() {
   return {
     flat: new Float32Array((N + 1) * (M + 1) * 3),
+    foldNoise: new Float32Array((N + 1) * (M + 1)),
     closed: new Float32Array((N + 1) * (M + 1) * 3),
   };
 }
 
 export function shape(pattern, s) {
   const { flat, closed } = pattern;
+  pattern.rolled = s.rolled;
   for (let j = 0; j <= M; j++)
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * PI * 2,
@@ -23,7 +25,15 @@ export function shape(pattern, s) {
         v = r * sin(a);
       const pleat = sin(s.count * a + s.seed + 2 * r);
       let x, y, z;
-      if (s.round) {
+      if (s.rolled) {
+        const wobble =
+          0.013 * sin(3 * a + s.seed) * sin(PI * r) +
+          0.009 * cos(5 * a + 4 * r) * sin(PI * r);
+        const radius = 0.79 * sin(PI * r) * (1 + wobble);
+        x = radius * cos(a + 0.32 * r);
+        z = radius * sin(a + 0.32 * r);
+        y = 0.78 * (1 - cos(PI * r)) + 0.004 * sin(PI * r) ** 2 * pleat * r;
+      } else if (s.round) {
         const radius =
           0.91 *
           sin(PI * r * 0.992) *
@@ -66,6 +76,7 @@ export function shape(pattern, s) {
       }
 
       const idx = 3 * (j * (N + 1) + i);
+      if (s.rolled) pattern.foldNoise[idx / 3] = v * sin(s.count * a + s.seed);
       flat[idx] = 1.58 * u;
       flat[idx + 1] = 0.03;
       flat[idx + 2] = 1.58 * v;
@@ -78,11 +89,13 @@ export function shape(pattern, s) {
 export function deform(pattern, output, f) {
   const { flat, closed } = pattern;
   const blend = 1 - f;
+  const gather = pattern.rolled ? 0.085 * sin(PI * f) : 0;
   const pressure = sin(f * PI) * (0.5 + 0.5 * sin(f * 31));
   for (let i = 0; i < flat.length; i += 3) {
-    const x = flat[i] * blend + closed[i] * f;
+    const rim = gather ? gather * pattern.foldNoise[i / 3] : 0;
+    const x = flat[i] * blend + closed[i] * f + flat[i] * rim;
     const y = flat[i + 1] * blend + closed[i + 1] * f;
-    const z = flat[i + 2] * blend + closed[i + 2] * f;
+    const z = flat[i + 2] * blend + closed[i + 2] * f + flat[i + 2] * rim;
     // Local compression near the fingers, easing out on release.
     const influence = Math.max(0, 1 - z * z * 3) * pressure;
     output[i] = x * (1 - 0.052 * influence);

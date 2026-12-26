@@ -24,15 +24,15 @@ it("awards exactly one stamp for each distinct perfect dumpling", () => {
   );
 });
 it("puts every selected recipe first in a replayable order", () => {
-  for (let id = 0; id < 12; id++) {
+  for (let id = 0; id < 18; id++) {
     const code = practiceCode(id, () => 0.23);
-    expect(code).toMatch(/^\d{6}$/);
+    expect(code).toMatch(/^R?\d{6}$/);
     expect(recipeId(orderFor(code)[0])).toBe(id);
   }
 });
 it("ignores invalid or duplicated stamps", () => {
   expect(readStamps("broken")).toEqual(new Set());
-  expect(readStamps("[0,2,2,12,-3,4.3,null]")).toEqual(new Set([0, 2]));
+  expect(readStamps("[0,2,2,18,-3,4.3,null]")).toEqual(new Set([0, 2]));
 });
 it("gives directional advice for the least accurate gesture", () => {
   const steps = [

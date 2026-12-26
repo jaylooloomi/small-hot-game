@@ -1,6 +1,7 @@
 ﻿import { orderFor } from "./order.js";
 
-export const recipeId = ({ flavor, round }) => flavor * 2 + Number(round);
+export const recipeId = ({ flavor, round, rolled }) =>
+  rolled ? 12 + flavor : flavor * 2 + Number(round);
 export const stampKey = "dumpling.stamps.v1";
 
 export function readStamps(raw) {
@@ -8,7 +9,7 @@ export function readStamps(raw) {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed))
       return new Set(
-        parsed.filter((n) => Number.isInteger(n) && n >= 0 && n < 12),
+        parsed.filter((n) => Number.isInteger(n) && n >= 0 && n < 18),
       );
   } catch {}
   return new Set();
@@ -38,7 +39,8 @@ export function summarize(order, attempts, earned) {
 export function practiceCode(id, random = Math.random) {
   const first = Math.floor(random() * 900000);
   for (let n = 0; n < 900000; n++) {
-    const code = String(100000 + ((first + n * 7919) % 900000));
+    const code =
+      (id >= 12 ? "R" : "") + String(100000 + ((first + n * 7919) % 900000));
     if (recipeId(orderFor(code)[0]) === id) return code;
   }
   throw new Error("No matching order");
@@ -48,13 +50,15 @@ export function advice(steps) {
   const lowest = Math.min(...steps.map((s) => s.points));
   if (lowest === 100) return "三步全中，拿到這款金印！";
   const index = steps.findIndex((s) => s.points === lowest);
-  const { delta, gesture } = steps[index];
+  const { delta, gesture, rolled } = steps[index];
   if (gesture && index === 1)
     return delta < 0 ? "捏褶再滑遠一點" : "捏褶少滑一點";
+  if (rolled && gesture && index === 2)
+    return delta < 0 ? "再多搓半圈" : "搓圓時早點放開";
   if (gesture && index === 2)
     return delta < 0 ? "封口再多按一會" : "封口早一點放開";
   return (
-    ["放餡", "捏褶", "封口"][index] +
+    ["放餡", "捏褶", rolled ? "搓圓" : "封口"][index] +
     (delta < 0 ? "偏左，靠近金色中心再按" : "偏右，瞄準金色中心")
   );
 }
