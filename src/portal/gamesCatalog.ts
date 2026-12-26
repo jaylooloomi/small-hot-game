@@ -53,6 +53,71 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
+    id: 'fruit-slice',
+    status: 'playable',
+    size: 'half',
+    route: 'games/fruit-slice/',
+    coverImage: 'portal/thumb-fruit.jpg',
+    copy: {
+      'zh-TW': {
+        title: '無限切水果',
+        description:
+          '一顆接一顆，切到天荒地老。50 種水果自動跳上砧板，切片、對半、切塊隨機來，每一顆的紋路和刀法都不一樣；手癢了就挑戰五刀，看你能不能切得剛剛好。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '什麼都不用按，放著就會一直切下去，很適合當直播背景。',
+          '按「平分挑戰」，照題目一刀切出指定比例，五刀滿分 500。',
+          '在砧板上拖曳畫一條線，刀子就沿著那條線切下去，任何角度都可以。',
+          '點一下後面的水果可以指定下一顆；按空白鍵換下一顆，按 H 隱藏介面。',
+        ],
+        tip: '直播疊圖時在網址加上 ?ui=0，畫面就只剩水果和刀。',
+      },
+      en: {
+        title: 'Endless Fruit Slicing',
+        description:
+          'One fruit after another, forever. 50 kinds hop onto the board and get sliced, halved, or chopped at random, so no two rounds look the same. Then try the five-cut challenge and see how evenly you can slice.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Do nothing and it keeps slicing. Great as a stream background.',
+          'Press the yellow challenge button: one cut per fruit, match the ratio, 500 points max.',
+          'Drag a line across the board and the knife cuts along it, at any angle.',
+          'Click a fruit in the pile to choose the next one. Space skips ahead, H hides the controls.',
+        ],
+        tip: 'Streaming? Add ?ui=0 to the URL for a clean view with only fruit and knife.',
+      },
+      ja: {
+        title: '無限フルーツカット',
+        description:
+          '次から次へと、ずっと切り続ける。50種類の果物がまな板に飛び乗り、スライス、半割り、角切りをランダムに。模様も切り方も毎回違います。5回勝負の「平分チャレンジ」で、ぴったり切れるか試せます。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '何もしなくても切り続けます。配信の背景にもどうぞ。',
+          '黄色いボタンで平分チャレンジ。お題の比率を一刀で狙い、5回で500点満点。',
+          'まな板の上でドラッグして線を引くと、その線に沿って包丁が入ります。角度は自由です。',
+          '奥の果物をクリックすると次に切る果物を選べます。スペースで次へ、Hで操作ボタンを隠します。',
+        ],
+        tip: '配信ではURLに ?ui=0 を付けると、果物と包丁だけの画面になります。',
+      },
+      ko: {
+        title: '무한 과일 자르기',
+        description:
+          '하나 또 하나, 끝없이 자릅니다. 50가지 과일이 도마 위로 뛰어올라 얇게, 반으로, 깍둑썰기로 무작위로 잘립니다. 무늬도 칼질도 매번 다르고, 직접 선을 그어 자를 수도 있어요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '아무것도 하지 않아도 계속 자릅니다. 방송 배경으로도 좋아요.',
+          '노란 버튼을 누르면 도전 시작. 제시된 비율로 한 번에 자르세요. 다섯 번, 500점 만점.',
+          '도마 위에서 드래그해 선을 그으면 그 선을 따라 칼이 들어갑니다. 각도는 자유예요.',
+          '뒤쪽 과일을 클릭하면 다음 과일을 고를 수 있어요. 스페이스는 다음 과일, H는 버튼 숨기기입니다.',
+        ],
+        tip: '방송할 때 주소에 ?ui=0 을 붙이면 과일과 칼만 보입니다.',
+      },
+    },
+  },
+  {
     id: 'bubble-rush',
     status: 'playable',
     size: 'half',
