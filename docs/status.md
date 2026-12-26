@@ -18,7 +18,7 @@
 - 被抓直接結束但分數保留；撐滿 60 秒「完美犯罪」損失 ×1.5；0.12 秒「千鈞一髮」寬限。（遊戲企劃）
 - 第一週不放廣告，第二週起只在結果頁與重玩之間放 AdSense。（產品經理）
 - 排名只用真實資料（2026-12-26 主人決定，取代先前估算排名）：全體滿 1,000 局才顯示真實百分比，單一國家滿 20 局才顯示該國平均；未達門檻時結果頁、分享圖、分享文案只顯示個人最佳。後端另記匿名統計（總局數、每人平均局數、分享次數）供停損判斷。
-- **雙版本比對（2026-12-26 主人指示）**：目前 `main`（純 Three.js 體積順毛貓＋2-Bone IK 嚕貓＋時段／房間切換＋GitHub Pages）與 `compare/realistic-glb-rapier3d`（PR #3，CC0 骨骼 GLB＋Rapier 3D 物理＋五大概念場景實機驗證）並存於各自分支，**後續 Agent 須依 [AGENTS.md](../AGENTS.md) 與 [docs/branch-comparison.md](branch-comparison.md) 實機比對評優後，再決定整合或最終上線版本**。
+- **採用 A 版（2026-12-26 主人決定）**：開發與上線基準為 `main`（純 Three.js 體積順毛貓＋2-Bone IK 嚕貓＋時段／房間切換＋GitHub Pages）。B 版 `compare/realistic-glb-rapier3d`（PR #3 已關閉）保留作參考，不刪除、不合併；先前「開發前先實機比對兩版」的要求已取消。詳見 [AGENTS.md](../AGENTS.md) 與 [docs/branch-comparison.md](branch-comparison.md)。
 
 ## 上課偷吃（第二款）
 - ⏳ 喵的破壞王上線 14 天過停損門檻後才開工。
