@@ -267,7 +267,7 @@ button:focus-visible {
   transition: transform 0.16s ease;
 }
 
-.games-list.is-four-grid .game-card,
+.games-list.has-featured-four .game-card:nth-child(-n + 4),
 .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
   grid-column: span 3;
 }
@@ -623,6 +623,7 @@ button:focus-visible {
     margin-top: -64px;
   }
   .game-card,
+  .games-list.has-featured-four .game-card:nth-child(-n + 4),
   .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
     grid-column: span 3;
   }
@@ -663,6 +664,7 @@ button:focus-visible {
     gap: 16px;
   }
   .game-card,
+  .games-list.has-featured-four .game-card:nth-child(-n + 4),
   .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
     grid-column: auto;
   }
