@@ -158,8 +158,69 @@
         padding: 7px;
       }
     }
+    #weather {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      font-size: 12px;
+      padding: 8px;
+    }
+    #world input {
+      display: block;
+      box-sizing: border-box;
+      text-align: center;
+      background: #081932;
+      color: #ffeeb9;
+      border: 1px solid #a48d68;
+      border-radius: 8px;
+      margin: 8px auto;
+      padding: 8px;
+      font: 18px monospace;
+      width: 90%;
+      user-select: text;
+    }
+    #world input[hidden] {
+      display: none;
+    }
+    #world {
+      max-height: 80vh;
+      touch-action: pan-y;
+    }
+    @media (max-height: 550px) {
+      #weather {
+        top: 104px;
+      }
+    }
+    @media (max-width: 380px) and (min-height: 551px) {
+      #weather {
+        top: 2px;
+        left: 3px;
+        padding: 6px;
+      }
+    }
   </style>
   <button id="volume">音效 關</button>
+  <button id="weather" title="氣候圖鑑與世界代碼">世界</button>
+  <dialog id="world">
+    <strong>氣候圖鑑</strong>
+    <p>在戶外等相應天氣，施放指定法術。</p>
+    <div id="weatherList"></div>
+    <p>輸入六位世界代碼可重玩相同地圖。<br />連結會從本輪開頭開始。</p>
+    <form id="loadWorld">
+      <label
+        >世界代碼<input
+          id="worldCode"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          required
+      /></label>
+      <button type="submit">從頭探索</button
+      ><button type="button" id="share">複製連結</button>
+      <input id="shareLink" aria-label="本輪網址" readonly hidden />
+    </form>
+    <form method="dialog"><button>回到谷地</button></form>
+  </dialog>
   <header>
     ✧　<strong>星露谷地</strong>　✧
     <p id="status"></p>

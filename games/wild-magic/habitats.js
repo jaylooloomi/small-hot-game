@@ -33,7 +33,7 @@ export function habitats(scene, shapes) {
       m.material.dispose();
     }
   }
-  function create(id, pos, time) {
+  function create(id, pos, time, random) {
     for (let j = patches.length - 1; j >= 0; j--) {
       if (patches[j].group.position.distanceTo(pos) < 6) remove(j);
     }
@@ -80,10 +80,10 @@ export function habitats(scene, shapes) {
     }
     for (let k = 0; k < (id === 4 ? 7 : 26); k++) {
       const a = k * 2.4,
-        r = 1.4 + Math.random() * 2,
+        r = 1.4 + random() * 2,
         x = r * Math.cos(a),
         z = r * Math.sin(a),
-        h = 0.45 + Math.random() * 0.64;
+        h = 0.45 + random() * 0.64;
       switch (id) {
         case 0:
         case 2:
@@ -181,14 +181,14 @@ export function habitats(scene, shapes) {
     patches.push({ group, wings, time, id });
   }
   return {
-    cast(id, pos, time, names) {
+    cast(id, pos, time, names, random = Math.random) {
       if (
         last &&
         time - last.time < 5 &&
         last.pos.distanceTo(pos) < 4 &&
         names[last.id] === recipes[id][0]
       ) {
-        create(id, pos, time);
+        create(id, pos, time, random);
         const fresh = !found.has(id);
         found.add(id);
         if (fresh) {

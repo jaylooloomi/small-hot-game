@@ -92,7 +92,8 @@ export function createSoundscape(ctx) {
   }
   const wind = bed(410, 0.8),
     leaves = bed(3150, 0.65),
-    slide = bed(1500, 2);
+    slide = bed(1500, 2),
+    shower = bed(1800, 0.55);
   let lastHit = -1,
     nextBird = 0,
     nextStep = 0,
@@ -193,13 +194,14 @@ export function createSoundscape(ctx) {
       }
     },
     effect,
-    update({ night, inside, speed, surface, height, cue, pan }) {
+    update({ rain = 0, night, inside, speed, surface, height, cue, pan }) {
       const now = ctx.currentTime;
       if (!enabled || ctx.state !== "running") return;
       if (now - lastMix > 0.08) {
         const air =
           (inside ? 0.13 : 1) *
           (1 + 0.29 * Math.sin(now * 0.74) + 0.13 * Math.sin(now * 2.13));
+        shower.setTargetAtTime(0.14 * rain * (inside ? 0.23 : 1), now, 0.35);
         wind.setTargetAtTime(0.17 * air, now, 0.24);
         leaves.setTargetAtTime(0.036 * air * (1 - night * 0.65), now, 0.3);
         slide.setTargetAtTime(

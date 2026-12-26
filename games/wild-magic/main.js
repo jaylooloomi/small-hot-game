@@ -1,3 +1,5 @@
+import { weather } from "./weather.js";
+import { stream, seedFrom, label, following } from "./seasons.js";
 import { valleyAudio } from "./sound.js";
 import { phase } from "./seals.js";
 import { villageLayout, createVillage } from "./village.js";
@@ -20,7 +22,14 @@ onresize = () => {
   cam.updateProjectionMatrix();
 };
 onresize();
-const { sin, cos, random: R, PI } = Math,
+const climate = weather(scene);
+let seed =
+  seedFrom(new URL(location.href).searchParams.get("seed")) ??
+  Math.floor(Math.random() * 1000000);
+let R = stream(94759),
+  foxRandom,
+  gardenRandom;
+const { sin, cos, PI } = Math,
   V = T.Vector3,
   tau = 2 * PI,
   pick = (a) => a[Math.floor(R() * a.length)];
@@ -116,7 +125,7 @@ const garden = habitats(scene, { ball, cone, gem, tube });
 let combo = false;
 function cast(i, terrain = true) {
   sound.effect("spell", i);
-  if (terrain) garden.cast(i, pos, time, names);
+  if (terrain) garden.cast(i, pos, time, names, gardenRandom);
   combo = i !== magic && time - born < 2.5;
   magic = i;
   born = time;
@@ -138,7 +147,8 @@ const village = createVillage(
 let destination,
   path = [],
   night = 0;
-const dayColor = new T.Color(),
+const storm = new T.Color(),
+  dayColor = new T.Color(),
   nightColor = new T.Color(0x232455);
 const glow = document.createElement("canvas");
 glow.width = glow.height = 64;
@@ -188,7 +198,20 @@ matte.onBeforeCompile = (shader) => {
 };
 const velocity = new V();
 let lift = 0;
-function reset() {
+function reset(value) {
+  seed = value ?? (round ? following(seed) : seed);
+  R = stream(seed);
+  foxRandom = stream(seed, 1);
+  gardenRandom = stream(seed, 4);
+  climate.reset(seed);
+  magic = 0;
+  night = 0;
+  time = 0;
+  $("worldCode").value = label(seed);
+  const url = new URL(location.href);
+  url.searchParams.set("seed", label(seed));
+  $("shareLink").value = url.href;
+  $("share").textContent = "複製連結";
   fox.clear();
   velocity.set(0, 0, 0);
   lift = 0;
@@ -291,8 +314,9 @@ function reset() {
       b = 14 + R() * 1.8 - 0.9;
     plant(ball, 0xdaa976, b * cos(a), 0, b * sin(a), 0.72, 0.055, 0.53);
   }
-  village.reset(R);
+  village.reset(stream(seed, 5));
   destination = null;
+  R = stream(seed, 6);
   shrines = colors.map((c, i) => {
     let a = (i * PI) / 3 + R() * 0.23,
       b = 13 + R() * 2,
@@ -369,6 +393,7 @@ function manualSpell(i) {
     if (village.inside.step > step) cast(i, false);
     return;
   }
+  if (!village.inside) climate.activate(i, pos, angle);
   const bonded = fox.cast(i, pos);
   if (bonded) sound.effect("bond");
   cast(i, !bonded);
@@ -389,10 +414,48 @@ names.forEach((name, i) => {
   $("spells").append(button);
 });
 addEventListener("keydown", (e) => {
-  if (!$("book").open && !e.repeat && /^[1-6]$/.test(e.key))
+  if (!$("book").open && !$("world").open && !e.repeat && /^[1-6]$/.test(e.key))
     manualSpell(+e.key - 1);
 });
-$("next").onclick = reset;
+$("next").onclick = () => reset();
+$("weather").onclick = () => {
+  $("worldCode").value = label(seed);
+  $("share").textContent = "複製本輪連結";
+  $("shareLink").hidden = true;
+  $("weatherList").replaceChildren(
+    ...climate.entries().map((text) => {
+      const entry = document.createElement("div");
+      entry.textContent = text;
+      return entry;
+    }),
+  );
+  sound.pause(true);
+  $("world").showModal();
+};
+$("world").onclose = () => sound.pause(false);
+$("loadWorld").onsubmit = (e) => {
+  e.preventDefault();
+  const value = seedFrom($("worldCode").value);
+  if (value === null) return;
+  auto = true;
+  angle = 0.26;
+  zoom = 9;
+  keys = {};
+  hero.rotation.y = 0;
+  reset(value);
+  $("world").close();
+};
+$("share").onclick = async () => {
+  const field = $("shareLink");
+  try {
+    await navigator.clipboard.writeText(field.value);
+    $("share").textContent = "已複製";
+  } catch {
+    field.hidden = false;
+    field.select();
+    $("share").textContent = "請複製下方網址";
+  }
+};
 const radar = $("radar"),
   ctx = radar.getContext("2d");
 function dot(x, z, c, r) {
@@ -457,11 +520,22 @@ let prev = performance.now();
 r.setAnimationLoop((now) => {
   const dt = Math.min(0.08, (now - prev) / 1000);
   prev = now;
-  if ($("book").open) return;
+  if ($("book").open || $("world").open) return;
   time += dt;
   night = T.MathUtils.damp(night, village.night ? 1 : 0, 2, dt);
-  scene.background.lerp(dayColor.set(sky).lerp(nightColor, night), dt * 2);
-  sun.intensity = 2.4 - night * 1.83;
+  const conditions = climate.update(dt, pos, village.inside);
+  $("weather").textContent = climate.text;
+  const rain = conditions.index === 0 ? conditions.intensity : 0;
+  scene.fog.density = 0.026 + 0.012 * conditions.intensity;
+  scene.background.lerp(
+    dayColor
+      .set(sky)
+      .lerp(storm.set(conditions.color), conditions.intensity * 0.82)
+      .lerp(nightColor, night),
+    dt * 2,
+  );
+  floor.material.roughness = 1 - 0.64 * rain;
+  sun.intensity = (2.4 - night * 1.83) * (1 - rain * 0.54);
   sun.color.set(0xffdec0).lerp(nightColor, night * 0.75);
   stars.visible = night > 0.03;
   stars.rotation.y = time * 0.04;
@@ -541,7 +615,7 @@ r.setAnimationLoop((now) => {
     s.stone.position.y = 2 + 0.23 * sin(time * 2 + s.i);
     if (!s.done && Math.hypot(pos.x - s.p.x, pos.z - s.p.z) < 1.9) {
       s.done = true;
-      fox.start(pos, time);
+      fox.start(pos, time, foxRandom);
       s.beam.visible = false;
       s.stone.material.color.set(0xffffff);
       cast(s.i);
@@ -678,6 +752,7 @@ r.setAnimationLoop((now) => {
   const dx = fox.point.x - pos.x,
     dz = fox.point.z - pos.z;
   sound.update({
+    rain,
     night,
     inside,
     speed: actualSpeed,
