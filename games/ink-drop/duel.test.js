@@ -51,6 +51,12 @@ it('plays back actual rows, moves, score reversal and incoming garbage without m
   const rows = structuredClone(pair[1].grid);
   pair[1].grid[H - 1].fill(0);
   expect(after.boards[1].grid).toEqual(rows);
+  expect(before.impacts).toEqual([]);
+  const hit = sampleReplay(clip, 2250);
+  expect(hit.impacts).toMatchObject([
+    { side: 0, age: 20, event: { rows: [H - 2, H - 1], sent: 1 } },
+  ]);
+  expect(after.impacts.some((p) => p.side === 0)).toBe(false);
   expect(before.impact).toBe(false);
   expect(after.impact).toBe(true);
   expect(sampleReplay(clip, 0)).toEqual(before);

@@ -21,8 +21,10 @@ export function resolveLocks(boards, ready) {
   const events = boards.map((board, i) => {
     if (!ready[i]) return null;
     const { score, y, x, shape, pieceId } = board;
-    const lines = board.lock();
+    const rows = [];
+    const lines = board.lock(rows);
     return {
+      rows,
       lines,
       y,
       gain: board.score - score,

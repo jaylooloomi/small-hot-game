@@ -37,13 +37,17 @@ export function fits(grid, shape, x, y) {
     row.every((v, i) => !v || grid[y + j]?.[x + i] === 0),
   );
 }
-function place(grid, shape, x, y) {
+function place(grid, shape, x, y, rows) {
   shape.forEach((row, j) =>
     row.forEach((v, i) => {
       if (v) grid[y + j][x + i] = v;
     }),
   );
-  const kept = grid.filter((row) => row.includes(0)),
+  const kept = grid.filter((row, j) => {
+      if (row.includes(0)) return true;
+      rows?.push(j);
+      return false;
+    }),
     lines = H - kept.length;
   grid.splice(0, H, ...Array.from({ length: lines }, empty), ...kept);
   return lines;
@@ -167,8 +171,8 @@ export class Board {
     while (fits(this.grid, this.shape, this.x, y + 1)) y++;
     return y;
   }
-  lock() {
-    const lines = place(this.grid, this.shape, this.x, this.y);
+  lock(rows) {
+    const lines = place(this.grid, this.shape, this.x, this.y, rows);
     this.combo = lines ? this.combo + 1 : 0;
     this.score += 5 + lines * lines * 100 + Math.max(0, this.combo - 1) * 50;
     const power = Math.max(0, lines - 1) + (this.combo >= 2 ? 1 : 0);

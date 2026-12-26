@@ -69,6 +69,7 @@ export class Highlights {
           title,
           side: i,
           gain: e.gain,
+          event: e,
           puzzle: {
             grid: prev.boards[i].grid,
             lines: e.lines,
@@ -100,6 +101,14 @@ export function sampleReplay(clip, elapsed) {
   const left = Math.max(clip.to, clip.from - elapsed * 0.72);
   const frame = clip.frames.findLast((f) => f.left >= left);
   return {
+    // Keep effects moving during the final freeze. Seeking needs no event cursor.
+    impacts: clip.frames.flatMap((f) => {
+      const age = f.left - clip.from + elapsed * 0.72;
+      if (!f.events || age < 0 || age >= 680) return [];
+      return f.events.flatMap((event, side) =>
+        event ? [{ event, side, age }] : [],
+      );
+    }),
     boards: frame.boards,
     left,
     impact: left <= clip.left,

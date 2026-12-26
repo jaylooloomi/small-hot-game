@@ -38,7 +38,7 @@ export function createHud(palette) {
       const danger = b.grid.slice(0, 4).some((row) => row.some(Boolean));
       wells[i].classList.toggle('danger', danger);
       const warning = b.pending
-        ? '⚠ 來襲 +' + b.pending + ' 行'
+        ? '⚠來襲' + b.pending + '行'
         : danger
           ? '⚠ 即將堆頂'
           : '';

@@ -78,7 +78,7 @@ let mode = 0,
   boards,
   left,
   delay,
-  particles = [];
+  impacts = [];
 const hud = createHud(palette);
 const solo = createSolo();
 let waiting = false,
@@ -177,7 +177,7 @@ function toggleReplay() {
   if ($('#result .watch')) $('#result .watch').textContent = '精彩回放 · R';
   replayTime = replayTime === null ? 0 : null;
   delay = mode ? Infinity : 1800;
-  particles = [];
+  impacts = [];
   hud.reset();
   input.reset();
   document.body.classList.toggle('replaying', replayTime !== null);
@@ -207,7 +207,7 @@ function start(seed = Math.floor(Math.random() * 4294967296)) {
   pick = -1;
   updateGuess();
   delay = 0;
-  particles = [];
+  impacts = [];
   $('#result').textContent = '';
   $('#round').textContent = 'ROUND ' + String(++round).padStart(2, '0');
   $('.stats').innerHTML = boards
@@ -226,7 +226,7 @@ function start(seed = Math.floor(Math.random() * 4294967296)) {
   updateFaces = faces();
 }
 function pause() {
-  if(!paused&&mode&&delay&&replayTime===null)return;
+  if (!paused && mode && delay && replayTime === null) return;
   paused = !paused;
   difficultyState();
   document.body.classList.toggle('paused', paused);
@@ -265,37 +265,89 @@ buttons[4].onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
-function feedback(i, { y, lines, gain }) {
+function describe(e) {
+  return [
+    e.lines + ' 行',
+    e.blocked && '抵銷 ' + e.blocked,
+    e.sent && '攻擊 ' + e.sent,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+function feedback(i, e) {
+  const { lines, gain } = e;
   const b = boards[i];
   effect(b.sent ? 'attack' : lines ? 'clear' : 'drop');
-  if (b.sent && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (let k = 0; k < 10; k++)
-      particles.push({ arc: true, side: i, t: 0.52 + k * 0.016, v: i ? 5 : 1 });
-  }
+  impacts.push({ event: e, side: i, age: 0 });
   if (lines) {
     if (b.blocked) cheer('守住');
     else if (b.combo >= 2) cheer('連擊');
     else if (lines >= 2) cheer('漂亮');
-    const event = b.blocked
-      ? '抵銷 ' + b.blocked
-      : b.sent
-        ? '攻擊 ' + b.sent
-        : lines + ' 行';
+    const event = describe(e);
     hud.announce(
       i,
       (b.combo > 1 ? b.combo + ' 連擊 · ' : '') + event + '  +' + gain,
     );
   }
-  if (lines)
-    for (let k = 0; k < 32; k++)
-      particles.push({
-        x: 1 + i * 14 + Math.random() * 9,
-        y: H - y,
-        vx: Math.random() * 8 - 4,
-        vy: Math.random() * 10,
-        v: i ? 5 : 1,
-        t: 0.65,
-      });
+}
+// One instanced layer for contact highlights and the exact pre-collapse rows.
+const glints = new T.InstancedMesh(
+  new T.PlaneGeometry(),
+  new T.MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  }),
+  96,
+);
+glints.frustumCulled = false;
+glints.count = 0;
+scene.add(glints);
+function glow(x, y, w, h, tint, alpha) {
+  if (glints.count >= glints.instanceMatrix.count) return;
+  glints.setMatrixAt(glints.count, m.makeScale(w, h, 1).setPosition(x, y, 0.4));
+  glints.setColorAt(glints.count++, color.setHex(tint).multiplyScalar(alpha));
+}
+function drawImpact({ event: e, side, age }) {
+  const base = 1 + 14 * side,
+    tint = side ? 0xff629a : 0x48e6ff;
+  if (!e.lines && age < 140) {
+    const fade = 1 - age / 140;
+    e.shape.forEach((row, j) =>
+      row.forEach((v, k) => {
+        if (v)
+          glow(
+            base + e.x + k + 0.5,
+            H - e.y - j - 0.82,
+            0.8,
+            0.14,
+            0xffffff,
+            fade * 0.7,
+          );
+      }),
+    );
+  }
+  const fade = 1 - age / 450;
+  if (fade > 0)
+    for (const row of e.rows) {
+      const y = H - row - 0.5;
+      glow(base + 4.5, y, 9, 0.9 * fade, tint, fade * 0.48);
+      glow(base + 4.5, y, 9, 0.15 * fade, 0xffffff, fade * 0.9);
+      for (const dir of [-1, 1]) {
+        glow(base + 4.5 + dir * 4.4, y, 0.19, 0.86, tint, fade);
+      }
+    }
+  if (e.sent)
+    for (let k = 0; k < 10; k++) {
+      const t = (age - k * 16) / 520;
+      if (t >= 0 && t <= 1 && cubes.count < cubes.instanceMatrix.count)
+        cube(
+          5.5 + 14 * (side ? 1 - t : t),
+          2 + 2.55 * Math.sin(t * Math.PI),
+          side ? 5 : 1,
+          0.38 - k * 0.023,
+        );
+    }
 }
 function finish(i) {
   clip = history.clip(i);
@@ -429,6 +481,7 @@ function frame(now) {
     dirty = false;
     return;
   }
+  if (impacts.length) impacts = impacts.filter((p) => (p.age += dt) < 680);
   if (replayTime !== null) {
     replayTime += dt;
     if (replayTime >= clip.duration) toggleReplay();
@@ -458,12 +511,24 @@ function frame(now) {
   }
   const replay = replayTime === null ? null : sampleReplay(clip, replayTime);
   const view = replay?.boards ?? boards;
+  const active = reducedMotion.matches
+    ? []
+    : (replay?.impacts ?? impacts).filter(
+        ({ event: e, age }) => age < (e.sent ? 680 : e.lines ? 450 : 140),
+      );
   if (replay) {
     const title =
       names[clip.side] +
       ' · ' +
       clip.title +
-      (replay.impact ? ' +' + clip.gain : '');
+      (replay.impact
+        ? ' +' +
+          clip.gain +
+          '｜消' +
+          clip.event.lines +
+          (clip.event.blocked ? ' 守' + clip.event.blocked : '') +
+          (clip.event.sent ? ' 攻' + clip.event.sent : '')
+        : '');
     if (replayLabel.textContent !== title) replayLabel.textContent = title;
     replayLabel.className = clip.side ? 'pink' : 'blue';
     replayLabel.style.setProperty('--progress', replay.progress * 100 + '%');
@@ -477,7 +542,7 @@ function frame(now) {
   // clock and HUD above are driven independently.
   if (
     !dirty &&
-    !particles.length &&
+    !active.length &&
     view.every((b, i) => {
       const last = drawn[i];
       return (
@@ -518,27 +583,10 @@ function frame(now) {
       draw(b.shape, b.x, b.y);
     }
   });
-  particles = particles.filter((p) => (p.t -= dt / 1000) > 0);
-  for (const p of particles) {
-    if (p.arc) {
-      const progress = 1 - p.t / 0.52;
-      if (progress >= 0 && cubes.count < cubes.instanceMatrix.count)
-        cube(
-          5.5 + 14 * (p.side ? 1 - progress : progress),
-          2 + 4 * Math.sin(progress * Math.PI),
-          p.v,
-          0.38,
-        );
-      continue;
-    }
-    p.x += (p.vx * dt) / 1000;
-    p.vy -= (25 * dt) / 1000;
-    p.y += (p.vy * dt) / 1000;
-    if (cubes.count < cubes.instanceMatrix.count)
-      cube(p.x, p.y, p.v, p.t * 0.36);
-  }
-  dirty = particles.length > 0;
-  for (const mesh of [cubes, ghost]) {
+  glints.count = 0;
+  active.forEach(drawImpact);
+  dirty = active.length > 0;
+  for (const mesh of [cubes, ghost, glints]) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }

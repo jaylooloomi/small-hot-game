@@ -249,19 +249,27 @@
     .message {
       animation: bloom 1.1s both;
     }
-    .blue.message,
-    .blue.warning {
+    .blue.message {
       left: 4%;
     }
-    .pink.message,
-    .pink.warning {
+    .pink.message {
       left: 60%;
     }
     .warning {
-      top: 85%;
+      top: 58%;
+      writing-mode: vertical-rl;
+      white-space: nowrap;
+      text-orientation: upright;
+      width: 3.6%;
+      line-height: 3.6cqw;
+      border-radius: 1cqw;
+      padding-block: 0;
+      padding-inline: 0.6em;
       color: #ffe178;
       font-size: 2cqw;
     }
+    .blue.warning { left: 0; }
+    .pink.warning { right: 0; }
     .danger {
       outline-color: #ff5c47;
       box-shadow: inset 0 3cqw 5cqw #ff472954;

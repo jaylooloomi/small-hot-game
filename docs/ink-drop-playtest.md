@@ -114,3 +114,11 @@ python scripts/ink-drop-stream.py --codec
 同題 QR Code 在瀏覽器本機由 qrcode-generator 2.0.4 產生，MIT 授權見 public/ink-drop/qrcode-license.txt。
 
 public/ink-drop/duel-strokes.json 取自 hanzi-writer-data 2.0.1 的 Make Me a Hanzi 字形資料，篩選並合併為字形子集，依原 Arphic Public License 提供。完整授權檔在 public/ink-drop/ARPHICPL.TXT。筆動畫為 Canvas 逐筆裁切，無外部服務請求。方塊及音效由程式產生。
+
+## 第五輪｜觀眾能否看懂反超
+
+固定亂數 0.314159，在 Chromium 跑完一局、暫停及恢復慢動作，接著親手用方向鍵和空白鍵解同一題。NOVA 從落後 325 分，一次消三行得 905 分，抵銷一行再送一行，終局 3685 比 3375。重播和解題沒有重複計勝。
+
+- 原本特效依方塊頂端高度發散，重播也看不到消行位置。現在鎖定時保留消除前的行號，兩種畫面共用 Three.js 亮線，依回放時間重建。減少動態效果模式保留文字。
+- [手機 390×844](ink-drop/replay-mobile.png) 與 [直式轉播 540×960](ink-drop/replay-portrait.png) 為同一手不同時刻。警告改放棋盤外，修正手機換行，攻擊軌跡避開比分。
+- 下一次真人盲測先無聲播放一輪，不提示規則，請觀眾指出誰反超、送出幾行，再觀察是否主動進入一手練習。分開記錄理解正確率、主動挑戰人數和再試人數。這些數據尚未收集。
