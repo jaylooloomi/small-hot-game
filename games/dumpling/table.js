@@ -36,13 +36,15 @@ function settings() {
     devicePixelRatio,
   );
 }
+let portrait = false;
 function resize() {
+  portrait = innerWidth / innerHeight < 0.79;
   quality.reset();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const d = Math.max(13, 11.8 / camera.aspect);
+  const d = Math.max(13, (portrait ? 13.4 : 11.8) / camera.aspect);
   camera.position.set(0, d * 0.84, d * 0.54);
-  camera.lookAt(0, 0.45, -0.55);
+  camera.lookAt(0, 0.45, portrait ? -1.42 : -0.55);
   renderer.setPixelRatio(settings().ratio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.render(scene, camera);
@@ -151,6 +153,13 @@ function dish(x, z, r) {
 }
 const bowl = dish(-5.65, 0.25, 1.95),
   stack = dish(5.65, 0.25, 1.88);
+function arrangeDishes() {
+  const side = portrait ? 2.08 : 5.65;
+  const depth = portrait ? -7.2 : 0.25;
+  bowl.position.set(-side, 0, depth);
+  stack.position.set(side, 0, depth);
+}
+arrangeDishes();
 const wrappers = new T.InstancedMesh(
   new T.CylinderGeometry(1.48, 1.49, 0.047, 80),
   new T.MeshStandardMaterial({ color: ivory }),
@@ -455,10 +464,14 @@ function frame(t) {
   work.rotation.y = state.angle * f + 0.09 * sin(f * PI * 2) + 0.54 * slide;
   work.scale.setScalar(1 - 0.28 * lift);
   const pickup = 1 - step(0, 0.16);
+  const scoop = 1 - step(0.015, 0.205);
+  const extraHeight = portrait ? 1.24 : 0;
+  const stackZ = (stack.position.z - 1) * pickup;
+  const bowlZ = (bowl.position.z - 1) * scoop;
   skin.position.set(
-    5.65 * pickup + pivot * sin(skin.rotation.z),
-    1.22 * pickup + 0.48 * sin(PI * pickup),
-    -0.75 * pickup - pivot * sin(skin.rotation.x),
+    stack.position.x * pickup + pivot * sin(skin.rotation.z),
+    1.22 * pickup + (0.48 + extraHeight) * sin(PI * pickup),
+    stackZ - pivot * sin(skin.rotation.x),
   );
   skin.rotation.y = -work.rotation.y * pickup;
   if (skin.userData.lastFold !== f || skin.userData.state !== state) {
@@ -467,9 +480,9 @@ function frame(t) {
     skin.userData.state = state;
   }
   stuffing.position.set(
-    -4.9 * (1 - step(0.015, 0.205)),
-    1.55 * (1 - step(0.12, 0.23)) + 0.07,
-    0,
+    (bowl.position.x + 0.75) * scoop,
+    1.55 * (1 - step(0.12, 0.23)) + 0.07 + extraHeight * sin(PI * scoop),
+    bowlZ,
   );
   const squeeze = step(0.42, 0.605);
   const fullness = 1 + ((state.fullness ?? 1) - 1) * step(0.215, 0.34);
@@ -499,8 +512,11 @@ function frame(t) {
       (close * (0.47 + 0.45 * f + 0.08 * pinch) + 0.42 * reach) *
         (1 - returning) +
       returning * (i ? 0 : 0.42);
+    const take = i ? pickup : scoop;
+    const baseYaw = 0.85 + (portrait ? 0.47 : 0);
     const yaw =
-      0.85 -
+      0.85 +
+      (baseYaw - 0.85) * (take + returning) -
       0.21 * close +
       0.72 * rolling +
       (0.69 + sign * x * 0.089) * lift * (1 - returning);
@@ -510,7 +526,7 @@ function frame(t) {
       (edge - (state.round ? 0.4 : 0.27) * sin(PI * f)) * (1 - 0.28 * lift);
     const grasp = gripDistance * (1 - reach) + 0.41 * reach;
     const toBowl = i ? 0 : stuffing.position.x;
-    const toStack = 5.65 * pickup;
+    const toStack = stack.position.x * pickup;
     const handY = i ? skin.position.y : stuffing.position.y * reach;
     p.position.set(
       x + sign * (grasp + 0.47 * sin(yaw) - 0.17) + toBowl + i * toStack,
@@ -521,17 +537,20 @@ function frame(t) {
         handY +
         0.22 * reach +
         release * 0.25,
-      z - 0.51 * cos(yaw) - 0.12 + 0.12 * pinch - i * 0.75 * pickup,
+      z - 0.51 * cos(yaw) - 0.12 + 0.12 * pinch + (i ? stackZ : bowlZ),
     );
     // Return along an elevated arc to the same position used on the next pickup.
     p.position.x +=
-      ((i ? 7.1 : -5.31) + sign * (0.47 * sin(0.85) - 0.17) - p.position.x) *
+      ((i ? stack.position.x + 1.45 : bowl.position.x + 0.34) +
+        sign * (0.47 * sin(baseYaw) - 0.17) -
+        p.position.x) *
       returning;
     p.position.y +=
       ((i ? 1.66 : 2.28) - p.position.y) * returning +
       0.86 * sin(PI * returning);
     p.position.z +=
-      ((i ? 0.25 : 1) - 0.51 * cos(0.85) - 0.12 - p.position.z) * returning;
+      (stack.position.z - 0.51 * cos(baseYaw) - 0.12 - p.position.z) *
+      returning;
     p.position.x -= sign * 0.34 * rolling;
     p.position.z += rub * 0.33 - 0.49 * rolling;
     p.position.y += 0.72 * rolling + 0.14 * turn * sign;
@@ -579,7 +598,7 @@ try {
   canSave = false;
 }
 function bookLabel() {
-  $("book").textContent = "集章冊 " + stamps.size + "/18";
+  $("bookLabel").textContent = "集章冊 " + stamps.size + "/18";
 }
 bookLabel();
 function nameFor(id) {
@@ -773,6 +792,12 @@ function reveal(dt) {
   }
 }
 window.addEventListener("resize", () => {
+  arrangeDishes();
+  if (!run?.done) {
+    if (gesture) resetGesture();
+    frame(time);
+    renderer.render(scene, camera);
+  }
   if (run?.done) {
     reveal(0);
     renderer.render(scene, camera);
@@ -793,7 +818,8 @@ function start(code) {
 
   $("result").textContent = "白線到金色時點按，或按空白鍵";
   paused = false;
-  $("pause").textContent = "暫停";
+  $("pause").setAttribute("aria-pressed", "false");
+  $("pauseLabel").textContent = "暫停";
   slots.forEach((m) => (m.visible = false));
   slot = 0;
   time = 0;
@@ -803,7 +829,17 @@ function start(code) {
   $("tap").textContent = "取皮中…";
   $("play").blur();
 }
+function paintSteps() {
+  const done = run.attempts.length - (run.piece - 1) * 3;
+  for (let i = 0; i < 3; i++) {
+    const element = $("stages").children[i];
+    const points = run.attempts[(run.piece - 1) * 3 + i]?.points;
+    element.textContent = action(i) + (points ? " +" + points : "");
+    element.dataset.state = i < done ? "done" : i === done ? "now" : "later";
+  }
+}
 function updateScore() {
+  paintSteps();
   $("score").textContent = run.score + " 分　" + run.chain + " 連擊";
   $("dish").textContent =
     state.recipe[0] +
@@ -846,7 +882,9 @@ function advance(dt) {
       $("guide").hidden = false;
       $("guide").style.setProperty("--target", run.center * 100 + "%");
       $("instruction").textContent = instruction();
-      $("result").textContent = "也可等白線到金色，點按鈕或按空白鍵";
+      $("result").textContent = matchMedia("(pointer:coarse)").matches
+        ? "也可直接點下方按鈕"
+        : "也可按空白鍵";
 
       $("tap").disabled = false;
       $("tap").textContent =
@@ -911,6 +949,7 @@ canvas.onpointerdown = (e) => {
       ? "滑到金色區放開"
       : "保持按壓，金色放開";
   $("tap").disabled = true;
+  $("result").textContent = "白線進到金色中央時放開";
   advance(0);
 };
 canvas.onpointermove = (e) => {
@@ -924,6 +963,7 @@ function resetGesture() {
   gesture = null;
   $("tap").disabled = false;
   $("instruction").textContent = instruction();
+  $("result").textContent = "動作已取消，再試一次";
   if (lost) return;
   frame(time);
   renderer.render(scene, camera);
@@ -979,6 +1019,18 @@ function tap(byGesture = false) {
     "　+" +
     points;
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const flash = $("flash");
+    flash.textContent = $("result").textContent;
+    flash.getAnimations().forEach((animation) => animation.cancel());
+    flash.animate(
+      [
+        { opacity: 0, transform: "translate(-50%,10px)" },
+        { opacity: 1, offset: 0.18 },
+        { opacity: 1, offset: 0.7 },
+        { opacity: 0, transform: "translate(-50%,-16px)" },
+      ],
+      { duration: 660 },
+    );
     $("result").animate(
       [{ transform: "scale(1.18)", color: "white" }, { transform: "scale(1)" }],
       { duration: 360 },
@@ -1113,7 +1165,8 @@ renderer.setAnimationLoop(() => {
 });
 document.querySelector("#pause").onclick = (e) => {
   paused = !paused;
-  e.target.textContent = paused ? "繼續" : "暫停";
+  $("pauseLabel").textContent = paused ? "繼續" : "暫停";
+  $("pause").setAttribute("aria-pressed", String(paused));
 };
 document.querySelector("#speed").onclick = (e) => {
   speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;

@@ -50,6 +50,15 @@ def check(browser, url):
     page.keyboard.press("Space")
     page.wait_for_selector("#guide:visible")
     assert page.inner_text("#score") != before
+    assert page.locator('#stages [data-state="done"]').count() == 2
+    for width, height in [(320, 568), (390, 844), (844, 390), (1280, 800)]:
+        page.set_viewport_size({"width": width, "height": height})
+        guide = page.locator("#guide").bounding_box()
+        tap = page.locator("#tap").bounding_box()
+        for box in (guide, tap):
+            assert box and 0 <= box["x"] <= width - box["width"], (width, box)
+            assert 0 <= box["y"] <= height - box["height"], (height, box)
+        assert guide["y"] + guide["height"] <= tap["y"], (width, guide, tap)
     assert not errors, errors
     page.close()
 

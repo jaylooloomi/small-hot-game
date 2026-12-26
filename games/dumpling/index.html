@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hant">
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -9,598 +9,45 @@
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect rx='12' width='64' height='64' fill='%23ad391b'/%3E%3Ctext x='6' y='49' font-size='46'%3E🥟%3C/text%3E%3C/svg%3E"
   />
   <title>日日餃子｜手作食堂</title>
-  <style>
-    body {
-      margin: 0;
-      background: #46291c;
-      color: ivory;
-      font: 16px system-ui;
-      overflow: hidden;
-    }
-    header,
-    footer {
-      position: fixed;
-      left: 4%;
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-shadow: 0 2px 5px #462311;
-    }
-    header {
-      top: 5%;
-    }
-    footer {
-      bottom: 5%;
-    }
-    strong {
-      font: 700 26px serif;
-      letter-spacing: 4px;
-    }
-    b {
-      background: #af3920;
-      padding: 10px;
-      border: 1px solid #fff9;
-      border-radius: 9px;
-    }
-    button {
-      background: #291812dc;
-      color: ivory;
-      border: 1px solid #fff5;
-      border-radius: 24px;
-      padding: 11px 18px;
-      cursor: pointer;
-    }
-    button:hover {
-      background: #99341e;
-    }
-    .clean header,
-    .clean footer {
-      display: none;
-    }
-
-    #play,
-    #tap {
-      background: #b43719;
-      font-weight: bold;
-      border: 1px solid #ffc580;
-    }
-    #play {
-      position: fixed;
-      right: 4%;
-      bottom: 5%;
-      font-size: 16px;
-    }
-    #panel {
-      position: fixed;
-      bottom: 4%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(410px, 94vw);
-      background: #2e180ff2;
-      box-shadow: 0 8px 32px #39150766;
-      border: 1px solid #ffd59988;
-      border-radius: 20px;
-      padding: 14px 18px;
-      box-sizing: border-box;
-    }
-    #line {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-weight: bold;
-    }
-    #exit {
-      background: none;
-      padding: 5px 10px;
-    }
-    #tap {
-      width: 100%;
-      font-size: 17px;
-      touch-action: manipulation;
-    }
-    #tap:disabled {
-      background: #594235;
-      color: #ffdfae;
-    }
-    #result {
-      font-size: 14px;
-      text-align: center;
-      color: #ffdb94;
-      margin: 9px 0 0;
-    }
-    .clean #play,
-    .playing footer,
-    .playing #play,
-    .playing b {
-      display: none;
-    }
-    @media (max-width: 570px) {
-      #play {
-        bottom: 13%;
-        left: 4%;
-        right: auto;
-      }
-      footer {
-        gap: 6px;
-      }
-      button {
-        padding: 10px 13px;
-      }
-    }
-    @media (max-height: 520px) {
-      #panel {
-        bottom: 2%;
-        padding: 6px 14px;
-        width: 330px;
-      }
-      #tap {
-        padding: 5px;
-      }
-      #result {
-        margin: 3px 0;
-      }
-      #play {
-        left: auto;
-        right: 3%;
-        bottom: 5%;
-      }
-      header {
-        top: 2%;
-      }
-    }
-
-    @media (min-width: 570px) and (max-height: 820px) {
-      #panel:not([hidden]) {
-        display: grid;
-        grid-template-columns: 1fr minmax(210px, 1.45fr) 140px;
-        grid-template-rows: auto auto;
-        gap: 0 16px;
-        align-items: center;
-        bottom: 2%;
-        padding: 9px 14px;
-        width: min(750px, 98vw);
-      }
-      #line {
-        grid-area: 1/1/3/2;
-        flex-direction: column;
-        gap: 5px;
-        font-size: 14px;
-      }
-      #result {
-        grid-area: 2/2;
-        margin: 0;
-        font-size: 13px;
-      }
-      #tap {
-        grid-area: 1/3/3/4;
-        padding: 12px 4px;
-      }
-    }
-    @media (max-width: 569px) and (max-height: 730px) {
-      #panel {
-        padding: 6px 12px;
-        bottom: 2%;
-      }
-      #result {
-        margin: 3px 0;
-      }
-      #tap {
-        padding: 7px;
-      }
-    }
-
-    .playing canvas {
-      touch-action: none;
-      cursor: crosshair;
-    }
-    .playing,
-    .playing * {
-      user-select: none;
-      -webkit-touch-callout: none;
-    }
-    #guide {
-      position: fixed;
-      left: 50%;
-      top: 36%;
-      transform: translate(-50%, -50%);
-      min-width: min(230px, 68vw);
-      pointer-events: none;
-      background: #30180fed;
-      border: 1px solid #fbd79566;
-      border-radius: 16px;
-      padding: 9px 16px;
-      color: #fff2ce;
-      text-align: center;
-      white-space: nowrap;
-      font-size: 15px;
-      box-shadow: 0 3px 16px #33120030;
-    }
-    #guideTrack {
-      position: relative;
-      height: 8px;
-      background: #895433;
-      margin: 10px 2px 3px;
-      border-radius: 8px;
-    }
-    #guideTrack::before {
-      content: "";
-      position: absolute;
-      left: var(--target);
-      width: 28%;
-      height: 100%;
-      transform: translateX(-50%);
-      background: linear-gradient(
-        90deg,
-        #aac66d 29%,
-        #ffd058 29% 71%,
-        #aac66d 71%
-      );
-      border-radius: 6px;
-    }
-    #guideTrack::after {
-      content: "";
-      position: absolute;
-      left: var(--position);
-      width: 4px;
-      top: -4px;
-      height: 16px;
-      transform: translateX(-50%);
-      background: white;
-      border-radius: 3px;
-      box-shadow: 0 1px 4px #432;
-    }
-    #ticket {
-      position: fixed;
-      right: 3%;
-      top: 4%;
-      text-align: right;
-      font-size: 13px;
-    }
-    #copy {
-      font-size: 13px;
-      padding: 8px 13px;
-    }
-    #shareStatus {
-      display: block;
-      background: #30180fe6;
-      border-radius: 8px;
-      max-width: 75vw;
-      overflow-wrap: anywhere;
-      user-select: text;
-    }
-    #shareStatus:not(:empty) {
-      padding: 6px;
-    }
-    .playing #result {
-      margin: 7px 0;
-    }
-    @media (min-width: 570px) and (max-height: 820px) {
-      .playing #result {
-        grid-area: 1/2/3/3;
-      }
-    }
-    @media (max-height: 500px) {
-      #guide {
-        top: 32%;
-        font-size: 13px;
-        padding: 6px 12px;
-      }
-      #ticket {
-        top: 2%;
-      }
-    }
-    @media (max-width: 420px) {
-      #copy {
-        padding: 7px;
-        font-size: 12px;
-      }
-      .playing #dish {
-        font-size: 13px;
-      }
-    }
-
-    #sound {
-      position: fixed;
-      right: 3%;
-      top: 4%;
-      font-size: 13px;
-      padding: 8px 13px;
-    }
-    #sound[aria-pressed="true"] {
-      background: #225955;
-    }
-    .playing #sound {
-      top: calc(4% + 44px);
-    }
-    .clean #sound {
-      display: none;
-    }
-    #shareStatus {
-      position: absolute;
-      right: 0;
-      top: 85px;
-      width: max-content;
-      z-index: 3;
-    }
-    @media (max-height: 500px) {
-      .playing #sound {
-        top: calc(2% + 39px);
-      }
-    }
-
-    .clean #book,
-    .playing #book,
-    .finished #panel:not([hidden]) {
-      display: none;
-    }
-    #book {
-      position: fixed;
-      right: 3%;
-      top: calc(4% + 44px);
-      font-size: 14px;
-      padding: 8px 13px;
-    }
-    #receipt {
-      position: fixed;
-      bottom: 3%;
-      left: 50%;
-      transform: translateX(-50%);
-      box-sizing: border-box;
-      width: min(94vw, 590px);
-      background: #2c160ef5;
-      border: 1px solid #ffd1928c;
-      border-radius: 18px;
-      padding: 14px 18px;
-      box-shadow: 0 8px 22px #39150755;
-      text-align: center;
-    }
-    #grades button {
-      position: fixed;
-      transform: translate(-50%, -50%);
-      padding: 5px 12px;
-      background: #281711ed;
-      border: 1px solid #ffedc68c;
-      min-width: 66px;
-      font: bold 15px system-ui;
-      box-shadow: 0 2px 6px #240e0077;
-    }
-    #grades button[aria-pressed="true"] {
-      background: #ffdc83;
-      color: #481c0b;
-      border-color: white;
-    }
-    #receiptTop,
-    #bookTitle,
-    .options {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
-    #receiptTop {
-      font-weight: bold;
-      font-size: 16px;
-    }
-    #openBook {
-      border: none;
-      background: transparent;
-      color: #ffda88;
-      padding: 5px;
-      font-size: 14px;
-    }
-    #steps {
-      margin: 5px 0;
-      color: #ffefd9;
-      font-size: 14px;
-    }
-    #tip {
-      color: #ffcf85;
-      font-size: 14px;
-      margin-bottom: 12px;
-    }
-    .options button {
-      padding: 10px 5px;
-      flex: 1;
-      font-size: 15px;
-    }
-    #retry {
-      background: #ac341a;
-      border-color: #ffd096;
-    }
-    #album {
-      border: none;
-      border-radius: 22px;
-      background: #fff5de;
-      color: #492518;
-      width: min(440px, 86vw);
-      padding: 20px;
-      max-height: 83vh;
-    }
-    #album::backdrop {
-      background: #221207a8;
-    }
-    #album h2 {
-      font: 700 23px serif;
-      margin: 0;
-    }
-    #album p {
-      font-size: 14px;
-      line-height: 1.6;
-    }
-    #album button {
-      color: #623117;
-      background: #fffaf1;
-      border: 1px solid #b99b75;
-    }
-    #stamps {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 7px;
-    }
-    #stamps button {
-      border-radius: 11px;
-      padding: 11px 2px;
-      font-size: 14px;
-    }
-    #stamps button[data-earned="true"] {
-      color: #892916;
-      border-color: #ac4428;
-      background: #ffe3ac;
-    }
-    #stamps button:hover {
-      background: #fad5ae;
-    }
-    @media (max-width: 420px) {
-      #receipt {
-        padding: 10px;
-      }
-      #receiptTop,
-      #steps,
-      #openBook,
-      #tip,
-      .options button {
-        font-size: 13px;
-      }
-      #grades button {
-        min-width: 53px;
-        padding: 5px 8px;
-        font-size: 13px;
-      }
-    }
-    @media (max-height: 650px) {
-      #receipt {
-        padding: 7px 12px;
-        bottom: 1.5%;
-      }
-      #tip {
-        margin: 3px 0 6px;
-        font-size: 13px;
-      }
-      #steps {
-        margin: 2px 0;
-        font-size: 13px;
-      }
-      .options button {
-        padding: 6px;
-        font-size: 13px;
-      }
-      #receiptTop {
-        font-size: 14px;
-      }
-    }
-    @media (max-height: 500px) and (min-width: 570px) {
-      #receipt {
-        width: 42%;
-        right: 2%;
-        left: auto;
-        transform: none;
-        bottom: 8%;
-      }
-      #receiptTop {
-        flex-wrap: wrap;
-        gap: 0;
-      }
-      #steps {
-        line-height: 1.6;
-      }
-      #grades button {
-        font-size: 12px;
-        padding: 4px 7px;
-        min-width: 50px;
-      }
-    }
-
-    #comparison {
-      font-size: 13px;
-      color: #f6d8ac;
-      font-weight: 400;
-    }
-    .finished canvas {
-      cursor: pointer;
-    }
-    @media (max-width: 500px), (max-height: 500px) {
-      #comparison {
-        font-size: 12px;
-      }
-      #receiptTop {
-        flex-wrap: wrap;
-        column-gap: 5px;
-        row-gap: 1px;
-      }
-      #comparison {
-        order: 3;
-        width: 100%;
-      }
-      #steps {
-        font-size: 12px;
-      }
-    }
-    #graphics:not([hidden]) {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      gap: 16px;
-      text-align: center;
-      z-index: 10;
-      background: #311b10f5;
-    }
-    #graphics a {
-      color: #ffda88;
-      margin: 10px;
-    }
-    #method {
-      margin-top: 8px;
-      background: #2b170fe6;
-      border: 1px solid #ffdc9a88;
-      color: #fff5de;
-      border-radius: 18px;
-      padding: 7px 10px;
-      font: 14px system-ui;
-      cursor: pointer;
-    }
-    .playing #method {
-      display: none;
-    }
-    @media (max-width: 400px) {
-      header b {
-        display: none;
-      }
-      #dish {
-        font-size: 13px;
-      }
-      strong {
-        font-size: 21px;
-      }
-    }
-    @media (max-height: 500px) {
-      #method {
-        margin-top: 4px;
-        padding: 4px 8px;
-      }
-    }
-  </style>
+  <link rel="stylesheet" href="./ui.css" />
   <div id="graphics" role="status" hidden>
     <span></span>
     <div hidden><a id="preview">觀看 18 秒預覽</a><a href="">重新載入</a></div>
   </div>
   <header>
-    <b>手作</b>
+    <svg id="seal" viewBox="0 0 60 60" aria-hidden="true">
+      <rect
+        x="2"
+        y="2"
+        width="56"
+        height="56"
+        rx="15"
+        fill="#a63419"
+        stroke="#ffe7ac"
+        stroke-width="2"
+      />
+      <g fill="none" stroke="#fff0bf" stroke-linecap="round" stroke-width="2.3">
+        <path
+          d="M10 38Q12 30 16 28Q16 23 21 23Q22 19 27 21Q31 17 35 21Q40 19 42 25Q47 25 47 31L51 38Q32 51 10 38Z"
+        />
+        <path
+          d="M11 38Q29 17 50 38M17 28L21 30M22 24L25 28M28 21L29 27M35 21L34 27M42 25L39 29M47 31L44 32"
+        />
+      </g>
+    </svg>
     <div>
       <strong>日日餃子</strong>
       <div id="dish"></div>
-      <select id="method" aria-label="自動播放包法，下一顆起生效">
-        <option value="mix">混合包法</option>
-        <option value="roll">手搓圓餃</option>
-        <option value="pouch">福袋餃</option>
-        <option value="crescent">月牙餃</option>
-      </select>
     </div>
   </header>
   <button id="sound" aria-pressed="false">音效 關</button>
-  <button id="book"></button>
+  <button id="book">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M4 19V5Q4 3 6 3H20V21H6Q2 20 5 17H20M8 3V17M12 7H16M12 10H15"
+      /></svg
+    ><span id="bookLabel"></span>
+  </button>
   <dialog id="album" aria-labelledby="albumTitle">
     <div id="bookTitle">
       <h2 id="albumTitle"></h2>
@@ -613,13 +60,41 @@
     <p id="storage"></p>
   </dialog>
   <footer>
-    <button id="pause">暫停</button><button id="speed">1×</button
-    ><button id="hide">淨畫面 H</button>
+    <div id="controls">
+      <button id="pause" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5V19M16 5V19" />
+          <path d="M6 4L19 12L6 20Z" /></svg
+        ><span id="pauseLabel">暫停</span>
+      </button>
+      <button id="speed" aria-label="播放速度">1×</button>
+      <select id="method" aria-label="自動播放包法，下一顆起生效">
+        <option value="mix">混合包法</option>
+        <option value="roll">手搓圓餃</option>
+        <option value="pouch">福袋餃</option>
+        <option value="crescent">月牙餃</option>
+      </select>
+      <button
+        id="hide"
+        aria-label="淨畫面，按 H 或雙擊恢復"
+        title="按 H 或雙擊恢復"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 9V4H9M15 4H21V9M21 15V20H15M9 20H3V15" /></svg
+        >淨畫面
+      </button>
+    </div>
+    <button id="play">
+      挑戰包四顆
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 12H20M13 5L20 12L13 19" />
+      </svg>
+    </button>
   </footer>
-  <button id="play">挑戰包四顆 ▶</button>
   <aside id="ticket" hidden>
     <button id="copy"></button><span id="shareStatus" role="status"></span>
   </aside>
+  <div id="flash"></div>
   <div id="guide" hidden>
     <span id="instruction"></span>
     <div id="guideTrack"></div>
@@ -629,7 +104,10 @@
       <span id="score"></span><button id="exit">回到自動</button>
     </div>
     <button id="tap"></button>
-    <div id="result" role="status"></div>
+    <div id="progress">
+      <div id="stages"><span></span><span></span><span></span></div>
+      <div id="result" role="status"></div>
+    </div>
   </section>
   <div id="grades" hidden></div>
   <section id="receipt" hidden aria-label="本盤成績">
