@@ -23,15 +23,6 @@ function detectInitialPortalLocale(): PortalLocale {
     if (saved === 'zh-TW' || saved === 'en' || saved === 'ja' || saved === 'ko') {
       return saved;
     }
-    const legacy = window.localStorage.getItem(GAME_LOCALE_KEY);
-    if (legacy === 'zh-TW' || legacy === 'en' || legacy === 'ja') {
-      return legacy;
-    }
-    const lang = (navigator.language || '').toLowerCase();
-    if (lang.startsWith('ko')) return 'ko';
-    if (lang.startsWith('ja')) return 'ja';
-    if (lang.startsWith('zh')) return 'zh-TW';
-    if (lang.startsWith('en')) return 'en';
   }
   return 'zh-TW';
 }
