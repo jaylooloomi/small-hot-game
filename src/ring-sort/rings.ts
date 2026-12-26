@@ -16,6 +16,8 @@ export interface Ring {
   glow: number;
   /** 1 = 蓋住顏色的神秘環 */
   veil: number;
+  /** 色盲輔助符號編號（等於顏色編號） */
+  mark: number;
   pos: THREE.Vector3;
   quat: THREE.Quaternion;
   squash: number;
@@ -259,6 +261,31 @@ function createVeilTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+const MARKS = ['●', '▲', '■', '★', '✚', '◆', '▬', '♥'];
+
+function createMarkTexture(mark: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 96;
+  const g = c.getContext('2d')!;
+  g.font = '900 72px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  g.lineWidth = 14;
+  g.strokeStyle = '#10121a';
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 7; i++) {
+    const x = (i + 0.5) * (1024 / 7);
+    g.strokeText(mark, x, 50);
+    g.fillText(mark, x, 50);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 const CAPACITY = 260;
 
 /** 同形狀共用一個 InstancedMesh：數百顆環也只要幾個 draw call。 */
@@ -267,11 +294,16 @@ export class RingRenderer {
   private fx: Array<THREE.InstancedBufferAttribute | null> = SHAPES.map(() => null);
   private material = createLacquerMaterial();
   private veil: THREE.InstancedMesh;
+  private marks: Array<THREE.InstancedMesh | null> = MARKS.map(() => null);
+  /** 開啟後，桿上的環會印出每色專屬符號 */
+  showMarks = false;
+  private band: THREE.BufferGeometry;
   private m = new THREE.Matrix4();
   private s = new THREE.Vector3();
 
   constructor(private parent: THREE.Object3D) {
     const band = new THREE.CylinderGeometry(RING_RADIUS * 1.012, RING_RADIUS * 1.012, RING_HEIGHT * 0.8, 40, 1, true);
+    this.band = band;
     this.veil = new THREE.InstancedMesh(
       band,
       new THREE.MeshBasicMaterial({ map: createVeilTexture(), transparent: true, depthWrite: false }),
@@ -300,9 +332,24 @@ export class RingRenderer {
     return mesh;
   }
 
+  private ensureMark(i: number): THREE.InstancedMesh {
+    const existing = this.marks[i];
+    if (existing) return existing;
+    const mesh = new THREE.InstancedMesh(
+      this.band,
+      new THREE.MeshBasicMaterial({ map: createMarkTexture(MARKS[i]), transparent: true, depthWrite: false }),
+      16
+    );
+    mesh.frustumCulled = false;
+    this.marks[i] = mesh;
+    this.parent.add(mesh);
+    return mesh;
+  }
+
   sync(groups: ReadonlyArray<Iterable<Ring>>): void {
     const counts = SHAPES.map(() => 0);
     let veils = 0;
+    const markCounts = MARKS.map(() => 0);
     for (const group of groups) {
       for (const ring of group) {
         const i = counts[ring.shape];
@@ -315,6 +362,9 @@ export class RingRenderer {
         mesh.setMatrixAt(i, this.m);
         mesh.setColorAt(i, ring.color);
         this.fx[ring.shape]!.setXYZW(i, ring.metal, ring.glow, ring.seed, ring.veil);
+        if (this.showMarks && ring.mark >= 0 && ring.veil < 0.5 && markCounts[ring.mark] < 16) {
+          this.ensureMark(ring.mark).setMatrixAt(markCounts[ring.mark]++, this.m);
+        }
         if (ring.veil > 0.5 && veils < 90) this.veil.setMatrixAt(veils++, this.m);
       }
     }
@@ -325,6 +375,12 @@ export class RingRenderer {
       mesh.instanceMatrix.needsUpdate = true;
       mesh.instanceColor!.needsUpdate = true;
       this.fx[i]!.needsUpdate = true;
+    });
+    this.marks.forEach((mesh, i) => {
+      if (!mesh) return;
+      mesh.count = markCounts[i];
+      mesh.visible = markCounts[i] > 0;
+      mesh.instanceMatrix.needsUpdate = true;
     });
     this.veil.count = veils;
     this.veil.visible = veils > 0;

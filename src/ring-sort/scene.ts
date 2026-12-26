@@ -4,6 +4,7 @@ import { PartyFx } from './fx';
 import { RingPile } from './pile';
 import { Board, Move } from './puzzle';
 import { RING_HEIGHT, Ring, RingRenderer } from './rings';
+import { TROPHIES } from './trophies';
 import { MOODS, Mood, PALETTES, Paint, RodId, SHAPES, Theme } from './themes';
 
 const GAP = 1.2;
@@ -104,6 +105,10 @@ export class RingSortScene {
   private maxRatio: number;
   private ratio: number;
   private slow = 0;
+  private frame = 0;
+  /** 低階裝置：陰影改成每 3 幀更新一次 */
+  private lazyShadow = false;
+  private trophy = 0;
   private fast = 0;
   speed = 1;
   /** 收尾慢動作：>0 時時間變慢、鏡頭推向最後一根桿 */
@@ -314,7 +319,7 @@ export class RingSortScene {
     const color = new THREE.Color(paint.hex);
     color.offsetHSL(0, 0, (Math.random() - 0.5) * 0.018);
     return {
-      shape, color, metal: paint.metal, seed: Math.random(), scale: 1, glow: 0, veil: 0,
+      shape, color, metal: paint.metal, seed: Math.random(), scale: 1, glow: 0, veil: 0, mark: -1,
       pos: new THREE.Vector3(), quat: new THREE.Quaternion(), squash: 0,
     };
   }
@@ -380,7 +385,7 @@ export class RingSortScene {
       );
       pod = shadow(new THREE.Mesh(podGeo, this.podMat));
     }
-    const knob = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.2, 28, 20), this.goldMat));
+    const knob = shadow(new THREE.Mesh(TROPHIES[this.trophy].build(), this.goldMat));
     knob.visible = false;
 
     const plate = new THREE.Mesh(new THREE.CircleGeometry(0.13, 32), this.plateMaterial(index + 1));
@@ -449,6 +454,7 @@ export class RingSortScene {
         const isHidden = hidden[i]?.[slot] ?? false;
         this.rings.push({
           ...ring,
+          mark: c,
           peg: i, slot, hidden: isHidden, veil: isHidden ? 1 : 0, lift: 0,
           phase: 'drop', t: 0, delay: 0.35 + order * 0.034,
           from: new THREE.Vector3(0, this.top + 5, 0),
@@ -603,6 +609,22 @@ export class RingSortScene {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.fitCamera();
+  }
+
+  setTrophy(index: number): void {
+    this.trophy = index;
+    this.goldMat.color.setHex(TROPHIES[index].color);
+    this.goldMat.metalness = TROPHIES[index].metal;
+    this.goldMat.flatShading = TROPHIES[index].id === 'gem';
+    this.goldMat.needsUpdate = true;
+    for (const p of this.pegs) {
+      p.knob.geometry.dispose();
+      p.knob.geometry = TROPHIES[index].build();
+    }
+  }
+
+  setMarks(on: boolean): void {
+    this.ringRenderer.showMarks = on;
   }
 
   setSafeArea(top: number, bottom: number, right: number): void {
@@ -796,6 +818,7 @@ export class RingSortScene {
       p.knobT = Math.min(1, p.knobT + dt * 2.4);
     }
     p.knob.visible = p.knobT > 0;
+    p.knob.rotation.y = Math.sin(this.time * 1.4 + i) * 0.5;
     if (p.knob.visible) {
       // 金色桿帽落下並彈一下
       const t = p.knobT;
@@ -829,6 +852,7 @@ export class RingSortScene {
       this.rings.splice(i, 1);
       r.glow = 0;
       r.veil = 0;
+      r.mark = -1;
       r.squash = 0;
       this.pile.add(r, new THREE.Vector3((Math.random() - 0.5) * 4, 1.5 + Math.random() * 1.5, 3.5 + Math.random() * 4.5));
     }
@@ -866,6 +890,7 @@ export class RingSortScene {
   }
 
   render(): void {
+    if (this.lazyShadow) this.renderer.shadowMap.needsUpdate = this.frame++ % 3 === 0;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -880,6 +905,13 @@ export class RingSortScene {
       this.fast++;
     }
     let next = this.ratio;
+    // 解析度已降到底還是慢：再省陰影
+    if (this.slow > 45 && this.ratio <= 0.76 && !this.lazyShadow) {
+      this.lazyShadow = true;
+      this.renderer.shadowMap.autoUpdate = false;
+      this.slow = 0;
+      return;
+    }
     if (this.slow > 45) next = Math.max(0.75, this.ratio * 0.85);
     else if (this.fast > 900) next = Math.min(this.maxRatio, this.ratio * 1.1);
     if (next !== this.ratio) {

@@ -401,6 +401,52 @@ body {
   opacity: 0.85;
 }
 
+.trophies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.trophies div {
+  display: flex;
+  gap: 6px;
+}
+
+#ring-ui .trophies button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--gold);
+  font-size: 20px;
+}
+
+#ring-ui .trophies button.locked {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+#ring-ui .trophies button[aria-pressed='true'],
+#ring-ui .chip[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: rgba(255, 198, 74, 0.3);
+}
+
+#rs-win-goal {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+#rs-win-goal:empty {
+  display: none;
+}
+
 .coach {
   position: absolute;
   left: 50%;
@@ -655,6 +701,11 @@ body {
   visibility: hidden;
 }
 
+#ring-ui.is-won .toast {
+  top: 22%;
+  bottom: auto;
+}
+
 #ring-ui.is-won .win {
   transform: translate(-50%, 0);
   visibility: visible;
@@ -751,17 +802,25 @@ body {
     margin: 2px 0 0;
   }
 
+  #rs-win-goal {
+    grid-area: 3 / 2;
+  }
+
   .win .stars {
-    grid-area: 1 / 1 / 3 / 2;
+    grid-area: 1 / 1 / 4 / 2;
     white-space: nowrap;
   }
 
   .win-btns {
-    grid-area: 1 / 3 / 3 / 4;
+    grid-area: 1 / 3 / 4 / 4;
   }
 }
 
 @media (max-height: 480px) {
+  .trophies {
+    display: none;
+  }
+
   .modes {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     margin-top: 8px;

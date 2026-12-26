@@ -40,8 +40,8 @@ export const PALETTES: ReadonlyArray<{ name: string; paints: readonly Paint[] }>
   {
     name: '馬卡龍',
     paints: [
-      p(0xf59ab5), p(0x86d3c0), p(0xf7dc7a), p(0x9c8ae0),
-      p(0xf6efe2), p(0x6fb6ee), p(0xf08a5d), p(0x6b4a3a),
+      p(0xf59ab5), p(0x86d3c0), p(0xf7cf4a), p(0x8a6fdc),
+      p(0xf6efe2), p(0x4f9fe8), p(0xe8662e), p(0x6b4a3a),
     ],
   },
   {

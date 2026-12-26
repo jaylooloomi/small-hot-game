@@ -23,6 +23,7 @@ import {
   visibleRun,
 } from './puzzle';
 import { RingSortScene } from './scene';
+import { TROPHIES, nextTrophy } from './trophies';
 import { Theme, rollTheme, themeName } from './themes';
 
 const KEY_LEVEL = 'pawty_ring_level';
@@ -30,6 +31,9 @@ const KEY_BEST = 'pawty_best_ring';
 const KEY_STREAK = 'pawty_ring_streak';
 const KEY_DAILY = 'pawty_ring_daily';
 const KEY_CHANNEL = 'pawty_ring_channel';
+const KEY_STARS = 'pawty_ring_stars';
+const KEY_TROPHY = 'pawty_ring_trophy';
+const KEY_MARKS = 'pawty_ring_marks';
 const KEY_SOUND = 'pawty_ring_sound';
 
 const svg = (body: string): string =>
@@ -46,6 +50,7 @@ const ICON = {
   all: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
   sfx: svg('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.500 8.500a5 5 0 0 1 0 7"/>'),
   off: svg('<path d="M11 5 6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6"/>'),
+  marks: svg('<circle cx="6.500" cy="7" r="3.500"/><path d="M17.500 3.500 21 10h-7zM3.500 14.500h6v6h-6zM17.500 14v7M14 17.500h7"/>'),
   eye: svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
 };
 
@@ -117,6 +122,9 @@ class RingSortApp {
   private ranked = false;
   private playerLevel = readNumber(KEY_LEVEL, 1);
   private aiCleared = 0;
+  private totalStars = readNumber(KEY_STARS, 0);
+  private trophy = Math.min(TROPHIES.length - 1, readNumber(KEY_TROPHY, 0));
+  private marks = readNumber(KEY_MARKS, 0) === 1;
 
   private plan: Move[] | null = null;
   private aiWait = 1;
@@ -149,6 +157,9 @@ class RingSortApp {
       // ignore
     }
 
+    if (TROPHIES[this.trophy].stars > this.totalStars) this.trophy = 0;
+    this.scene.setTrophy(this.trophy);
+    this.scene.setMarks(this.marks);
     this.newLevel('ai');
     this.scene.snapCamera();
     // OBS 直播背景：?auto=1 直接自動播放、?ui=0 隱藏介面、?speed=2|4
@@ -256,6 +267,13 @@ class RingSortApp {
     this.sound.win();
     if (this.driver === 'ai') this.aiCleared++;
     if (this.ranked) {
+      const before = nextTrophy(this.totalStars);
+      this.totalStars += starsFor(this.moves, this.level.par, this.extraPeg);
+      store(KEY_STARS, String(this.totalStars));
+      if (before && this.totalStars >= before.stars) {
+        this.wearTrophy(TROPHIES.indexOf(before));
+        this.toast(`🎉 解鎖新獎座「${before.name}」！已經幫你換上`, 5);
+      }
       const cleared = this.playerLevel;
       if (cleared > readNumber(KEY_BEST, 0)) store(KEY_BEST, String(cleared));
       this.playerLevel++;
@@ -439,6 +457,28 @@ class RingSortApp {
     this.scene.addPeg();
     this.sound.reveal();
     this.syncUI();
+  }
+
+  private wearTrophy(i: number): void {
+    if (TROPHIES[i].stars > this.totalStars) {
+      this.toast(`再拿 ${TROPHIES[i].stars - this.totalStars} 顆星就能解鎖「${TROPHIES[i].name}」`);
+      return;
+    }
+    this.trophy = i;
+    store(KEY_TROPHY, String(i));
+    this.scene.setTrophy(i);
+    this.syncUI();
+  }
+
+  private syncTrophies(): void {
+    const next = nextTrophy(this.totalStars);
+    this.el('goal').textContent = next ? `★ ${this.totalStars}・再 ${next.stars - this.totalStars} 顆解鎖${next.name}` : `★ ${this.totalStars}・全部獎座已解鎖`;
+    this.el('shelf').querySelectorAll('button').forEach((b, i) => {
+      const locked = TROPHIES[i].stars > this.totalStars;
+      b.classList.toggle('locked', locked);
+      b.setAttribute('aria-pressed', String(i === this.trophy));
+      b.setAttribute('aria-label', `${TROPHIES[i].name}${locked ? `，需要 ${TROPHIES[i].stars} 顆星` : ''}`);
+    });
   }
 
   // ───────────────────────── 引導與連擊 ─────────────────────────
@@ -698,6 +738,7 @@ class RingSortApp {
         </div>
         <div class="right">
           <button type="button" class="chip" id="rs-eye" aria-label="隱藏介面（點畫面恢復）" title="隱藏介面">${ICON.eye}</button>
+          <button type="button" class="chip" id="rs-marks" aria-label="色盲輔助符號" title="色盲輔助符號（C）">${ICON.marks}</button>
           <button type="button" class="chip" id="rs-sound"></button>
         </div>
       </header>
@@ -743,11 +784,16 @@ class RingSortApp {
           <button type="button" id="rs-m-daily"><b>每日挑戰</b><span id="rs-daily-sub"></span></button>
           <button type="button" id="rs-watch"><b>自動播放</b><span>直播待機背景</span></button>
         </div>
+        <div class="trophies">
+          <span id="rs-goal"></span>
+          <div id="rs-shelf">${TROPHIES.map((t) => `<button type="button" title="${t.name}（${t.stars} 顆星）">${t.icon}</button>`).join('')}</div>
+        </div>
       </section>
       <section class="win" id="rs-win" aria-live="polite">
         <div class="stars" id="rs-stars"></div>
         <h2 id="rs-win-title"></h2>
         <p id="rs-win-meta"></p>
+        <p id="rs-win-goal"></p>
         <div class="win-btns">
           <button type="button" class="big ghost" id="rs-share">複製成績</button>
           <button type="button" class="big" id="rs-next"><i id="rs-bar"></i><span id="rs-next-label">下一關</span></button>
@@ -795,6 +841,15 @@ class RingSortApp {
     on('m-chat', () => this.enterGame('human', 'chat'));
     on('m-duel', () => this.enterGame('human', 'duel'));
     on('m-daily', () => this.enterGame('human', 'daily'));
+    const marks = (): void => {
+      this.marks = !this.marks;
+      store(KEY_MARKS, this.marks ? '1' : '0');
+      this.scene.setMarks(this.marks);
+      this.toast(this.marks ? '已顯示每色專屬符號' : '已隱藏符號');
+      this.syncUI();
+    };
+    on('marks', marks);
+    this.el('shelf').querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => this.wearTrophy(i)));
     on('share', () => void this.shareDaily());
     this.el('chat-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -839,6 +894,7 @@ class RingSortApp {
       else if (k === 'n') shuffle();
       else if (k === 'a') toggleAuto();
       else if (k === 'm') sound();
+      else if (k === 'c') marks();
       else if (k === 'escape') this.deselect();
       else if ((k === ' ' || k === 'enter') && this.flow === 'won' && document.activeElement === document.body) this.next();
     });
@@ -873,6 +929,8 @@ class RingSortApp {
         ? `聊天室 ${this.chatVoters.size} 人投出 ${this.chatMoves} 步`
         : `AI 參考解 ${this.level.par} 步`
     }${this.bestCombo > 2 ? `・最高 ${this.bestCombo} 連擊` : ''}`;
+    const goal = nextTrophy(this.totalStars);
+    this.el('win-goal').textContent = this.ranked && goal ? `再 ${goal.stars - this.totalStars} ★ 解鎖「${goal.name}」獎座` : '';
     if (this.mode === 'daily' && this.driver === 'human') {
       store(KEY_DAILY, `${this.dailyDate}|${stars}`);
     }
@@ -942,6 +1000,8 @@ class RingSortApp {
       offline: '斷線，自動重連中',
     }[this.chatStatus];
     this.el('play').textContent = this.playerLevel > 1 ? `繼續第 ${this.playerLevel} 關` : '開始遊戲';
+    this.el('marks').setAttribute('aria-pressed', String(this.marks));
+    this.syncTrophies();
     const s = this.el('sound');
     s.innerHTML = ICON[this.sound.mode];
     s.setAttribute('aria-label', `聲音：${SOUND_LABEL[this.sound.mode]}`);
