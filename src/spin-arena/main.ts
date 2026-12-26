@@ -73,6 +73,7 @@ class App {
   private streak = 0;
   private best = store.get<Record<Difficulty, number>>(BEST_KEY, { easy: 0, normal: 0, hard: 0 });
   private seen = store.get(SEEN_KEY, { launch: 0, fight: 0 });
+  private rounds: { winner: number; reason: keyof Copy['ends'] }[] = [];
   private stats = { hits: 0, best: 0, time: 0 };
   private portraits: Record<TopId, string>;
   private last = performance.now();
@@ -288,7 +289,7 @@ class App {
           </button>`).join('')}</div>
         <div class="detail">
           <p class="feel">${c.feel}</p>
-          <dl>${(['power', 'weight', 'stamina', 'speed'] as const).map((k) => `<div><dt>${t.stat[k]}</dt><dd style="--v:${s.card[k]}"></dd></div>`).join('')}</dl>
+        <dl>${(['power', 'weight', 'stamina', 'speed'] as const).map((k) => `<div><dt>${t.stat[k]}</dt><dd style="--v:${s.card[k]}"></dd></div>`).join('')}</dl>
           <p class="sp"><b>${t.specialLabel}・${sp.name}</b>${sp.what}</p>
         </div>
         ${last ? `
@@ -317,6 +318,7 @@ class App {
   private startMatch(fresh = true): void {
     if (fresh) this.streak = this.mode === 'solo' ? this.streak : 0;
     this.score = [0, 0];
+    this.rounds = [];
     this.round = 1;
     this.stats = { hits: 0, best: 0, time: 0 };
     this.arena = this.arenaChoice === 'random' ? this.rng.pick(ARENA_IDS) : this.arenaChoice;
@@ -543,9 +545,11 @@ class App {
     this.clock = 0;
     this.score[d.winner]++;
     this.stats.time += d.time;
-    const me = this.mode === 'duo' ? d.winner : 0;
-    this.stats.hits += d.tops[me].hits;
-    this.stats.best = Math.max(this.stats.best, d.tops[me].bestHit);
+    this.rounds.push({ winner: d.winner, reason });
+    for (const top of this.mode === 'duo' ? d.tops : [d.tops[0]]) {
+      this.stats.hits += top.hits;
+      this.stats.best = Math.max(this.stats.best, top.bestHit);
+    }
     this.cue('');
     this.audio.heat = 0;
     if (reason === 'burst') this.audio.shatter();
@@ -566,7 +570,7 @@ class App {
       const [big, small] = this.el.banner.children;
       big.textContent = this.t.ends[this.verdictReason];
       small.textContent = this.t.pWins(this.names()[d.winner]);
-      if (this.mode === 'solo') small.textContent = `${this.score[0]} : ${this.score[1]}`;
+      small.textContent += ` · ${this.score[0]} : ${this.score[1]}`;
       this.el.banner.className = `banner on p${d.winner}`;
       this.el[`pips${d.winner}`].querySelectorAll('i').forEach((p, k) => p.classList.toggle('on', k < this.score[d.winner]));
     }
@@ -603,9 +607,14 @@ class App {
       <div class="result ${this.won ? 'won' : 'lost'} p${w}">
         ${face}<h2>${esc(head)}</h2>
         <p class="scoreline"><b>${this.score[0]}</b><i>:</i><b>${this.score[1]}</b></p>
+        <ol class="recap">
+          ${this.rounds.map(({ winner, reason }, i) => `
+            <li class="p${winner}"><small>${t.round(i + 1)}</small>
+              <b>${esc(t.pWins(this.names()[winner]))}</b>${t.ends[reason]}</li>`).join('')}
+        </ol>
         <dl>
           ${this.mode === 'solo' ? row(`${t.streak}（${t.diff[this.diff]}）`, String(this.streak)) + row(fresh ? t.newBest : t.best, String(this.best[this.diff]), fresh) : ''}
-          ${this.mode === 'demo' ? '' : row(t.bestHit, String(Math.round(this.stats.best * 10))) + row(t.hits, String(this.stats.hits))}
+          ${this.mode === 'demo' ? '' : row(t.bestHit, String(Math.round(this.stats.best * 10))) + row(this.mode === 'duo' ? t.totalHits : t.hits, String(this.stats.hits))}
           ${row(t.time, `${this.stats.time.toFixed(1)} ${t.sec}`)}
         </dl>
         ${this.mode === 'demo' ? '' : `

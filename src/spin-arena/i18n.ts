@@ -28,7 +28,7 @@ export interface Copy {
   tips: readonly string[];
   win: string; lose: string; pWins: (name: string) => string;
   next: string; rematch: string; change: string; home: string;
-  streak: string; best: string; bestHit: string; hits: string; time: string; newBest: string; sec: string;
+  streak: string; best: string; bestHit: string; hits: string; totalHits: string; time: string; newBest: string; sec: string;
   pause: string; resume: string; restart: string; mute: string; unmute: string; quality: string; auto: string; high: string; low: string;
   items: Record<ItemId, { name: string; what: string }>;
   itemsLabel: string; on: string; off: string; blocked: string;
@@ -68,7 +68,7 @@ const zh: Copy = {
   tips: ['走位撞過去，主動撞的人占便宜', '衝刺撞得更重，但會耗轉速'],
   win: '你贏了', lose: '你輸了', pWins: (n) => `${n} 獲勝`,
   next: '下一位挑戰者', rematch: '再戰一場', change: '換陀螺', home: '回標題',
-  streak: '連勝', best: '最佳連勝', bestHit: '最重一擊', hits: '命中', time: '用時', newBest: '新紀錄', sec: '秒',
+  streak: '連勝', best: '最佳連勝', bestHit: '最重一擊', totalHits: '雙方總命中', hits: '命中', time: '用時', newBest: '新紀錄', sec: '秒',
   pause: '暫停', resume: '繼續', restart: '重新開始', mute: '關閉聲音', unmute: '開啟聲音', quality: '畫質', auto: '自動', high: '高', low: '低',
   demo: '展示模式：電腦對戰', controlsSolo: 'WASD／方向鍵 走位　空白鍵 衝刺　E 必殺', controlsDuo: '1P：WASD、F 衝刺、G 必殺　｜　2P：方向鍵、K 衝刺、L 必殺', close: '知道了',
   items: {
@@ -117,7 +117,7 @@ const en: Copy = {
   tips: ['Steer into your rival. The rammer wins the clash', 'Dashing hits harder but costs spin'],
   win: 'You win', lose: 'You lose', pWins: (n) => `${n} wins`,
   next: 'Next challenger', rematch: 'Rematch', change: 'Change top', home: 'Title',
-  streak: 'Streak', best: 'Best streak', bestHit: 'Hardest hit', hits: 'Hits', time: 'Time', newBest: 'New best', sec: 's',
+  streak: 'Streak', best: 'Best streak', bestHit: 'Hardest hit', totalHits: 'Combined hits', hits: 'Hits', time: 'Time', newBest: 'New best', sec: 's',
   pause: 'Paused', resume: 'Resume', restart: 'Restart', mute: 'Mute', unmute: 'Unmute', quality: 'Graphics', auto: 'Auto', high: 'High', low: 'Low',
   demo: 'Demo: CPU vs CPU', controlsSolo: 'WASD / arrows: steer   Space: dash   E: special', controlsDuo: 'P1: WASD, F dash, G special   |   P2: arrows, K dash, L special', close: 'Got it',
   items: {
@@ -166,7 +166,7 @@ const ja: Copy = {
   tips: ['相手へ向かって動こう。先に当てた方が有利', 'ダッシュは強いが回転を使う'],
   win: 'あなたの勝ち', lose: 'あなたの負け', pWins: (n) => `${n} の勝ち`,
   next: '次の挑戦者', rematch: 'もう一番', change: 'コマを変える', home: 'タイトル',
-  streak: '連勝', best: '最高連勝', bestHit: '最大の一撃', hits: '命中', time: '時間', newBest: '新記録', sec: '秒',
+  streak: '連勝', best: '最高連勝', bestHit: '最大の一撃', totalHits: '合計命中数', hits: '命中', time: '時間', newBest: '新記録', sec: '秒',
   pause: '一時停止', resume: '続ける', restart: '最初から', mute: '音を消す', unmute: '音を出す', quality: '画質', auto: '自動', high: '高', low: '低',
   demo: 'デモ：CPU対戦', controlsSolo: 'WASD・矢印 移動　スペース ダッシュ　E 必殺', controlsDuo: '1P：WASD、F ダッシュ、G 必殺　｜　2P：矢印、K ダッシュ、L 必殺', close: 'わかった',
   items: {
@@ -215,7 +215,7 @@ const ko: Copy = {
   tips: ['상대에게 달려들자. 먼저 받는 쪽이 유리', '돌진은 강하지만 회전을 쓴다'],
   win: '승리', lose: '패배', pWins: (n) => `${n} 승리`,
   next: '다음 도전자', rematch: '한판 더', change: '팽이 바꾸기', home: '처음으로',
-  streak: '연승', best: '최고 연승', bestHit: '최강 일격', hits: '적중', time: '시간', newBest: '신기록', sec: '초',
+  streak: '연승', best: '최고 연승', bestHit: '최강 일격', totalHits: '총 적중 수', hits: '적중', time: '시간', newBest: '신기록', sec: '초',
   pause: '일시정지', resume: '계속', restart: '다시 시작', mute: '소리 끄기', unmute: '소리 켜기', quality: '화질', auto: '자동', high: '높음', low: '낮음',
   demo: '데모: CPU 대결', controlsSolo: 'WASD·방향키 이동   스페이스 돌진   E 필살', controlsDuo: '1P: WASD, F 돌진, G 필살   |   2P: 방향키, K 돌진, L 필살', close: '알겠어요',
   items: {

@@ -276,3 +276,10 @@ body:not(.portrait)[data-mode='duo'] .pad.p0 { right: auto; left: 16px; }
   .sheet { width: 40vw; }
 }
 body:not([data-phase='launch'], [data-phase='fight']) .tag { display: none; }
+
+.recap { display: flex; width: 100%; gap: 6px; list-style: none; padding: 0; margin: 0; }
+.recap li { flex: 1; min-width: 0; display: grid; gap: 2px; background: #ffffff0d; padding: 5px; border-top: 2px solid var(--c); font-size: 13px; }
+.recap b { color: var(--c); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.recap small { opacity: .8; }
+.result { max-height: calc(100% - 12px); overflow-y: auto; pointer-events: auto; }
+.banner span { max-width: 100%; text-align: center; overflow-wrap: anywhere; }
