@@ -22,6 +22,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 html,
@@ -88,6 +89,72 @@ button:focus-visible {
   font-weight: 700;
   line-height: 1.7;
   color: rgba(255, 248, 230, 0.94);
+}
+
+/* Handcrafted cream pill button with custom rounded SVG down-arrow */
+.hero-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  min-height: 44px;
+  padding: 0 18px 0 22px;
+  border-radius: 999px;
+  background: var(--paper-cream);
+  color: var(--ink);
+  border: 2px solid var(--paper-cream);
+  font-family: var(--font-round);
+  font-size: 15.5px;
+  font-weight: 900;
+  text-decoration: none;
+  box-shadow: 0 4px 0 rgba(12, 28, 25, 0.28);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.hero-jump:hover {
+  background: var(--accent-brick);
+  border-color: var(--accent-brick);
+  color: #ffffff;
+  transform: translateY(1px);
+}
+
+.hero-jump-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(62, 42, 30, 0.12);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.hero-jump:hover .hero-jump-icon {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.hero-jump-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  animation: jump-bob 1.9s ease-in-out infinite;
+}
+
+@keyframes jump-bob {
+  0%,
+  100% {
+    transform: translateY(-1px);
+  }
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-jump-icon svg {
+    animation: none;
+  }
 }
 
 /* Fixed-size language switcher: NEVER resizes or jitters when cycling zh-TW / EN / 日本語 / 한국어 */
@@ -576,16 +643,21 @@ button:focus-visible {
 
 @media (max-width: 700px) {
   .site-hero {
-    height: 412px;
+    height: 446px;
   }
   .hero-inner {
-    padding: 26px 20px 0;
+    padding: 24px 20px 0;
   }
   .site-bio {
     font-size: 15.5px;
   }
+  .hero-jump {
+    margin-top: 14px;
+    min-height: 40px;
+    font-size: 14.5px;
+  }
   .hero-art-svg {
-    height: 236px;
+    height: 228px;
   }
   .games-stage {
     padding: 26px 16px 110px;

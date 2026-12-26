@@ -351,6 +351,15 @@ class StreamPlayboxPortal {
             <div>
               <h1 class="site-title">${t.siteTitle}</h1>
               <p class="site-bio">${t.bioLine1}<br/>${t.bioLine2}</p>
+              <a class="hero-jump" href="#games">
+                <span>${t.sectionTitle}</span>
+                <span class="hero-jump-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" fill="none">
+                    <path d="M10 3.5V14.2" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+                    <path d="M5.2 10.2L10 15.2L14.8 10.2" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </span>
+              </a>
             </div>
             <button type="button" class="lang-pill" id="portal-lang-btn" aria-label="Switch Language">${LOCALE_LABELS[this.locale]}</button>
           </div>
@@ -360,7 +369,7 @@ class StreamPlayboxPortal {
         </div>
       </header>
 
-      <main class="games-stage">
+      <main class="games-stage" id="games">
         <section class="stage-inner stage-section">
           <h2 class="section-heading">${t.sectionTitle}</h2>
           <p class="section-lead">${t.sectionLead}</p>
