@@ -1,4 +1,4 @@
-import * as T from "three";
+﻿import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 0.1, 80);
@@ -9,7 +9,7 @@ renderer.shadowMap.type = T.PCFSoftShadowMap;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  const d = Math.max(13, 7.4 / camera.aspect);
+  const d = Math.max(13, 11.8 / camera.aspect);
   camera.position.set(0, d * 0.84, d * 0.54);
   camera.lookAt(0, 0.45, -0.55);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
@@ -377,3 +377,4 @@ onkeydown = (e) => {
   if (e.key.toLowerCase() === "h") toggle();
 };
 if (new URLSearchParams(location.search).get("clean") === "1") toggle();
+
