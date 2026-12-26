@@ -13,7 +13,7 @@ export const FALL_LEAN = 1.05;
 export const QUAKE_RADIUS = 3.3;
 export const SIPHON_RADIUS = 2.3;
 export const PERFECT_PULL = 0.86;
-const DASH_COST = 0.017;
+const DASH_COST = 0.011;
 const GRAVITY = 14;
 const MAX_SPEED = 17;
 
@@ -92,6 +92,7 @@ export class Duel {
   winner = -1;
   reason: EndReason | null = null;
   private rng: Rng;
+  private launched = [false, false];
   private contact = false;
   private wobbling = [false, false];
 
@@ -110,6 +111,7 @@ export class Duel {
   }
 
   launch(who: number, plan: LaunchPlan): void {
+    this.launched[who] = true;
     const t = this.tops[who];
     const q = pullQuality(plan.pull);
     const a = (who === 0 ? 0 : Math.PI) + Math.max(-1, Math.min(1, plan.aim)) * 0.96;
@@ -129,6 +131,8 @@ export class Duel {
   }
 
   step(inputs: readonly [Readonly<TopInput>, Readonly<TopInput>]): void {
+    // Unlaunched tops have no spin and would be judged as stalled.
+    if (!this.launched[0] || !this.launched[1]) return;
     this.time += DT;
     this.tick++;
     if (this.winner >= 0) {
@@ -205,7 +209,7 @@ export class Duel {
     }
 
     const over = Math.max(0, this.time - OVERTIME_AT);
-    let decay = s.decay * (1 + 0.32 * mag * control) + over * over * 0.00035;
+    let decay = s.decay * (1 + 0.16 * mag * control) + over * over * 0.00035;
     if (t.spin < s.critical) decay += 0.012;
     t.spin = Math.max(0, t.spin - decay * DT);
   }
@@ -282,7 +286,7 @@ export class Duel {
           const pull = 7.5 * (1 - d / reach) + 2.5;
           o.vx += (dx / d) * pull * DT / o.spec.mass;
           o.vz += (dz / d) * pull * DT / o.spec.mass;
-          const drain = Math.min(o.spin, 0.058 * DT);
+          const drain = Math.min(o.spin, 0.075 * DT);
           o.spin -= drain;
           t.spin = Math.min(1.04, t.spin + drain * 0.75);
           t.specialHit = true;
@@ -462,6 +466,8 @@ export class Duel {
     a.x -= nx * pen * (mb / mt); a.z -= nz * pen * (mb / mt);
     b.x += nx * pen * (ma / mt); b.z += nz * pen * (ma / mt);
 
+    for (const t of this.tops) t.y = Math.max(t.y, this.arena.height(Math.hypot(t.x, t.z)));
+
     const van = a.vx * nx + a.vz * nz;
     const vbn = b.vx * nx + b.vz * nz;
     const rel = van - vbn;
@@ -494,8 +500,8 @@ export class Duel {
     // Whoever carried the speed into the clash gets the better of it.
     const shareA = Math.max(0, van) / (Math.max(0, van) + Math.max(0, -vbn) + 1e-6);
     const base = closing * 0.95 + kick * 0.35;
-    let toB = base * (0.35 + 0.9 * shareA) * Math.sqrt(ma) * (0.55 + 0.45 * a.spin);
-    let toA = base * (0.35 + 0.9 * (1 - shareA)) * Math.sqrt(mb) * (0.55 + 0.45 * b.spin);
+    let toB = base * (0.2 + 1.2 * shareA) * Math.sqrt(ma) * (0.55 + 0.45 * a.spin);
+    let toA = base * (0.2 + 1.2 * (1 - shareA)) * Math.sqrt(mb) * (0.55 + 0.45 * b.spin);
     if (a.dashT > 0) toB *= 1.3;
     if (b.dashT > 0) toA *= 1.3;
 
@@ -511,14 +517,14 @@ export class Duel {
         me.stun = 0.45;
         this.events.push({ type: 'interrupt', who });
       } else if (me.phase === 'active' && me.spec.special === 'rush') {
-        mods[1 - who] = mods[1 - who] * 1.3 + 1.5;
+        mods[1 - who] = mods[1 - who] * 1.2 + 0.8;
         mods[who] *= 0.45;
         me.specialHit = true;
         me.phaseT = 0;
         this.shove(1 - who, nx * sx * 4.6, nz * sx * 4.6);
         foe.stun = Math.max(foe.stun, 0.3);
       } else if (me.phase === 'active' && me.spec.special === 'riposte') {
-        mods[1 - who] = mods[1 - who] + mods[who] * 0.5 + 2;
+        mods[1 - who] = mods[1 - who] + mods[who] * 0.4 + 1;
         mods[who] *= 0.2;
         me.specialHit = true;
         me.phaseT = 0;
@@ -573,6 +579,8 @@ export class Duel {
     if (t.falling) {
       t.vy -= GRAVITY * DT;
       t.x += t.vx * DT; t.y = Math.max(-9, t.y + t.vy * DT); t.z += t.vz * DT;
+      // Air drag keeps the loser near the ring, where the finish camera is looking.
+      t.vx *= Math.exp(-1.6 * DT); t.vz *= Math.exp(-1.6 * DT);
       t.leanX += t.vx * 0.25 * DT;
       return;
     }

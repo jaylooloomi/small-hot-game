@@ -259,7 +259,7 @@ export class ArenaView {
     return { x: sx * c - sy * s, z: -sx * s - sy * c };
   }
 
-  private place(i: number, t: TopState, p: Pose, alpha: number, dt: number): void {
+  private place(duel: Duel, i: number, t: TopState, p: Pose, alpha: number, dt: number): void {
     const a = this.actors[i];
     const x = p.x + (t.x - p.x) * alpha;
     const y = p.y + (t.y - p.y) * alpha;
@@ -289,14 +289,15 @@ export class ArenaView {
     else a.trail.reset();
 
     let glow = 0;
-    if (t.phase === 'windup') glow = 0.25 + 0.75 * (1 - t.phaseT / WINDUP);
+    if (duel.winner >= 0) glow = 0;
+    else if (t.phase === 'windup') glow = 0.25 + 0.75 * (1 - t.phaseT / WINDUP);
     else if (t.phase === 'active') glow = 0.55;
     else if (t.gauge >= 1) glow = this.reducedMotion ? 0.12 : 0.1 + 0.07 * Math.sin(performance.now() * 0.008);
     a.model.setGlow(this.sideColor[i], glow * 0.7);
 
     const zone = this.zone[i];
     const s = t.spec.special;
-    zone.visible = t.phase !== 'none' && s !== 'rush' && grounded;
+    zone.visible = duel.winner < 0 && t.phase !== 'none' && s !== 'rush' && grounded;
     if (zone.visible) {
       const reach = s === 'quake' ? QUAKE_RADIUS : s === 'siphon' ? SIPHON_RADIUS : 1.15;
       const grow = t.phase === 'windup' ? 1 - Math.max(0, t.phaseT / WINDUP) * 0.55 : 1;
@@ -307,7 +308,7 @@ export class ArenaView {
     }
     if (s === 'rush') {
       // Telegraph: the arrow points where the rush would go if it fired now.
-      const on = t.phase === 'windup';
+      const on = t.phase === 'windup' && duel.winner < 0;
       if (on || this.rushAim[i]) {
         this.rushAim[i] = on;
         const foe = this.prev[1 - i];
@@ -326,14 +327,15 @@ export class ArenaView {
     let tz = 0;
     let ty = 0.3;
     let need = 14;
-    const pitch = 0.92 - 0.16 * this.closeNow;
+    const drop = duel?.reason === 'out' ? 1 : 0;
+    const pitch = 0.92 + (drop ? 0.2 : -0.16) * this.closeNow;
 
     this.updateShowcase(realDt);
     if (this.showcase) {
       for (const a of this.actors) { a.pivot.visible = a.ring.visible = a.blob.visible = false; a.trail.reset(); }
       need = 6.2; ty = ARENAS[this.arenaId].height(0) + 0.45;
     } else if (duel) {
-      duel.tops.forEach((t, i) => this.place(i, t, this.prev[i], alpha, dt));
+      duel.tops.forEach((t, i) => this.place(duel, i, t, this.prev[i], alpha, dt));
       const [a, b] = this.actors.map((q) => q.pivot.position);
       const loser = duel.winner >= 0 ? duel.tops[1 - duel.winner] : null;
       tx = (a.x + b.x) / 2; tz = (a.z + b.z) / 2;
@@ -347,14 +349,19 @@ export class ArenaView {
       const freeW = 1 - this.inset.left - this.inset.right;
       const margin = 1.75 - 0.35 * this.closeNow;
       const byW = (across + margin) / (tanV * cam.aspect * freeW);
-      const byH = (along * Math.sin(pitch) + margin) / (tanV * freeH) + along * Math.cos(pitch);
-      need = Math.max(byW, byH, this.closeNow > 0.3 ? 6.5 : 9);
+      const byH = (along * Math.sin(pitch) + margin) / (tanV * freeH) + along * Math.cos(pitch) * 0.55;
+      need = Math.max(byW, byH, this.closeNow > 0.3 ? 6.5 : 11);
       need = Math.min(need, cam.aspect < 0.8 ? 30 : 22);
       ty = Math.max(-0.6, (a.y + b.y) / 2) + 0.2;
-      if (loser?.falling) ty = Math.max(-1.2, ty);
       // Keep some arena in frame rather than following every twitch.
       const k = 0.86;
       tx *= k; tz *= k;
+      if (loser?.falling) {
+        // Follow the drop past the wall, from above, with the winner's edge still in frame.
+        const l = this.actors[duel.tops.indexOf(loser)].pivot.position;
+        const k = 4.6 / Math.max(4.6, Math.hypot(l.x, l.z));
+        tx = l.x * k; tz = l.z * k; ty = -0.4; need = cam.aspect < 0.8 ? 17 : 13;
+      }
     } else {
       for (const a of this.actors) { a.pivot.visible = a.ring.visible = a.blob.visible = false; }
     }
@@ -411,6 +418,7 @@ export class ArenaView {
       this.scene.add(pivot);
       this.show = { key, pivot, model };
     }
+    this.show.pivot.position.y = ARENAS[this.arenaId].height(0) + 0.02;
     this.showAngle += dt * (this.reducedMotion ? 0.4 : 1.3);
     this.show.model.setSpin(0.1, this.showAngle);
     this.show.pivot.rotation.z = Math.sin(this.showAngle * 0.8) * 0.06;

@@ -98,7 +98,7 @@ export function buildArena(id: ArenaId): ArenaModel {
   const floor = new THREE.MeshStandardMaterial({ map: floorMap(id), side: THREE.DoubleSide });
   if (id === 'bowl') { floor.metalness = 0.92; floor.roughness = 0.36; floor.normalMap = hammeredNormal(7); floor.normalScale.set(0.2, 0.2); }
   else if (id === 'gates') { floor.metalness = 0.6; floor.roughness = 0.5; floor.normalMap = castNormal(8); floor.normalScale.set(0.3, 0.3); }
-  else { floor.metalness = 0.1; floor.roughness = 0.3; }
+  else { floor.metalness = 0.05; floor.roughness = 0.46; }
   add(floorGeometry(spec.height), floor);
 
   const brass = new THREE.MeshStandardMaterial({ color: 0xd6a04a, metalness: 1, roughness: 0.28 });

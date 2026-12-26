@@ -20,8 +20,8 @@ interface Skill {
 }
 
 const SKILLS: Record<Difficulty, Skill> = {
-  easy: { delay: 46, think: 42, aimError: 0.6, read: 0.12, dashWill: 0.2, edgeSense: 0.55, pullError: 0.26, effort: 0.55 },
-  normal: { delay: 30, think: 24, aimError: 0.28, read: 0.5, dashWill: 0.5, edgeSense: 0.85, pullError: 0.13, effort: 0.8 },
+  easy: { delay: 64, think: 60, aimError: 0.95, read: 0.08, dashWill: 0.12, edgeSense: 0.5, pullError: 0.3, effort: 0.45 },
+  normal: { delay: 40, think: 32, aimError: 0.45, read: 0.4, dashWill: 0.4, edgeSense: 0.8, pullError: 0.17, effort: 0.75 },
   hard: { delay: 20, think: 12, aimError: 0.1, read: 0.86, dashWill: 0.85, edgeSense: 1, pullError: 0.05, effort: 1 },
 };
 
@@ -34,6 +34,7 @@ export class DuelAi {
   private rng: Rng;
   private skill: Skill;
   private memory: Seen[] = [];
+  private seenAt = 0;
   private nextThink = 0;
   private out: TopInput = { x: 0, z: 0, dash: false, special: false };
   private reading = false;
@@ -55,15 +56,16 @@ export class DuelAi {
 
   step(duel: Duel): TopInput {
     const o = duel.tops[1 - this.who];
-    this.memory.push({
-      x: o.x, z: o.z, vx: o.vx, vz: o.vz, spin: o.spin, phase: o.phase, phaseT: o.phaseT, dashCd: o.dashCd, stun: o.stun,
-    });
-    if (this.memory.length > this.skill.delay) this.memory.shift();
+    // Ring buffer: the slot about to be overwritten is exactly `delay` ticks old.
+    const slot = this.seenAt++ % this.skill.delay;
+    const m = (this.memory[slot] ??= {} as Seen);
+    m.x = o.x; m.z = o.z; m.vx = o.vx; m.vz = o.vz; m.spin = o.spin;
+    m.phase = o.phase; m.phaseT = o.phaseT; m.dashCd = o.dashCd; m.stun = o.stun;
     this.out.dash = false;
     this.out.special = false;
     if (duel.tick >= this.nextThink) {
       this.nextThink = duel.tick + this.skill.think;
-      this.decide(duel, this.memory[0]);
+      this.decide(duel, this.memory[this.seenAt % this.skill.delay] ?? this.memory[0]);
     }
     return this.out;
   }

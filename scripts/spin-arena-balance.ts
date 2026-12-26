@@ -41,7 +41,7 @@ if (!isMainThread) {
   for (const arena of ARENAS) {
     for (const a of TOPS) for (const b of TOPS) if (a !== b) push({ arena, a, b, sa: skill, sb: skill, hold: false, n });
     for (const a of TOPS) push({ arena, a, b: a, sa: skill, sb: skill, hold: true, n });
-    for (const [sa, sb] of [['hard', 'easy'], ['hard', 'normal'], ['normal', 'easy']])
+    for (const [sa, sb] of [['hard', 'easy'], ['hard', 'normal'], ['normal', 'easy'], ['novice', 'easy'], ['novice', 'normal'], ['novice', 'hard']])
       for (const a of TOPS) for (const b of TOPS) push({ arena, a, b, sa, sb, hold: false, n: Math.ceil(n / 5) });
   }
   const t0 = performance.now();
@@ -78,6 +78,6 @@ if (!isMainThread) {
     const parts = Object.entries(why).map(([k, v]) => `${k} ${((100 * v) / t.length).toFixed(0)}%`).join('、');
     console.log(s.padEnd(6), parts, `｜秒數 10%/中位/90%/最長 ${[0.1, 0.5, 0.9, 1].map((p) => t[Math.min(t.length - 1, Math.floor(p * t.length))].toFixed(1)).join(' / ')}｜平均互撞 ${(list.reduce((x, r) => x + r.hits, 0) / t.length).toFixed(0)}`);
   }
-  for (const [sa, sb] of [['hard', 'easy'], ['hard', 'normal'], ['normal', 'easy']]) console.log(`${sa} 對 ${sb}`, rate(rows.filter((r) => r.sa === sa && r.sb === sb)));
+  for (const [sa, sb] of [['hard', 'easy'], ['hard', 'normal'], ['normal', 'easy'], ['novice', 'easy'], ['novice', 'normal'], ['novice', 'hard']]) { const l = rows.filter((r) => r.sa === sa && r.sb === sb); console.log(`${sa} 對 ${sb}`, rate(l), TOPS.map((x) => `${x} ${rate(l.filter((r) => r.a === x))}`).join(' ')); }
   console.log('會用必殺 對 不用：', TOPS.map((a) => `${a} ${rate(rows.filter((r) => r.hold && r.a === a))}`).join('  '));
 }

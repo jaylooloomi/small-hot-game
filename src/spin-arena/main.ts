@@ -186,6 +186,7 @@ class App {
     if (this.phase === 'title') Object.assign(i, p ? { top: 0.04, bottom: 0.5, left: 0, right: 0 } : { top: 0.02, bottom: 0.02, left: 0.42, right: 0 });
     else if (this.phase === 'select') Object.assign(i, p ? { top: 0.05, bottom: 0.6, left: 0, right: 0 } : { top: 0.05, bottom: 0.08, left: 0, right: 0.5 });
     else if (this.mode === 'duo' && touch) Object.assign(i, p ? { top: 0.22, bottom: 0.2, left: 0, right: 0 } : { top: 0.18, bottom: 0.05, left: 0.1, right: 0.1 });
+    else if (this.phase === 'verdict') Object.assign(i, p ? { top: 0.3, bottom: 0.12, left: 0, right: 0 } : { top: 0.36, bottom: 0.02, left: 0, right: 0 });
     else Object.assign(i, p ? { top: 0.14, bottom: 0.2, left: 0, right: 0 } : { top: 0.16, bottom: 0.06, left: 0, right: 0 });
   }
 
@@ -593,9 +594,10 @@ class App {
     if (this.paused) return;
     const dt = Math.min(real, 0.05) * SPEED;
     let sim = 0;
-    const running = this.phase === 'fight' || this.phase === 'verdict' || this.phase === 'title' || this.phase === 'result';
     if (this.phase === 'launch') this.updateLaunch(dt);
     if (this.phase === 'verdict') this.updateVerdict(dt);
+    // Evaluated after the phase updates above: a round that has just been set up must not be stepped.
+    const running = this.phase === 'fight' || this.phase === 'verdict' || this.phase === 'title' || this.phase === 'result';
     if (this.duel && running) {
       if (this.hitstop > 0) this.hitstop -= real;
       else sim = dt * this.slow;

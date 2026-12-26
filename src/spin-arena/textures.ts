@@ -129,7 +129,7 @@ export function floorMap(kind: FloorKind): THREE.CanvasTexture {
   const rng = new Rng(kind.length * 31 + 5);
   if (kind === 'bowl') {
     const grd = g.createRadialGradient(512, 512, 40, 512, 512, 512);
-    grd.addColorStop(0, '#e9bd6a'); grd.addColorStop(0.45, '#c8923f'); grd.addColorStop(0.8, '#8f5f2a'); grd.addColorStop(1, '#5a3a1c');
+    grd.addColorStop(0, '#f2c47a'); grd.addColorStop(0.45, '#e8b155'); grd.addColorStop(0.8, '#b57c38'); grd.addColorStop(1, '#7a4f25');
     g.fillStyle = grd; g.fillRect(0, 0, 1024, 1024);
     meander(g, 404, 44, 40, '#3c2210', 6);
     ring(g, 394, 5, '#3c2210'); ring(g, 458, 5, '#3c2210');
