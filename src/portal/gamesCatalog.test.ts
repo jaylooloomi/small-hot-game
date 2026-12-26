@@ -28,7 +28,7 @@ describe('Portal game catalog', () => {
     }
   });
 
-  it('keeps all nine real games playable with routes, play labels, and how-to steps', () => {
+  it('keeps the real games playable with routes, play labels, and how-to steps', () => {
     const playable = PORTAL_GAMES.filter((g) => g.status === 'playable');
     expect(playable.map((g) => g.id).sort()).toEqual([
       'bubble-rush',
@@ -40,6 +40,7 @@ describe('Portal game catalog', () => {
       'ring-sort',
       'serpent-apex',
       'snack-sneak',
+      'stair-drop',
     ]);
 
     for (const game of playable) {

@@ -505,6 +505,71 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'stair-drop',
+    status: 'playable',
+    size: 'half',
+    route: 'games/stair-drop/',
+    coverImage: 'portal/thumb-stair-drop.jpg',
+    copy: {
+      'zh-TW': {
+        title: '垃圾車等等我',
+        description:
+          '垃圾車的音樂響了！提著一大包垃圾，從老公寓一路往下跳，穿過夜市、百貨公司和停車場。太慢會被鐵捲門夾到，太快會掉進垃圾車。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '用 ← → 或 A D 左右移動；手機按住畫面左邊或右邊。走出平台邊緣就會往下掉。',
+          '別被上方鐵捲門追上，也別掉出畫面底部。尖刺和鐵捲門各扣一格體力，珍奶可以補一格。',
+          '連續快速下樓、貼著尖刺落下、一口氣跳好幾層都有加分。',
+          '想兩個人一起玩就選「雙人對戰」：1P 用 A D，2P 用 ← →；手機左半邊歸 1P、右半邊歸 2P。先出局的人輸，可以推人和踩頭。',
+        ],
+        tip: '落下時看腳下的影子，就知道會踩到哪裡。',
+      },
+      en: {
+        title: 'Wait Up, Trash Truck!',
+        description:
+          'The trash truck is playing its song! Grab your bag and drop floor by floor through an old apartment, a night market, a department store, and a garage. Too slow and the shutter bites. Too fast and you land in the truck.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Move with ← → or A D. On a phone, hold the left or right side. Walk off an edge to drop.',
+          'Stay below the shutter and above the truck. Spikes and the shutter cost one heart each. Bubble tea gives one back.',
+          'Quick streaks, near misses with spikes, and long drops earn bonus points.',
+          'For two players, choose 2 players. 1P uses A D and 2P uses ← →. On a phone, 1P takes the left half and 2P the right. First one out loses, and you can shove or stomp each other.',
+        ],
+        tip: 'Watch your shadow while falling. It shows where you will land.',
+      },
+      ja: {
+        title: '待って！ゴミ収集車',
+        description:
+          '収集車のあの曲が聞こえた！ゴミ袋を持って、古いアパートから夜市、デパート、駐車場へと飛び降りよう。遅いとシャッターに挟まれ、速すぎると収集車に落ちてしまう。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '← → または A D で移動。スマホは画面の左右を押します。足場の端から出ると下へ落ちます。',
+          '上のシャッターに追いつかれず、下にも落ちないように。トゲとシャッターで体力が1減り、タピオカで1回復します。',
+          '素早い連続降り、トゲのギリギリ通過、一気に何階も降りるとボーナス。',
+          '2人で遊ぶなら「2人対戦」。1Pは A D、2Pは ← →。スマホは左半分が1P、右半分が2Pです。先に脱落したら負けで、押したり踏んだりできます。',
+        ],
+        tip: '落ちるときは足元の影を見よう。着地する場所がわかります。',
+      },
+      ko: {
+        title: '쓰레기차야 기다려!',
+        description:
+          '쓰레기차 노래가 들려요! 쓰레기봉투를 들고 오래된 아파트에서 야시장, 백화점, 주차장까지 뛰어내리세요. 느리면 셔터에 끼이고, 너무 빠르면 쓰레기차에 빠져요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '← → 또는 A D로 이동해요. 휴대폰은 화면 왼쪽이나 오른쪽을 누르세요. 발판 끝을 벗어나면 떨어져요.',
+          '위쪽 셔터에 따라잡히거나 화면 아래로 빠지면 안 돼요. 가시와 셔터는 체력을 1칸 깎고, 버블티는 1칸 채워 줘요.',
+          '빠른 연속 하강, 가시 스치기, 한 번에 여러 층 내려가기는 보너스 점수예요.',
+          '둘이서 하려면 ‘2인 대전’을 고르세요. 1P는 A D, 2P는 ← →예요. 휴대폰은 왼쪽 절반이 1P, 오른쪽 절반이 2P예요. 먼저 탈락하면 지고, 서로 밀거나 밟을 수 있어요.',
+        ],
+        tip: '떨어질 때 발밑 그림자를 보면 어디에 착지할지 알 수 있어요.',
+      },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',
