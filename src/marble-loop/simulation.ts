@@ -469,7 +469,9 @@ export class MarbleSimulation {
       const u = Math.min(1, q.t / q.dur);
       m.pos.x = q.from.x + (to.x - q.from.x) * u;
       m.pos.z = q.from.z + (to.z - q.from.z) * u;
-      m.pos.y = q.from.y + (to.y - q.from.y) * u * u;
+      // 進出杯子時要翻過杯緣，加一點拋物線高度
+      const cup = q.target.kind === 'cup' || (q.target.kind === 'rail' && LIFTS.some((l) => l.next === (q.target as { id?: RailId }).id));
+      m.pos.y = q.from.y + (to.y - q.from.y) * u * u + (cup ? 0.68 * u * (1 - u) : 0);
     }
   }
 

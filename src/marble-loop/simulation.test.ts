@@ -42,6 +42,14 @@ describe('marble loop layout', () => {
     }
   });
 
+  it('catches marbles straight below each bowl hole so they never cut through the neck', () => {
+    for (const b of Object.values(BOWLS)) {
+      const p = RAILS[b.next].point(0);
+      expect(Math.hypot(p.x - b.x, p.z - b.z), b.id).toBeLessThan(0.05);
+      expect(p.y).toBeLessThan(b.yHole - 0.5);
+    }
+  });
+
   it('keeps the connecting rod rigid through a full turn', () => {
     for (const lift of LIFTS) {
       for (let a = 0; a < 6.283; a += 0.05) {

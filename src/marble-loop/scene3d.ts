@@ -146,7 +146,7 @@ export class MarbleScene {
       const open = lift.atBottom(sim.motor);
       const g = this.gates[i];
       const base = g.userData.y as number;
-      g.position.y += ((open ? base - 0.3 : base) - g.position.y) * Math.min(1, dt * 16);
+      g.position.y += ((open ? base - 0.45 : base) - g.position.y) * Math.min(1, dt * 16);
     });
     for (const g of this.gears) g.mesh.rotation.z = sim.motor * g.ratio + g.offset;
     const want = sim.route === 'funnel' ? -0.2 : -1.35;
@@ -394,8 +394,8 @@ export class MarbleScene {
     const f = BOWLS.funnel;
     const d = BOWLS.dish;
     const cut: Partial<Record<RailId, [number, number]>> = {
-      toFunnel: [0.78, RAILS.toFunnel.length - 0.42],
-      toDish: [0.78, RAILS.toDish.length - 0.5],
+      toFunnel: [0.84, RAILS.toFunnel.length - 0.85],
+      toDish: [0.76, RAILS.toDish.length - 0.92],
     };
     for (const rail of Object.values(RAILS)) {
       const [a, b] = cut[rail.id] ?? [0, rail.length];
@@ -405,18 +405,18 @@ export class MarbleScene {
     const deg = Math.PI / 180;
     this.add(
       this.walnut,
-      turnBowl(f, 0.34, 0.34, { from: -138 * deg, to: -92 * deg, top: RAILS.toFunnel.point(RAILS.toFunnel.length - 0.7).y - GROOVE_DROP })
+      turnBowl(f, 0.34, 0.2, { from: -138 * deg, to: -88 * deg, top: RAILS.toFunnel.point(RAILS.toFunnel.length - 0.4).y - GROOVE_DROP })
     );
     this.add(
       this.walnut,
-      turnBowl(d, 0.3, 0.26, { from: -48 * deg, to: -4 * deg, top: RAILS.toDish.point(RAILS.toDish.length - 0.6).y - GROOVE_DROP })
+      turnBowl(d, 0.3, 0.18, { from: -68 * deg, to: -4 * deg, top: RAILS.toDish.point(RAILS.toDish.length - 0.35).y - GROOVE_DROP })
     );
     // 螺旋中柱與下方承盤
-    this.add(this.ebony, new THREE.CylinderGeometry(0.2, 0.2, 2.5, 32), { grain: 'y', at: [f.x, 3.15, f.z] });
-    this.add(this.ebony, new THREE.CylinderGeometry(0.2, 0.2, 3.9, 32), { grain: 'y', at: [d.x, 2.05, d.z] });
+    this.add(this.ebony, new THREE.CylinderGeometry(0.2, 0.2, 1.96, 32), { grain: 'y', at: [f.x, 2.88, f.z] });
+    this.add(this.ebony, new THREE.CylinderGeometry(0.2, 0.2, 3.48, 32), { grain: 'y', at: [d.x, 1.84, d.z] });
     this.add(
       this.walnut,
-      lathe([[0.2, 2.1], [0.85, 1.92], [2.29, 1.22], [2.33, 1.1], [2.2, 0.96], [1.5, 0.8], [0.95, 0.62], [0.8, 0.36], [1.05, 0.22], [1.05, 0.1], [0, 0.1]], 96),
+      lathe([[0.2, 2.1], [0.85, 1.9], [2.29, 1.0], [2.33, 0.92], [2.2, 0.82], [1.5, 0.7], [0.95, 0.55], [0.8, 0.36], [1.05, 0.22], [1.05, 0.1], [0, 0.1]], 96),
       { at: [f.x, 0, f.z] }
     );
     this.add(this.walnut, lathe([[0.2, 1.72], [0.3, 1.6], [0.26, 0.5], [0.5, 0.24], [0.5, 0.1], [0, 0.1]]), {
@@ -516,12 +516,15 @@ export class MarbleScene {
   }
 
   private buildSwitch(): void {
-    const floor = SWITCH_POS.y - 0.08 - BALL_R;
-    this.add(
-      this.walnut,
-      lathe([[0, 0], [0.34, 0], [0.38, 0.05], [0.38, 0.16], [0.45, 0.16], [0.47, 0.12], [0.47, -0.3], [0.4, -0.34], [0, -0.34]], 64),
-      { at: [SWITCH_POS.x, floor, SWITCH_POS.z] }
-    );
+    const floor = SWITCH_POS.y - 0.265;
+    const table = lathe([[0, 0], [0.34, 0], [0.38, 0.05], [0.38, 0.16], [0.45, 0.16], [0.47, 0.12], [0.47, -0.3], [0.4, -0.34], [0, -0.34]], 96);
+    // 只留背面弧牆，入口與兩個出口都要讓珠子通過
+    const tp = table.getAttribute('position');
+    for (let i = 0; i < tp.count; i++) {
+      if (tp.getY(i) > 0 && tp.getZ(i) > -Math.abs(tp.getX(i)) * 1.05) tp.setY(i, 0);
+    }
+    table.computeVertexNormals();
+    this.add(this.walnut, table, { at: [SWITCH_POS.x, floor, SWITCH_POS.z] });
     // 參考影片二的三角撥片：轉角在外側，兩個方向擋住不走的那一邊
     this.paddle = new THREE.Group();
     const tri = new THREE.Shape();
@@ -555,7 +558,7 @@ export class MarbleScene {
   }
 }
 
-const GROOVE_DROP = 0.24;
+const GROOVE_DROP = 0.26;
 
 function pinGeometry(r: number, len: number): THREE.BufferGeometry {
   const g = lathe(

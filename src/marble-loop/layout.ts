@@ -188,6 +188,11 @@ function coil(
   return out;
 }
 
+/** 碟洞正下方的接珠口：以半圓由中心切入螺旋，珠子可垂直落下而不撞洞壁 */
+function catcher(c: P2, r: number, y0: number, y1: number): V3[] {
+  return coil([c[0] - r / 2, c[1]], 0, 0.5, r / 2, r / 2, y0, y1);
+}
+
 export interface BowlSpec {
   id: BowlId;
   x: number;
@@ -230,14 +235,15 @@ const D: P2 = [BOWLS.dish.x, BOWLS.dish.z];
 export const RAILS: Record<RailId, Rail> = {
   spiral: new Rail(
     'spiral',
-    [...coil(F, Math.PI, 3, 0.55, 0.55, 4.4, 2.4), ...coil(F, Math.PI, 2.5, 0.55, 2.0, 2.4, 1.5).slice(1)],
+    [...catcher(F, 0.55, 4.2, 4.1), ...coil(F, Math.PI, 3, 0.55, 0.55, 4.1, 2.4).slice(1), ...coil(F, Math.PI, 2.5, 0.55, 2.0, 2.4, 1.5).slice(1)],
     0.29
   ),
   tower: new Rail(
     'tower',
     [
-      ...coil(D, Math.PI, 3.5, 0.55, 0.55, 4.08, 2.0),
-      ...carved([[-0.45, 0.2], [-0.45, 1.3], [0.2, 1.3], [0.2, 2.4]], 0.32, 2.0, 1.12).slice(1),
+      ...catcher(D, 0.55, 3.92, 3.84),
+      ...coil(D, Math.PI, 3.5, 0.55, 0.55, 3.84, 2.0).slice(1),
+      ...carved([[-0.45, 0.2], [-0.45, 1.3], [0.2, 1.3], [0.2, 2.4]], 0.32, 2.0, 1.29).slice(1),
     ],
     0.29
   ),
@@ -272,12 +278,13 @@ export const RAILS: Record<RailId, Rail> = {
   ),
   toFunnel: new Rail(
     'toFunnel',
-    carved([[-0.1, -2.9], [1.2, -2.9], [1.9, -1.95], [2.4, -1.95]], 0.6, 5.75, 5.44),
+    // 轉盤範圍內接近水平，離開後才開始下坡
+    [...carved([[-0.1, -2.9], [0.77, -2.9]], 0.1, 5.75, 5.71), ...carved([[0.77, -2.9], [1.2, -2.9], [1.9, -1.95], [2.4, -1.95]], 0.6, 5.71, 5.44).slice(1)],
     0.33
   ),
   toDish: new Rail(
     'toDish',
-    carved([[-0.1, -2.9], [0.27, -2.9], [0.27, -1.5], [-0.1, -1.0], [-0.1, 0.2]], 0.4, 5.75, 4.75),
+    [...carved([[-0.1, -2.9], [0.27, -2.9], [0.27, -2.4]], 0.25, 5.75, 5.71), ...carved([[0.27, -2.4], [0.27, -1.5], [-0.1, -1.0], [-0.1, 0.2]], 0.4, 5.71, 4.75).slice(1)],
     0.33
   ),
 };
