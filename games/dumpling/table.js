@@ -1,5 +1,6 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { judge, cursor } from "./timing.js";
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 0.1, 80);
 const renderer = new T.WebGLRenderer({ antialias: true });
@@ -14,6 +15,7 @@ function resize() {
   camera.lookAt(0, 0.45, -0.55);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   renderer.setSize(innerWidth, innerHeight);
+  renderer.render(scene, camera);
 }
 onresize = resize;
 resize();
@@ -222,8 +224,8 @@ function fold(m, s, f) {
       pos.setXYZ(
         j * (N + 1) + i,
         1.58 * u * (1 - f) + x * f,
-        0.03 + y * f,
-        1.58 * v * (1 - f) + z * f,
+        0.03 + y * f * (s.height ?? 1),
+        1.58 * v * (1 - f) + z * f * (s.fullness ?? 1),
       );
     }
   pos.needsUpdate = true;
@@ -259,7 +261,9 @@ let total = 5,
   paused = false,
   speed = 1;
 function begin() {
-  state = sample(total + 1);
+  work.visible = true;
+  hands.forEach((hand) => (hand.visible = true));
+  state = sample(total + 1 + (run?.piece ?? 0));
   const [name, dough, meat] = state.recipe;
   skin.material.color.set(dough);
   core.material.color.set(meat);
@@ -270,7 +274,6 @@ function begin() {
   document.querySelector("#dish").textContent =
     name + (state.round ? "・福袋" : "・月牙") + "　" + (total - 4) + " 顆";
 }
-begin();
 const hands = [-1, 1].map((sign) => {
   const p = put(scene, new T.Group());
   p.scale.x = sign;
@@ -300,7 +303,7 @@ function frame(t) {
   const lift = step(0.7, 0.88),
     release = step(0.87, 0.98),
     f = step(0.26, 0.67);
-  const target = slots[slot];
+
   const x = ((slot % 4) - 1.5) * 2.24 * lift,
     z = 1 + ((slot < 4 ? -4.26 : -2.84) - 1) * lift;
   const y =
@@ -318,7 +321,11 @@ function frame(t) {
     -0.75 * pickup,
   );
   skin.rotation.y = -work.rotation.y * pickup;
-  fold(skin, state, f);
+  if (skin.userData.lastFold !== f || skin.userData.state !== state) {
+    fold(skin, state, f);
+    skin.userData.lastFold = f;
+    skin.userData.state = state;
+  }
   stuffing.position.set(
     -4.9 * (1 - step(0.04, 0.24)),
     1.55 * (1 - step(0.14, 0.27)) + 0.07,
@@ -345,19 +352,160 @@ function frame(t) {
     slot === 7 ? 14 * step(0.9, 1) : slot === 0 ? -14 * (1 - step(0, 0.16)) : 0;
   if (slot === 7 && t > 0.9) work.position.x += tray.position.x;
 }
+
+const $ = (id) => document.getElementById(id);
+const actions = ["放餡", "捏褶", "封口"];
+const stops = [0.215, 0.38, 0.55];
+let run = null;
+const recordKey = "dumpling.best.v1";
+function start() {
+  run = { piece: 1, stage: 0, score: 0, chain: 0, waiting: false, done: false };
+  document.body.classList.add("playing");
+  $("panel").hidden = false;
+  $("rail").hidden = false;
+  $("result").textContent = "白線進入金色區時點按，或按空白鍵";
+  paused = false;
+  $("pause").textContent = "暫停";
+  slots.forEach((m) => (m.visible = false));
+  slot = 0;
+  time = 0;
+  begin();
+  updateScore();
+  $("tap").disabled = true;
+  $("tap").textContent = "取皮中…";
+  $("play").blur();
+}
+function updateScore() {
+  $("score").textContent = run.score + " 分　" + run.chain + " 連擊";
+  $("dish").textContent =
+    state.recipe[0] +
+    (state.round ? "・福袋" : "・月牙") +
+    "　" +
+    run.piece +
+    " / 4";
+}
+function finish() {
+  run.done = true;
+  seat(slot, state);
+  slot++;
+  work.visible = false;
+  hands.forEach((hand) => (hand.visible = false));
+  let best = run.score;
+  try {
+    best = Math.max(best, Number(localStorage.getItem(recordKey)) || 0);
+    localStorage.setItem(recordKey, String(best));
+  } catch {}
+  $("score").textContent = "出餐！ " + run.score + " / 1200 分";
+  $("result").textContent = "個人最佳 " + best + " 分";
+  $("tap").textContent = "再包一盤";
+  $("tap").disabled = false;
+  $("rail").hidden = true;
+}
+function advance(dt) {
+  if (run.done) return;
+  if (!run.waiting) {
+    time += dt / 3.5;
+    if (run.stage < stops.length && time >= stops[run.stage]) {
+      time = stops[run.stage];
+      run.waiting = true;
+      run.elapsed = 0;
+      run.center = 0.32 + 0.36 * R();
+      $("zone").style.left = run.center * 100 + "%";
+      $("tap").disabled = false;
+      $("tap").textContent =
+        actions[run.stage] + "　·　" + (run.stage + 1) + " / 3";
+    } else return;
+  }
+  run.elapsed += dt;
+  run.position = cursor(run.elapsed, run.piece);
+  $("needle").style.left = run.position * 100 + "%";
+}
+function tap() {
+  if (!run) return;
+  if (run.done) return start();
+  if (!run.waiting) return;
+  const points = judge(run.position, run.center);
+  run.chain = points >= 70 ? run.chain + 1 : 0;
+  run.score += points;
+  const quality = points / 100;
+  if (run.stage === 0) state.fullness = 0.68 + 0.38 * quality;
+  if (run.stage === 1) state.count = Math.round(5 + 8 * quality);
+  if (run.stage === 2) state.height = 0.75 + 0.29 * quality;
+  skin.userData.lastFold = null;
+  $("result").textContent =
+    actions[run.stage] +
+    (points === 100
+      ? " 完美！"
+      : points === 70
+        ? " 漂亮！"
+        : run.position < run.center
+          ? " 偏左"
+          : " 偏右") +
+    "　+" +
+    points;
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    $("result").animate(
+      [{ transform: "scale(1.18)", color: "white" }, { transform: "scale(1)" }],
+      { duration: 360 },
+    );
+    $("rail").animate(
+      [
+        {
+          boxShadow:
+            "0 0 20px " +
+            (points === 100
+              ? "#ffce41"
+              : points === 70
+                ? "#b9fa86"
+                : "#ff7338"),
+        },
+        { boxShadow: "none" },
+      ],
+      { duration: 440 },
+    );
+  }
+  run.stage++;
+  run.waiting = false;
+  $("tap").disabled = true;
+  $("tap").textContent =
+    run.stage === 3 ? "裝盤中…" : "準備" + actions[run.stage];
+  updateScore();
+}
+$("tap").onclick = tap;
+$("play").onclick = start;
+$("exit").onclick = () => {
+  run = null;
+  document.body.classList.remove("playing");
+  $("panel").hidden = true;
+  time = 0;
+  begin();
+};
+begin();
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.08);
-  if (!paused) time += (dt * speed) / state.duration;
+  if (paused || run?.done) return;
+  if (run) advance(dt);
+  else time += (dt * speed) / state.duration;
+  if (run && !run.done && time >= 0.98 && run.piece === 4) {
+    time = 0.98;
+    finish();
+  }
   if (time >= 1) {
     seat(slot, state);
     slot = (slot + 1) % 8;
     if (!slot) slots.forEach((m) => (m.visible = false));
-    total++;
+    if (!run) total++;
+    else run.piece++;
     time %= 1;
     begin();
+    if (run) {
+      run.stage = 0;
+      updateScore();
+      $("tap").textContent = "取皮中…";
+    }
   }
-  frame(time);
+  if (!run?.done) frame(time);
   renderer.render(scene, camera);
 });
 document.querySelector("#pause").onclick = (e) => {
@@ -371,10 +519,17 @@ document.querySelector("#speed").onclick = (e) => {
 const toggle = () => document.body.classList.toggle("clean");
 document.querySelector("#hide").onclick = toggle;
 ondblclick = (e) => {
-  if (e.target === renderer.domElement) toggle();
+  if (!run && e.target === renderer.domElement) toggle();
 };
 onkeydown = (e) => {
+  if (run) {
+    if (e.code === "Space" && e.target !== $("exit")) {
+      e.preventDefault();
+      if (!e.repeat) tap();
+    }
+    if (e.key === "Escape") $("exit").click();
+    return;
+  }
   if (e.key.toLowerCase() === "h") toggle();
 };
 if (new URLSearchParams(location.search).get("clean") === "1") toggle();
-

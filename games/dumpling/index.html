@@ -53,6 +53,130 @@
     .clean footer {
       display: none;
     }
+
+    #play,
+    #tap {
+      background: #b43719;
+      font-weight: bold;
+      border: 1px solid #ffc580;
+    }
+    #play {
+      position: fixed;
+      right: 4%;
+      bottom: 5%;
+      font-size: 16px;
+    }
+    #panel {
+      position: fixed;
+      bottom: 4%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(410px, 94vw);
+      background: #2e180ff2;
+      box-shadow: 0 8px 32px #39150766;
+      border: 1px solid #ffd59988;
+      border-radius: 20px;
+      padding: 14px 18px;
+      box-sizing: border-box;
+    }
+    #line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: bold;
+    }
+    #exit {
+      background: none;
+      padding: 5px 10px;
+    }
+    #rail {
+      position: relative;
+      height: 14px;
+      background: #975739;
+      border-radius: 12px;
+      margin: 16px 0;
+    }
+    #zone,
+    #needle {
+      position: absolute;
+      transform: translateX(-50%);
+      height: 100%;
+      border-radius: 8px;
+    }
+    #zone {
+      width: 28%;
+      background: linear-gradient(
+        90deg,
+        #aac66d 29%,
+        #ffd058 29% 71%,
+        #aac66d 71%
+      );
+    }
+    #needle {
+      height: 26px;
+      width: 5px;
+      top: -6px;
+      background: white;
+      box-shadow: 0 0 4px #361504;
+    }
+    #tap {
+      width: 100%;
+      font-size: 17px;
+      touch-action: manipulation;
+    }
+    #tap:disabled {
+      background: #594235;
+      color: #ffdfae;
+    }
+    #result {
+      font-size: 14px;
+      text-align: center;
+      color: #ffdb94;
+      margin: 9px 0 0;
+    }
+    .clean #play,
+    .playing footer,
+    .playing #play,
+    .playing b {
+      display: none;
+    }
+    @media (max-width: 570px) {
+      #play {
+        bottom: 13%;
+        left: 4%;
+        right: auto;
+      }
+      footer {
+        gap: 6px;
+      }
+      button {
+        padding: 10px 13px;
+      }
+    }
+    @media (max-height: 520px) {
+      #panel {
+        bottom: 2%;
+        padding: 6px 14px;
+        width: 330px;
+      }
+      #rail {
+        margin: 9px 0;
+      }
+      #tap {
+        padding: 5px;
+      }
+      #result {
+        margin: 3px 0;
+      }
+      #play {
+        left: auto;
+        right: 3%;
+        bottom: 5%;
+      }
+      header {
+        top: 2%;
+      }
+    }
   </style>
   <header>
     <b>手作</b>
@@ -65,5 +189,17 @@
     <button id="pause">暫停</button><button id="speed">1×</button
     ><button id="hide">淨畫面 H</button>
   </footer>
+  <button id="play">挑戰包四顆 ▶</button>
+  <section id="panel" hidden>
+    <div id="line">
+      <span id="score"></span><button id="exit">回到自動</button>
+    </div>
+    <div id="rail">
+      <div id="zone"></div>
+      <div id="needle"></div>
+    </div>
+    <button id="tap"></button>
+    <div id="result" role="status"></div>
+  </section>
   <script type="module" src="./table.js"></script>
 </html>

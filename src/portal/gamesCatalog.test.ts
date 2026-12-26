@@ -81,3 +81,9 @@ describe('Portal game catalog', () => {
     expect(soon.filter((g) => g.size === 'wide').length * 6).toBe(12);
   });
 });
+
+it('keeps localized dumpling instructions readable after encoding changes', () => {
+  const game = PORTAL_GAMES.find(entry => entry.id === 'dumpling');
+  expect(game?.copy['zh-TW'].title).toBe('日日餃子');
+  expect(JSON.stringify(game?.copy)).not.toMatch(/\?{2,}|\uFFFD/);
+});
