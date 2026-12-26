@@ -1,3 +1,4 @@
+import { flavors } from './flavors';
 import { Resolution } from './quality';
 import { SIZE } from './sand';
 import * as T from 'three';
@@ -54,7 +55,12 @@ export function studio(host: HTMLElement, onResize: () => void) {
   geo.setAttribute('slope', slope);
   const attr = new T.BufferAttribute(xyz, 3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('position', attr);
+  const tint = new T.BufferAttribute(new Uint8Array(SIZE * SIZE), 1).setUsage(T.DynamicDrawUsage);
+  geo.setAttribute('tint', tint);
   const uniforms = {
+    colors: { value: flavors.map((f) => new T.Color(f[1])) },
+    accents: { value: flavors.map((f) => new T.Color(f[2])) },
+    specks: { value: flavors.map((f) => f[3]) },
     scale: { value: 1 },
     base: { value: new T.Color() },
     seed: { value: 0 },
@@ -87,6 +93,11 @@ export function studio(host: HTMLElement, onResize: () => void) {
       depthWrite: false,
       depthTest: false,
       vertexShader: `
+ attribute float tint;
+ uniform vec3 colors[${flavors.length}],accents[${flavors.length}];
+ uniform float specks[${flavors.length}];
+ uniform vec3 base,accent; uniform float fleck;
+ varying vec3 crystal;
  attribute vec2 slope; uniform float scale,seed;
  varying float grain;
  varying float light;
@@ -98,6 +109,10 @@ export function studio(host: HTMLElement, onResize: () => void) {
  void main(){
  vec2 p=position.xy;
  grain=rand(p);
+ if(tint>0.5){
+    int i=int(tint)-1;
+    crystal=mix(colors[i],accents[i],smoothstep(specks[i],1.,grain));
+ }else crystal=mix(base,accent,smoothstep(fleck,1.,grain));
  float h=position.z;
  vec3 normal=normalize(vec3(-slope,1.));
  float diffuse=max(0.,dot(normal,normalize(vec3(-.55,-.7,1.))));
@@ -109,7 +124,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
  gl_PointSize=scale*${shadow ? '(3.2+min(h,20.)*.5)' : '(1.65+grain*.64)'};
  }`,
       fragmentShader: `
- uniform vec3 base,accent; uniform float fleck;
+ varying vec3 crystal;
  varying float grain,light;
  void main(){
  vec2 p=gl_PointCoord*2.-1.;
@@ -124,7 +139,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
  float glint=pow(max(0.,dot(facet,normalize(vec3(-.36,-.4,1.)))),18.);
  float rim=.85+.15*crown;
  float shine=glint*(.05+grain*grain*.42)*light;
- vec3 color=mix(base,accent,smoothstep(fleck,1.,grain))*(.60+grain*.70)*light*rim*(1.-.23*(p.y+p.x));
+ vec3 color=crystal*(.60+grain*.70)*light*rim*(1.-.23*(p.y+p.x));
  gl_FragColor=vec4(color+vec3(shine),1.);
  #include <colorspace_fragment>
  `
@@ -159,7 +174,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
       uniforms.base.value.set(color);
       uniforms.seed.value = Math.random();
     },
-    draw(h: Float32Array, pose?: BladePose) {
+    draw(h: Float32Array, pose?: BladePose, paint?: { tints: Uint8Array; tint: number }) {
       const {
         x,
         y,
@@ -207,6 +222,7 @@ export function studio(host: HTMLElement, onResize: () => void) {
           centers.array[ns++] = SIZE - b;
           centers.array[ns++] = Math.min(z, 30);
         }
+        tint.array[n / 3] = paint ? (z > h[i] ? paint.tint : paint.tints[i]) : 0;
         xyz[n++] = a;
         xyz[n++] = SIZE - b;
         xyz[n++] = Math.min(z, 30);
@@ -215,6 +231,9 @@ export function studio(host: HTMLElement, onResize: () => void) {
       if (ns) centers.addUpdateRange(0, ns);
       centers.needsUpdate = true;
       shadowGeo.setDrawRange(0, ns / 3);
+      tint.clearUpdateRanges();
+      if (n) tint.addUpdateRange(0, n / 3);
+      tint.needsUpdate = true;
       slope.clearUpdateRanges();
       if (n) slope.addUpdateRange(0, (n / 3) * 2);
       slope.needsUpdate = true;

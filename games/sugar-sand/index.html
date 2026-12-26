@@ -484,6 +484,7 @@
     }
   </style>
   <link href="./book.css" rel="stylesheet" />
+  <link href="./sketch.css" rel="stylesheet" />
   <dialog id="book" aria-labelledby="bookTitle">
     <button id="closeBook" aria-label="關閉印譜">✕</button>
     <h2 id="bookTitle">糖砂印譜</h2>
@@ -503,9 +504,10 @@
     </header>
     <div id="modes">
       <button class="active" aria-pressed="true">自動展演</button><button>跟寫挑戰</button
-      ><button>猜字搶答</button>
+      ><button>猜字搶答</button><button>自由創作</button>
     </div>
     <div id="round" hidden><b id="number"></b><strong id="clock"></strong><span id="total"></span></div>
+    <div id="palette" hidden role="group" aria-label="選擇糖砂顏色"></div>
     <nav><button id="page" aria-label="切換字帖" title="切換字帖">›</button></nav>
     <section>
       <svg viewBox="0 0 500 500" aria-hidden="true"></svg>
@@ -514,6 +516,17 @@
       <aside>拖曳撥砂 · 點兩下切換全景</aside>
     </section>
     <div id="review"><output aria-live="polite"></output><button id="retry" hidden></button></div>
+    <div id="tools" hidden>
+      <select id="examples" aria-label="載入甜點範本">
+        <option disabled value="" selected>甜點範本</option>
+      </select>
+      <select id="brush" aria-label="筆畫粗細">
+        <option value="4">細筆</option>
+        <option value="8" selected>中筆</option>
+        <option value="13">粗筆</option>
+      </select>
+      <button id="undo">復原</button><button id="redo">重做</button>
+    </div>
     <footer>
       <select id="taste" aria-label="口味"></select
       ><select id="speed" aria-label="速度">

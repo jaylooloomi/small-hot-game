@@ -1,4 +1,4 @@
-﻿export function personalBest(id: string, value: number) {
+export function personalBest(id: string, value: number) {
   try {
     const key = 'sugar-sand:best:' + id;
     const best = Math.max(value, Number(localStorage.getItem(key)) || 0);
@@ -32,7 +32,7 @@ export function saveCard(
   board: HTMLCanvasElement,
   name: string,
   flavor: string,
-  score: number,
+  score: number | null,
   grade: string,
 ) {
   const card = document.createElement('canvas');
@@ -66,9 +66,9 @@ export function saveCard(
   ctx.font = 'bold 36px system-ui';
   ctx.fillText('「' + name + '」  ' + flavor, 82, 1190);
   ctx.textAlign = 'right';
-  ctx.fillText(score + ' 分', 982, 1190);
+  ctx.fillText(score === null ? '手繪作品' : score + ' 分', 982, 1190);
   const link = document.createElement('a');
-  link.download = '糖砂書房-' + name + '-' + score + '.png';
+  link.download = '糖砂書房-' + name + (score === null ? '' : '-' + score) + '.png';
   link.href = card.toDataURL();
   link.click();
 }

@@ -1,3 +1,7 @@
+import { afterDragTap } from './tap';
+import { menu, recipe } from './recipes';
+import { Sketch } from './sketch';
+import { flavors } from './flavors';
 import { showBook } from './bookDialog';
 import { Book, Practice, grade, thumbnail } from './book';
 import { quiz, readSeed, quizLink, quizFrame, count, seconds } from './quiz';
@@ -27,14 +31,6 @@ const view = studio(el('section'), () => {
     settle = 24;
   }),
   sand = new Sand();
-const flavors: [string, string, string, number][] = [
-  ['焦糖脆糖', '#ed9626', '#fff7ad', 0.93],
-  ['草莓奶霜', '#f26687', '#fff3e0', 0.78],
-  ['抹茶拿鐵', '#83aa41', '#ffffbf', 0.88],
-  ['黑糖可可', '#874126', '#d9863c', 0.82],
-  ['芋泥牛奶', '#b58ae5', '#fcf1dc', 0.77],
-  ['海鹽蘇打', '#40bbcf', '#d6fffd', 0.87],
-];
 const taste = el<HTMLSelectElement>('#taste'),
   speed = el<HTMLSelectElement>('#speed');
 const run = new GuessRun(),
@@ -53,7 +49,7 @@ const dialog = el<HTMLDialogElement>('#book');
 const retry = el<HTMLButtonElement>('#retry');
 let practice = new Practice();
 const modes = [...document.querySelectorAll('#modes button')];
-type Mode = 'show' | 'trace' | 'guess';
+type Mode = 'show' | 'trace' | 'guess' | 'draw' | 'loop';
 let mode: Mode = 'show',
   choice = 0,
   round = 0,
@@ -148,7 +144,116 @@ function answer(label: string) {
     b.classList.toggle('active', b.textContent === name);
   });
 }
+const sketch = new Sketch();
+let sweets = false;
+function showSweets() {
+  sweets = true;
+  lap = 0;
+  mode = 'loop';
+  start();
+}
+const palette = el<HTMLElement>('#palette');
+const undo = el<HTMLButtonElement>('#undo');
+const redo = el<HTMLButtonElement>('#redo');
+const brush = el<HTMLSelectElement>('#brush');
+const ink = new Map<Sample, number>();
+let selected = 0,
+  lap = 0;
+const swatches = flavors.map(([title, base, accent], i) => {
+  const b = document.createElement('button');
+  b.title = title;
+  b.setAttribute('aria-label', title);
+  b.style.setProperty('--base', base);
+  b.style.setProperty('--accent', accent);
+  b.onclick = () => {
+    selected = i;
+    drawStatus();
+  };
+  palette.append(b);
+  return b;
+});
+function drawStatus() {
+  const empty = !sketch.lines.length;
+  swatches.forEach((b, i) => b.setAttribute('aria-pressed', String(i === selected)));
+  document.body.style.setProperty('--sugar', flavors[selected][1]);
+  undo.disabled = !sketch.canUndo;
+  redo.disabled = !sketch.canRedo;
+  again.disabled = play.disabled = save.disabled = empty;
+  hint.textContent = empty ? '在盤上寫字或畫圖，點一下就能落砂' : '';
+  output.textContent = sketch.full
+    ? '砂盤已滿 · 可復原或循環展演'
+    : flavors[selected][0] + ' · ' + sketch.lines.length + ' 筆 · 本頁暫存';
+}
+const examples = el<HTMLSelectElement>('#examples');
+menu.forEach((name, i) => examples.add(new Option(name, String(i))));
+examples.add(new Option('甜點輪播', '-1'));
+examples.onchange = () => {
+  const index = Number(examples.value);
+  examples.value = '';
+  if (sketch.active || mode !== 'draw') return;
+  if (index === -1) {
+    showSweets();
+    return;
+  }
+  sketch.commit(recipe(index));
+  sketch.redraw(sand);
+  settle = 24;
+  drawStatus();
+};
+function historyEdit(action: 'undo' | 'redo' | 'clear') {
+  if (mode !== 'draw' || sketch.active) return;
+  sketch[action]();
+  sketch.redraw(sand);
+  settle = 24;
+  drawStatus();
+}
+undo.onclick = () => historyEdit('undo');
+redo.onclick = () => historyEdit('redo');
+function setupDrawing() {
+  const edit = mode === 'draw';
+  palette.hidden = !edit;
+  el<HTMLElement>('#tools').hidden = !edit;
+  speed.hidden = edit;
+  taste.hidden = true;
+  again.textContent = edit ? '清盤' : '回畫盤';
+  save.hidden = !edit;
+  play.hidden = false;
+  if (edit) {
+    sketch.redraw(sand);
+    play.textContent = '循環展演';
+    save.onclick = () => {
+      view.draw(sand.height, undefined, sand);
+      saveCard(view.canvas, '自由創作', sketch.lines.length + ' 筆', null, '手作');
+    };
+    drawStatus();
+  } else {
+    lap++;
+    play.textContent = '暫停';
+    const source = sweets ? new Sketch() : sketch;
+    const dessert = (lap - 1) % menu.length;
+    if (sweets) source.commit(recipe(dessert));
+    strokes = source.playback();
+    path = animate(strokes);
+    starts.clear();
+    strokes.forEach((stroke, i) => {
+      starts.set(stroke[0], stroke);
+      ink.set(stroke[0], source.lines[i].tint);
+    });
+    output.textContent =
+      (sweets ? menu[dessert] : '我的作品') + ' · 第 ' + lap + ' 回 · ' + strokes.length + ' 筆';
+    hint.textContent = '';
+  }
+}
 function start() {
+  sketch.finish();
+  ink.clear();
+  trace = undefined;
+  play.disabled = again.disabled = save.disabled = false;
+  const custom = mode === 'draw' || mode === 'loop';
+  el<HTMLElement>('nav').hidden = custom;
+  palette.hidden = el<HTMLElement>('#tools').hidden = true;
+  document.body.classList.toggle('drawing', custom);
+
   settle = 24;
   pointer = undefined;
   sweeping = false;
@@ -175,6 +280,10 @@ function start() {
   timer.hidden = !guessing;
   timer.style.transform = 'scaleX(1)';
   document.body.classList.toggle('writing', writing);
+  if (custom) {
+    setupDrawing();
+    return;
+  }
   if (writing && choice < 0) choice = round % names.length;
   buttons[0].id = writing ? 'bookLink' : '';
   buttons[0].textContent = writing ? '印譜' : '輪播';
@@ -288,38 +397,7 @@ function rebuild(omit = -1) {
   });
   settle = 24;
 }
-// Chromium may suppress the synthetic click immediately after a canvas drag.
-// Handle a stationary tap once, preserving native mouse and keyboard clicks.
-let touchStart: Touch | undefined;
-retry.addEventListener(
-  'touchstart',
-  (e) => {
-    touchStart = e.touches.length === 1 ? e.touches[0] : undefined;
-  },
-  { passive: true },
-);
-retry.addEventListener('touchcancel', () => {
-  touchStart = undefined;
-});
-retry.addEventListener(
-  'touchend',
-  (e) => {
-    const first = touchStart,
-      last = e.changedTouches[0];
-    touchStart = undefined;
-    if (!e.cancelable) return;
-    e.preventDefault();
-    if (
-      first &&
-      last &&
-      first.identifier === last.identifier &&
-      Math.hypot(first.clientX - last.clientX, first.clientY - last.clientY) < 10 &&
-      document.elementFromPoint(last.clientX, last.clientY) === retry
-    )
-      retry.click();
-  },
-  { passive: false },
-);
+for (const button of [...swatches, undo, redo, again, save, play, retry]) afterDragTap(button);
 retry.onclick = () => {
   strokeIndex = practice.weakest;
   practice.retry = true;
@@ -370,7 +448,7 @@ function finishStroke() {
 }
 modes.forEach((b, i) =>
   b.addEventListener('click', () => {
-    mode = (['show', 'trace', 'guess'] as const)[i];
+    mode = (['show', 'trace', 'guess', 'draw'] as const)[i];
     modes.forEach((m) => {
       m.classList.toggle('active', b === m);
       m.setAttribute('aria-pressed', String(b === m));
@@ -394,6 +472,15 @@ taste.onchange = () => {
   start();
 };
 again.onclick = () => {
+  if (mode === 'draw') {
+    historyEdit('clear');
+    return;
+  }
+  if (mode === 'loop') {
+    mode = 'draw';
+    start();
+    return;
+  }
   round++;
   if (mode === 'guess') {
     run.reset();
@@ -402,6 +489,14 @@ again.onclick = () => {
   start();
 };
 play.onclick = () => {
+  if (mode === 'draw') {
+    if (!sketch.lines.length || sketch.active) return;
+    sweets = false;
+    lap = 0;
+    mode = 'loop';
+    start();
+    return;
+  }
   if (mode === 'trace') {
     choice = names.indexOf(book.suggest(name));
     round++;
@@ -433,6 +528,11 @@ view.canvas.ondblclick = () => {
 };
 window.onkeydown = (e) => {
   if (dialog.open) return;
+  if (mode === 'draw' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    historyEdit(e.shiftKey ? 'redo' : 'undo');
+    return;
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (e.key.toLowerCase() === 'h' || (e.key === 'Escape' && document.body.classList.contains('clean')))
     toggle();
@@ -450,7 +550,12 @@ const position = (e: PointerEvent) => ({
   y: (e.offsetY * SIZE) / view.canvas.clientHeight,
 });
 view.canvas.onpointerdown = (e) => {
-  if (pointer !== undefined || sweeping) return;
+  if (pointer !== undefined || sweeping || mode === 'loop') return;
+  if (mode === 'draw') {
+    if (sketch.full) return;
+    sketch.begin(sand, position(e), +brush.value, selected + 1);
+    hint.textContent = '';
+  }
   if (trace && !trace.begin(position(e))) {
     hint.textContent = '從紅點開始，按住再拖曳';
     return;
@@ -460,8 +565,21 @@ view.canvas.onpointerdown = (e) => {
   pointer = e.pointerId;
   view.canvas.setPointerCapture(pointer);
 };
+view.canvas.onpointerup = (e) => {
+  if (mode === 'draw' && pointer === e.pointerId) {
+    sketch.move(sand, position(e));
+    sketch.finish();
+    drawStatus();
+    pointer = undefined;
+    settle = 24;
+  }
+};
 view.canvas.onlostpointercapture = (e) => {
   if (pointer === e.pointerId) {
+    if (mode === 'draw') {
+      sketch.finish();
+      drawStatus();
+    }
     pointer = undefined;
     settle = 24;
   }
@@ -471,6 +589,10 @@ view.canvas.onpointermove = (e) => {
   settle = 24;
   sound.scrape(0.7);
   const p = position(e);
+  if (mode === 'draw') {
+    sketch.move(sand, p);
+    return;
+  }
   if (mode === 'trace') {
     if (!trace) return;
 
@@ -511,6 +633,10 @@ view.canvas.addEventListener('webglcontextrestored', () => {
 document.addEventListener('visibilitychange', () => {
   view.idle();
   settle = 24;
+  if (mode === 'draw') {
+    sketch.finish();
+    drawStatus();
+  }
   pointer = undefined;
   last = performance.now();
 });
@@ -518,13 +644,31 @@ function frame(now: number) {
   const activeSeconds = Math.max(0, (now - last) / 1000);
   const delta = Math.min(0.1, activeSeconds);
   last = now;
-  if (document.hidden || lost || ((mode === 'trace' || paused) && settle <= 0)) {
+  if (document.hidden || lost || ((mode === 'trace' || mode === 'draw' || paused) && settle <= 0)) {
     view.idle();
     requestAnimationFrame(frame);
     return;
   }
   if (settle > 0) settle--;
-  if (mode === 'trace') {
+  if (mode === 'draw') {
+    sand.relax();
+    const tip = sketch.active?.samples.at(-1);
+    view.draw(
+      sand.height,
+      tip
+        ? {
+            x: tip.x,
+            y: tip.y,
+            radius: sand.mound,
+            visible: true,
+            angle: sand.angle,
+            lean: sand.lean,
+            travel: sand.travel,
+          }
+        : undefined,
+      sand,
+    );
+  } else if (mode === 'trace') {
     sand.relax();
     view.draw(
       sand.height,
@@ -552,7 +696,7 @@ function frame(now: number) {
     for (let i = prev; i < Math.min(path.length, index); i++) {
       const p = path[i],
         stroke = starts.get(p);
-      if (stroke) sand.refill(stroke);
+      if (stroke) sand.refill(stroke, ink.get(p));
       else if (p.r > 0) sand.drag(p, path[i - 1]);
     }
     const p = path[Math.max(0, Math.min(index - 1, path.length - 1))];
@@ -598,19 +742,23 @@ function frame(now: number) {
     const t = Math.min(1, Math.max(0, exitTime / 0.48));
     const retreat = t * t * (3 - 2 * t);
     const lift = p.lift ?? Math.min(1, t * 4);
-    view.draw(sand.height, {
-      x: p.x + retreat * (SIZE + 30 - p.x),
-      y: sweep ? blade : p.y + retreat * 55,
-      radius: after < 0 && p.r > 0 ? sand.mound : 0,
-      angle: sand.angle - 0.09 * lift,
-      sweep,
-      visible: t < 1 || sweep,
-      lean: sand.lean,
-      travel: sand.travel,
-      lift: sweep ? 0 : lift,
-    });
+    view.draw(
+      sand.height,
+      {
+        x: p.x + retreat * (SIZE + 30 - p.x),
+        y: sweep ? blade : p.y + retreat * 55,
+        radius: after < 0 && p.r > 0 ? sand.mound : 0,
+        angle: sand.angle - 0.09 * lift,
+        sweep,
+        visible: t < 1 || sweep,
+        lean: sand.lean,
+        travel: sand.travel,
+        lift: sweep ? 0 : lift,
+      },
+      mode === 'loop' ? sand : undefined,
+    );
     if (blade === SIZE) {
-      round++;
+      if (mode !== 'loop') round++;
       if (guessing) {
         if (final) newSet();
         else question++;
@@ -622,6 +770,9 @@ function frame(now: number) {
 }
 if (requested !== undefined || params.get('mode') === 'guess') {
   (modes[2] as HTMLButtonElement).click();
+} else if (params.get('mode') === 'sweets' || params.get('mode') === 'draw') {
+  (modes[3] as HTMLButtonElement).click();
+  if (params.get('mode') === 'sweets') showSweets();
 } else start();
 if (params.get('clean') === '1') toggle();
 requestAnimationFrame(frame);

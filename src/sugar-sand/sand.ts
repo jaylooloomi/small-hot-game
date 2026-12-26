@@ -6,6 +6,10 @@ const repose = 1.22;
 export class Sand {
   height = new Float32Array(N * N);
   // Loose sugar carried against the short edge, measured in grid-column volume.
+  // Zero uses the board-wide flavor. Positive indices select a flavor
+  // for the exposed surface of each column in a multicolor drawing.
+  tints = new Uint8Array(N * N);
+  tint = 0;
   load = 0;
   // The hand stays at the right of the board. The wrist follows the local
   // stroke tangent, with damping measured by distance rather than frame count.
@@ -14,7 +18,23 @@ export class Sand {
   travel = 0;
   private swept = 0;
 
-  refill(stroke: Sample[]) {
+  refill(stroke: Sample[], tint = 0) {
+    this.tint = tint;
+    if (tint && stroke.length) {
+      const p = stroke[0];
+      const radius = Math.ceil(p.r);
+      for (let j = -radius; j <= radius; j++)
+        for (let i = -radius; i <= radius; i++) {
+          const x = Math.round(p.x) + i,
+            y = Math.round(p.y) + j;
+          if (x < 0 || x >= N || y < 0 || y >= N) continue;
+          const k = y * N + x;
+          const z = p.r - Math.hypot(i, j);
+          if (z <= 0) continue;
+          this.height[k] = Math.max(this.height[k], z);
+          this.tints[k] = tint;
+        }
+    }
     this.load = stroke.reduce((sum, p) => sum + p.r * p.r, 0) * 1.22 + 400;
   }
   get mound() {
@@ -45,6 +65,7 @@ export class Sand {
         Math.max(0, p.r + 1 - this.height[k]),
       );
       this.height[k] += dose;
+      if (this.tint && Math.abs(u) < p.r) this.tints[k] = this.tint;
       this.load -= dose;
     }
   }
@@ -53,6 +74,8 @@ export class Sand {
     this.angle = 0.32;
     this.lean = this.travel = this.swept = 0;
     this.height.fill(0);
+    this.tint = 0;
+    this.tints.fill(0);
   }
   relax() {
     const h = this.height;
@@ -67,6 +90,7 @@ export class Sand {
       }
       const excess = h[i] - h[low] - repose;
       if (excess > 0) {
+        if (this.tint && h[low] < excess * 0.42) this.tints[low] = this.tints[i];
         h[low] += excess * 0.42;
         h[i] -= excess * 0.42;
       }
@@ -97,9 +121,15 @@ export class Sand {
     const h = this.height;
     if (front === this.swept) return;
     for (let x = 0; x < N; x++) {
-      let carried = 0;
+      let carried = 0,
+        pigment = 0,
+        tallest = 0;
       for (let y = this.swept; y < front; y++) {
         const k = y * N + x;
+        if (this.tint && h[k] > tallest) {
+          pigment = this.tints[k];
+          tallest = h[k];
+        }
         carried += h[k];
         h[k] = 0;
       }
@@ -115,7 +145,11 @@ export class Sand {
         peak += (next - peak) / (width + 1);
         width++;
       }
-      for (let j = 0; j < width; j++) h[start + j * N] = peak - j * repose;
+      for (let j = 0; j < width; j++) {
+        const k = start + j * N;
+        if (this.tint && h[k] < (peak - j * repose) * 0.5) this.tints[k] = pigment;
+        h[k] = peak - j * repose;
+      }
     }
     this.swept = front;
   }

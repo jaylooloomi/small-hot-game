@@ -1,0 +1,80 @@
+#palette,
+#tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 14px);
+}
+#palette button {
+  width: clamp(36px, 10vw, 46px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 3px solid #fffdf5;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 27%, var(--accent) 0%, transparent 50%),
+    radial-gradient(#fff6 12%, transparent 20%) 0 0/4px 4px,
+    var(--base);
+  box-shadow:
+    inset -4px -5px 4px #40251230,
+    0 3px 5px #582a1740;
+}
+#palette button[aria-pressed='true'] {
+  outline: 2px solid #632b1d;
+  outline-offset: 2px;
+}
+#palette button:hover {
+  transform: translateY(-2px);
+}
+.clean #tools,
+.clean #palette {
+  display: none;
+}
+.drawing:not(.clean) section {
+  width: min(94vw, 100dvh - 352px, 820px);
+}
+@media (max-width: 440px) {
+  #modes button {
+    padding: 9px 10px;
+    font-size: 14px;
+  }
+  .drawing main {
+    gap: 9px;
+  }
+}
+@media (max-width: 350px) {
+  #modes button {
+    font-size: 13px;
+    padding: 9px 8px;
+  }
+}
+@media (max-height: 670px) {
+  .drawing main {
+    padding: 6px;
+    gap: 6px;
+  }
+  .drawing footer button,
+  #tools :is(button, select) {
+    padding: 6px 10px;
+  }
+  .drawing:not(.clean) section {
+    min-width: min(94vw, 260px);
+    width: min(94vw, 100dvh - 268px);
+  }
+}
+
+#tools {
+  gap: 7px;
+}
+#tools :is(select, button) {
+  padding: 9px 12px;
+}
+@media (max-width: 385px) {
+  #tools :is(select, button) {
+    padding: 8px 7px;
+    font-size: 13px;
+  }
+  #tools {
+    gap: 4px;
+  }
+}
