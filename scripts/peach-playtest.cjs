@@ -141,8 +141,18 @@ async function run() {
     await page.locator('header button').nth(1).tap();
     await page.touchscreen.tap(4, 530);
     assert(await page.isDisabled('#finish'));
+    const glass = () =>
+      page.screenshot({ clip: { x: 105, y: 157, width: 150, height: 280 } });
+    const loose = await glass();
     await drag(130, 130, 130, 320);
+    const half = await glass();
+    assert(!loose.equals(half), 'Blade did not move');
+    assert(half.equals(await glass()), 'Film moved after release');
     await tap('#undo');
+    assert(
+      loose.equals(await glass()),
+      'Undo did not restore the film and bubbles',
+    );
     assert((await page.textContent('#hint')).endsWith(' 0%'));
     for (let i = 0; i < 2; i++) {
       await drag(180, 115, 180, 550);

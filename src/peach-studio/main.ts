@@ -11,13 +11,13 @@ import {
 import { touchesNail } from './design';
 import {
   bladeTilt,
-  bubblePosition,
   layout,
   stickerDeck,
   onSurface,
   pushFilm,
   type Point,
 } from './design';
+import { screenFilm, bubbleCount } from './film';
 import { Foley } from './foley';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -176,6 +176,7 @@ const art = surface(600, 1200, true),
   base = surface(600, 1200, true);
 const sheet = plane(stage, art, 600, 1200, 1);
 const artwork = sheet.material.map!;
+const film = screenFilm(stage, artwork);
 const reduced = surface(300, 600, true);
 artwork.generateMipmaps = false;
 artwork.minFilter = T.LinearFilter;
@@ -507,8 +508,9 @@ function reset() {
   frame.material.color.set(mode === 1 ? '#393548' : p[1]);
   brush.material.color.set(p[1]);
   stage.rotation.z = (Math.random() - 0.5) * 0.22;
-  phone.visible = sheet.visible = mode !== 2;
-  sheet.layers.set(mode === 0 ? 0 : 1);
+  phone.visible = mode !== 2;
+  sheet.visible = mode === 0;
+  film.show(mode === 1);
   hand.visible = mode === 2;
   lenses.visible = mode === 0;
   tools.forEach((t) => (t.visible = false));
@@ -538,13 +540,18 @@ function reset() {
   lacquer.addColorStop(0, p[1]);
   lacquer.addColorStop(0.62, style === 2 ? p[2] : p[1]);
   lacquer.addColorStop(1, style === 0 ? p[4] : p[0]);
-  bubbles = Array.from({ length: 30 }, () => ({
-    x: 45 + random(510),
-    y: 80 + random(1050),
-    r: 6 + random(26),
-    a: random(6),
-    k: 0,
-  }));
+  bubbles = [];
+  for (let i = 0; i < bubbleCount * 5 && bubbles.length < bubbleCount; i++) {
+    const x = 45 + random(510),
+      y = 80 + random(1050),
+      r = 6 + random(26);
+    if (
+      mode === 1 &&
+      bubbles.some((b) => Math.hypot(b.x - x, b.y - y) < b.r + r + 10)
+    )
+      continue;
+    bubbles.push({ x, y, r, a: random(6), k: 0 });
+  }
   if (mode === 1) {
     stamp(base, { x: 300, y: 575, k: deck[0], r: 209, a: -0.1 });
     for (let i = 0; i < 8; i++)
@@ -559,6 +566,16 @@ function reset() {
     base.beginPath();
     base.roundRect(208, 25, 184, 46, 23);
     base.fill();
+  }
+  if (mode === 1) {
+    art.clearRect(0, 0, 600, 1200);
+    art.save();
+    art.beginPath();
+    art.roundRect(0, 0, 600, 1200, 56);
+    art.clip();
+    art.drawImage(base.canvas, 0, 0);
+    art.restore();
+    uploadArtwork();
   }
   total = pieces.length;
   backdrop.drawImage(base.canvas, 0, 0);
@@ -838,7 +855,12 @@ function update() {
     }
     foley.rub(front - lastFront, false);
     tool.rotation.z = -Math.atan(tilt / 300);
-    tool.position.set(0, 650 - front, 130);
+    tool.position.set(0, 650 - front, 58);
+    const visible = film.push(bubbles, front, tilt);
+    if (visible < remaining && front > lastFront) foley.tap(true);
+    remaining = visible;
+    lastFront = front;
+    return;
   } else {
     if (!manual) autoNail(t);
   }
@@ -861,55 +883,6 @@ function update() {
   if (mode === 0) {
     drawCase(art);
     workbench.invalidate();
-  }
-  if (mode === 1) {
-    art.save();
-    art.translate(300, front);
-    art.rotate(Math.atan(tilt / 300));
-    const fold = art.createLinearGradient(0, -16, 0, 91);
-    fold.addColorStop(0, '#344c6744');
-    fold.addColorStop(0.16, '#55739088');
-    fold.addColorStop(0.24, '#ffffffee');
-    fold.addColorStop(0.45, '#f4ffff88');
-    fold.addColorStop(1, '#d8f4ff55');
-    art.fillStyle = fold;
-    art.fillRect(-720, -16, 1440, 1460);
-    art.restore();
-    let visible = 0;
-    for (const b of bubbles) {
-      const { x, y, r, compression } = bubblePosition(b, front, tilt);
-      if (r <= 0) continue;
-      visible++;
-      art.save();
-      art.translate(x, y);
-      art.rotate(Math.atan(tilt / 300));
-      art.scale(1 + compression * 0.28, 1 - compression * 0.28);
-      const rim = art.createRadialGradient(-r * 0.12, -r * 0.18, 0, 0, 0, r);
-      rim.addColorStop(0, '#ffffff0a');
-      rim.addColorStop(0.72, '#e5ffff50');
-      rim.addColorStop(0.91, '#8bafc077');
-      rim.addColorStop(1, '#455786aa');
-      art.fillStyle = rim;
-      art.beginPath();
-      art.arc(0, 0, r, 0, Math.PI * 2);
-      art.fill();
-      art.strokeStyle = '#fffffff2';
-      art.lineWidth = r * 0.14;
-      art.beginPath();
-      art.arc(0, 0, r * 0.79, 3.55, 4.87);
-      art.stroke();
-      dot(art, r * 0.5, r * 0.48, r * 0.11, '#fff');
-      art.restore();
-    }
-    if (visible < remaining && front > lastFront) foley.tap(true);
-    remaining = visible;
-    lastFront = front;
-    const shine = art.createLinearGradient(0, 0, 580, 230);
-    ['#fff0', '#fff6', '#fff0', '#fff2', '#fff0'].forEach((v, i) =>
-      shine.addColorStop(i / 4, v),
-    );
-    art.fillStyle = shine;
-    art.fillRect(0, 0, 600, 1200);
   }
   if (mode === 2 && !manual && time >= duration) {
     for (const b of bubbles) dot(art, b.x, b.y, b.r * 0.18, '#ffedba');

@@ -51,13 +51,20 @@ async function run() {
         (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
       const gl = WebGL2RenderingContext.prototype;
       window.stats = { draws: 0, uploads: 0, tris: 0 };
-      for (const k of ['drawArrays', 'drawElements', 'texSubImage2D']) {
+      for (const k of [
+        'drawArrays',
+        'drawElements',
+        'drawElementsInstanced',
+        'texSubImage2D',
+      ]) {
         const orig = gl[k];
         gl[k] = function (...args) {
           if (k === 'texSubImage2D') stats.uploads++;
           else {
             stats.draws++;
-            stats.tris += (k === 'drawArrays' ? args[2] : args[1]) / 3;
+            const instances = k === 'drawElementsInstanced' ? args[4] : 1;
+            stats.tris +=
+              (instances * (k === 'drawArrays' ? args[2] : args[1])) / 3;
           }
           return orig.apply(this, args);
         };
