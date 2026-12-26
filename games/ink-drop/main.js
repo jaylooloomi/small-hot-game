@@ -1,3 +1,4 @@
+import { createBroadcast } from './broadcast';
 import { faces } from './mascot';
 import { controlsFor } from './controls';
 import { createHud } from './hud';
@@ -23,7 +24,7 @@ const palette = [
   0x8896b2,
 ];
 const cubes = new T.InstancedMesh(
-  new RoundedBoxGeometry(0.96, 0.96, 0.68, 2, 0.13),
+  new RoundedBoxGeometry(0.96, 0.96, 0.68, 1, 0.13),
   new T.MeshStandardMaterial({ roughness: 0.31 }),
   640,
 );
@@ -45,9 +46,25 @@ function cube(x, y, v, size = 1, mesh = cubes) {
   );
   mesh.setColorAt(mesh.count++, color.setHex(palette[v]));
 }
+let dirty = true,
+  unavailable = false;
+const drawn = [];
+renderer.domElement.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  unavailable = true;
+  input.reset();
+  $('#graphics').hidden = false;
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  dirty = true;
+  unavailable = false;
+  previous = performance.now();
+  $('#graphics').hidden = true;
+});
 function resize() {
+  dirty = true;
   const w = $('#arena').clientWidth;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 1440 / Math.max(w, 1)));
   renderer.setSize(w, w * 0.64, false);
 }
 new ResizeObserver(resize).observe($('#arena'));
@@ -62,7 +79,11 @@ let mode = 0,
   delay,
   particles = [];
 const hud = createHud(palette);
-const challenge = createChallenge(palette, effect);
+const broadcast = createBroadcast();
+const challenge = createChallenge(palette, effect, () => {
+  document.body.classList.remove('clean');
+  select(1);
+});
 const input = controlsFor(act, () => (challenge.open ? 0 : mode));
 $('#try').onclick = () => {
   input.reset();
@@ -133,6 +154,7 @@ function start() {
   autoReplay = false;
   document.body.classList.remove('replaying');
   history = new Highlights();
+  broadcast.reset();
   accumulator = 0;
   drops.fill(false);
   input.reset();
@@ -234,7 +256,10 @@ function feedback(i, { y, lines, gain }) {
 }
 function finish(i) {
   clip = history.clip(i);
-  if (clip) challenge.save(clip.puzzle, round, names[clip.side]);
+  if (clip) {
+    challenge.save(clip.puzzle, round, names[clip.side]);
+    broadcast.invite(clip.puzzle, '第 ' + round + ' 局 · ' + names[clip.side]);
+  }
   autoReplay = !!clip && !mode && !reducedMotion.matches;
   delay = autoReplay ? 1700 : 3500;
   if (i >= 0) wins[i]++;
@@ -268,7 +293,7 @@ function finish(i) {
 }
 function act(i, action) {
   const b = boards[i];
-  if (paused || delay || b.auto || drops[i]) return;
+  if (paused || unavailable || delay || b.auto || drops[i]) return;
   if (action === 'left' || action === 'right')
     b.move(action === 'left' ? -1 : 1, 0);
   if (action === 'spin' && b.turn()) effect('spin');
@@ -285,16 +310,30 @@ addEventListener('keydown', (e) => {
 if (new URLSearchParams(location.search).get('clean') === '1')
   document.body.classList.add('clean');
 select(0);
+challenge.loadShared();
+addEventListener('hashchange', () => {
+  if (!challenge.open) challenge.loadShared();
+});
 let previous = performance.now();
+document.addEventListener('visibilitychange', () => {
+  previous = performance.now();
+  input.reset();
+  if (document.hidden && mode && !paused && !challenge.open && !delay) pause();
+});
 function frame(now) {
-  const dt = Math.min(100, now - previous);
+  const dt = Math.max(0, Math.min(1000, now - previous));
   previous = now;
   requestAnimationFrame(frame);
+  if (unavailable) return;
   if (challenge.open) {
     challenge.tick(dt);
     return;
   }
-  if (paused) return;
+  if (paused) {
+    if (dirty) renderer.render(scene, camera);
+    dirty = false;
+    return;
+  }
   if (replayTime !== null) {
     replayTime += dt;
     if (replayTime >= clip.duration) toggleReplay();
@@ -314,6 +353,7 @@ function frame(now) {
       const events = tick(boards, left, drops, mode ? [3.4, 1.9, 1][level] : 1);
       drops.fill(false);
       history.record(boards, left, events);
+      if (events) broadcast.record(boards, left);
       events?.forEach((event, i) => {
         if (event) feedback(i, event);
       });
@@ -335,9 +375,30 @@ function frame(now) {
   } else ink(dt);
   updateGuess();
   hud.render(view, replay?.left ?? left, dt);
+  broadcast.render(replay?.left ?? left);
   updateFaces(view, replay ? null : winner(boards, left), dt);
+  // Keep the composited WebGL image between board steps. The handwriting,
+  // clock and HUD above are driven independently.
+  if (
+    !dirty &&
+    !particles.length &&
+    view.every((b, i) => {
+      const last = drawn[i];
+      return (
+        last &&
+        last.shape === b.shape &&
+        last.x === b.x &&
+        last.y === b.y &&
+        last.grid === b.grid &&
+        last.dead === b.dead
+      );
+    })
+  )
+    return;
+  dirty = false;
   cubes.count = ghost.count = 0;
   view.forEach((b, i) => {
+    drawn[i] = { shape: b.shape, x: b.x, y: b.y, grid: b.grid, dead: b.dead };
     const score = $('.stats').children[i].querySelector('b');
     const value = String(b.score).padStart(5, '0');
     if (score.textContent !== value) {
@@ -380,6 +441,7 @@ function frame(now) {
     if (cubes.count < cubes.instanceMatrix.count)
       cube(p.x, p.y, p.v, p.t * 0.36);
   }
+  dirty = particles.length > 0;
   for (const mesh of [cubes, ghost]) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;

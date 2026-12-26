@@ -742,6 +742,7 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="./broadcast.css" />
   <main>
     <header>
       <div>
@@ -781,7 +782,24 @@
       <div class="warning pink"></div>
       <div id="result" role="status"></div>
       <div id="pause"></div>
+      <div id="graphics" role="status" hidden>正在恢復畫面，對局已暫停</div>
     </div>
+    <section id="broadcast" aria-label="本局戰況">
+      <div class="trend">
+        <div class="trend-label">
+          <span>本局分差</span><b id="margin"></b><span id="swings"></span>
+        </div>
+        <canvas width="900" height="144" id="chart"></canvas>
+      </div>
+      <a id="invite" target="_blank" rel="noopener noreferrer">
+        <div>
+          <small id="source"></small><b id="target"></b
+          ><span>掃碼或點我挑戰</span>
+        </div>
+        <canvas id="qr" aria-label="同題挑戰 QR Code"></canvas>
+      </a>
+      <div id="rule">連消送出障礙行　·　堆頂即敗</div>
+    </section>
     <section id="guess">
       <button class="blue">挺 NOVA</button><span></span
       ><button class="pink">挺 PULSE</button>
@@ -803,8 +821,13 @@
         <output></output>
         <p>← → 移動　↑ 旋轉　↓ 下移<br />空白鍵直落 · 不限時間，原局已暫停</p>
         <div class="pad"></div>
+        <button id="join">挑戰電腦 · 60 秒</button>
         <button id="hint">看落點</button> <button id="retry">重試</button>
         <button id="back">回到對戰</button>
+        <div class="share">
+          <button id="copy">複製同題連結</button
+          ><input id="link" aria-label="同題連結" readonly hidden />
+        </div>
       </div>
     </div>
   </dialog>

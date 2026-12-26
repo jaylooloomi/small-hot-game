@@ -22,7 +22,8 @@ export function makeSequence(length = 500, random = Math.random) {
   }
   return sequence.slice(0, length);
 }
-function shapeFor(id) {
+export function shapeFor(id) {
+  if (!patterns[id]) return null;
   return patterns[id]
     .split('/')
     .map((row) => [...row].map((v) => +v * (1 + (id % 7))));

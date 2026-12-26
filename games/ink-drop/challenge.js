@@ -1,4 +1,5 @@
-﻿import { Board, W, H } from './board.js';
+import { puzzleLink, parsePuzzle } from './share.js';
+import { Board, W, H } from './board.js';
 import { controlsFor } from './controls.js';
 export function starter() {
   const grid = Array.from({ length: H }, () => Array(W).fill(0));
@@ -15,7 +16,7 @@ export function retry(puzzle) {
   b.grid = puzzle.grid.map((row) => row.slice());
   return b;
 }
-export function createChallenge(palette, effect) {
+export function createChallenge(palette, effect, join) {
   const dialog = document.querySelector('#challenge');
   const $ = (s) => dialog.querySelector(s);
   const grid = $('.puzzle-grid');
@@ -51,6 +52,7 @@ export function createChallenge(palette, effect) {
   function reset() {
     board = retry(puzzle);
     done = false;
+    dialog.classList.remove('solved');
     $('output').textContent = '移動或旋轉，對準缺口再直落';
     render();
   }
@@ -65,12 +67,27 @@ export function createChallenge(palette, effect) {
       const lines = board.lock();
       done = true;
       const success = lines >= puzzle.lines;
+      dialog.classList.toggle('solved', success);
       effect(success ? 'win' : 'drop');
       $('output').textContent =
         (success ? '成功！' : '再試一次，') + '消除了 ' + lines + ' 行';
     }
     render();
   }
+  const copy = $('#copy');
+  const fallback = $('#link');
+  copy.onclick = async () => {
+    const link = puzzleLink(puzzle, location.href);
+    try {
+      await navigator.clipboard.writeText(link);
+      copy.textContent = '已複製';
+    } catch {
+      fallback.hidden = false;
+      fallback.value = link;
+      fallback.focus();
+      fallback.select();
+    }
+  };
   const input = controlsFor(act, () => (dialog.open ? 1 : 0));
   input.touch($('.pad'));
   $('#retry').onclick = reset;
@@ -78,6 +95,10 @@ export function createChallenge(palette, effect) {
     reset();
     render(true);
     $('output').textContent = '金框是原落點，移動任一格繼續';
+  };
+  $('#join').onclick = () => {
+    dialog.close();
+    join();
   };
   $('#back').onclick = () => dialog.close();
   dialog.onclose = input.reset;
@@ -87,10 +108,28 @@ export function createChallenge(palette, effect) {
     },
     tick: input.tick,
     start() {
+      copy.textContent = '複製同題連結';
+      fallback.hidden = true;
       $('small').textContent = source;
       $('h2').textContent = '一塊消 ' + puzzle.lines + ' 行';
       reset();
       dialog.showModal();
+      dialog.scrollTop = 0;
+    },
+    loadShared() {
+      const shared = parsePuzzle(location.hash);
+      if (!shared) {
+        if (location.hash.startsWith('#move=')) {
+          puzzle = starter();
+          source = '題目連結已失效 · 先試暖身題';
+          this.start();
+        }
+        return;
+      }
+      puzzle = shared;
+      source = '觀眾挑戰 · 同一塊，同一局';
+      document.querySelector('#try').textContent = '換你解';
+      this.start();
     },
     save(next, round, name) {
       puzzle = next;
