@@ -146,9 +146,92 @@
         flex-wrap: wrap;
       }
     }
+
+    .tag {
+      position: absolute;
+      background: #082039e8;
+      border-radius: 5px;
+      border-bottom: 3px solid var(--c);
+      padding: 3px 7px;
+      font-size: 12px;
+      white-space: nowrap;
+      transform: translate(-50%, -100%);
+      max-width: 112px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #event {
+      z-index: 3;
+      background: #0a2039dd;
+      border-radius: 24px;
+      padding: 5px 14px;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+    #event:empty {
+      display: none;
+    }
+    article {
+      width: min(92vw, 375px);
+      top: 50%;
+      transform: translate(-50%, -50%);
+      padding: 18px;
+      z-index: 4;
+      font-variant-numeric: tabular-nums;
+    }
+    article div {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      border-left: 5px solid var(--c);
+      padding: 0 10px;
+      background: #ffffff10;
+      margin: 4px auto;
+    }
+    article button {
+      margin: 6px 3px;
+      background: #294960;
+    }
+    article small {
+      display: block;
+      color: #a6c2d5;
+    }
+    #round {
+      background: #072137a8;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    #share {
+      width: 100%;
+      margin-top: 6px;
+      background: #335878;
+    }
+    #rank,
+    details,
+    header,
+    footer {
+      z-index: 2;
+    }
+    #rank,
+    header {
+      position: relative;
+    }
+    @media (max-height: 420px) {
+      article {
+        line-height: 1.4;
+        padding: 10px;
+      }
+      #drive {
+        bottom: 62px;
+      }
+    }
+    footer nav[inert] {
+      visibility: hidden;
+    }
   </style>
   <body>
     <main>
+      <div id="labels"></div>
       <header>
         <strong>COAST <em>RUSH</em></strong
         ><span id="round"></span>
@@ -164,6 +247,7 @@
           maxlength="8"
           value="藍隊"
         /><input maxlength="8" value="黃隊" />
+        <button id="share">複製賽道連結</button>
       </details>
       <div id="event"></div>
       <article hidden></article>

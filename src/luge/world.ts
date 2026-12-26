@@ -89,12 +89,11 @@ export function cart(color: string) {
 }
 let phase = 0,
   amp = 1;
+export function center(s: number) {
+  return amp * (17 * Math.sin(s / 42 + phase) + 4 * Math.sin(s / 17));
+}
 export function point(s: number, x = 0) {
-  return new T.Vector3(
-    amp * (17 * Math.sin(s / 42 + phase) + 4 * Math.sin(s / 17)) + x,
-    -0.135 * s + 2 * Math.sin(s / 29),
-    -s,
-  );
+  return new T.Vector3(center(s) + x, -0.135 * s + 2 * Math.sin(s / 29), -s);
 }
 export function pose(o: T.Object3D, s: number, x: number) {
   o.position.copy(point(s, x));
@@ -108,14 +107,14 @@ export function pose(o: T.Object3D, s: number, x: number) {
 }
 const level = new T.Group();
 scene.add(level);
-export function build(n: number) {
+export function build(n: number, random: () => number) {
   for (const m of level.children) {
     if (m instanceof T.InstancedMesh) m.dispose();
     else if (m instanceof T.Mesh) m.geometry.dispose();
   }
   level.clear();
-  phase = Math.random() * 6.28;
-  amp = 0.7 + Math.random() * 0.48;
+  phase = random() * 6.28;
+  amp = 0.7 + random() * 0.48;
   const theme = n % 3;
   const haze = [0xbbeaff, 0xffc395, 0xd6e4f4][theme];
   const sky = document.createElement("canvas");
@@ -158,11 +157,11 @@ export function build(n: number) {
     add(
       rock,
       0x326273,
-      Math.random() * 700 - 350,
+      random() * 700 - 350,
       -155,
-      -Math.random() * 1300,
+      -random() * 1300,
       80,
-      Math.random() * 50,
+      random() * 50,
       125,
     );
   const verts: number[] = [],
@@ -194,7 +193,19 @@ export function build(n: number) {
     cones: number[] = [];
   for (let s = -40; s < 1040; s++) {
     const p = point(s);
-    strip(s, -5, 5, 0, 0, Math.random() < 0.5 ? 0x475060 : 0x495261);
+    if (s === 899 || s === 900) {
+      for (let tile = -7; tile < 7; tile++) {
+        strip(
+          s,
+          tile * 0.625,
+          (tile + 1) * 0.625,
+          0.022,
+          0.022,
+          (tile + s) % 2 ? 0xf8fafc : 0x101626,
+        );
+      }
+    }
+    strip(s, -5, 5, 0, 0, random() < 0.5 ? 0x475060 : 0x495261);
     for (const k of [-1, 1]) {
       strip(s, k * 4.22, k * 4.34, 0.012, 0.012, 0xffffff);
       strip(s, k * 4.45, k * 5, 0.015, 0.015, s % 4 < 2 ? 0xff5439 : 0xfff3de);
@@ -227,10 +238,10 @@ export function build(n: number) {
         add(cube, 0xffba12, p.x + k * 4.92, p.y + 0.88, -s, 0.18, 0.15, 0.18);
         if (forest) {
           for (let j = 0; j < 3; j++) {
-            const dx = 7 + Math.random() * 25,
+            const dx = 7 + random() * 25,
               x = p.x + k * dx,
               y = p.y + ((dx - 5) * (-46 + 63 * slope)) / 50,
-              h = 4 + Math.random() * 10;
+              h = 4 + random() * 10;
             add(cube, 0x674738, x, y, -s, 0.4, h * 0.52, 0.4);
             for (let t = 0; t < 3; t++)
               add(
@@ -253,22 +264,22 @@ export function build(n: number) {
             p.y,
             -s,
             5,
-            Math.random() * 6,
+            random() * 6,
             6,
-            Math.random() * 3,
+            random() * 3,
           );
         } else add(rock, 0x506773, p.x + k * 6, p.y - 14, -s, 9, 26, 14);
       }
     }
     if (s > 0 && s < 880 && s % 80 === 0) {
-      const lane = (Math.floor(Math.random() * 3) - 1) * 2.8;
+      const lane = (Math.floor(random() * 3) - 1) * 2.8;
       cones.push(lane);
       add(cube, 0x22272c, p.x + lane, p.y + 0.06, -s, 0.8, 0.12, 0.8);
       add(pine, 0xff5511, p.x + lane, p.y + 0.57, -s, 0.72, 1.12, 0.72);
       add(wheel, 0xffffff, p.x + lane, p.y + 0.52, -s, 0.43, 0.14, 0.43);
     }
     if (s % 80 === 40 && s < 880) {
-      const lane = (Math.floor(Math.random() * 3) - 1) * 2.8;
+      const lane = (Math.floor(random() * 3) - 1) * 2.8;
       pads.push(lane);
       for (let j = 0; j < 4; j++)
         for (const k of [-1, 1]) {

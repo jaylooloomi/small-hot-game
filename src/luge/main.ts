@@ -1,10 +1,11 @@
-import { crossing, finishers } from "./race";
+import { advance, finishers, seeded, tick, FinishTape } from "./race";
 import {
   scene,
   camera,
   renderer,
   cart,
   colors,
+  center,
   point,
   pose,
   build,
@@ -20,7 +21,13 @@ const cars = colors.map((color, i) => {
     focusId = i;
     manual = false;
   };
+  const tag = document.createElement("span");
+  tag.className = "tag";
+  tag.style.setProperty("--c", color);
+  ui("labels").append(tag);
   return {
+    tag,
+    finishTime: 0,
     model: cart(color),
     i,
     button,
@@ -47,25 +54,51 @@ let focusId = 0,
   flash = 0;
 const result = document.querySelector("article")!,
   keys = new Set<string>();
-function start() {
-  ({ pads, cones } = build(round++));
+
+let seed = 0,
+  random = seeded(0),
+  tape = new FinishTape(),
+  replay = -1,
+  bank = 0;
+function start(course?: number) {
+  round++;
+  seed =
+    course ?? Math.floor(Math.random() * 100000000) * 3 + ((round - 1) % 3);
+  random = seeded(seed ^ 0x58a215);
+  tape = new FinishTape();
+  replay = -1;
+  bank = 0;
+  ui("share").textContent = "複製賽道連結";
+  ({ pads, cones } = build(seed % 3, seeded(seed)));
   time = done = wait = flash = 0;
   result.hidden = true;
   ui("event").textContent = "";
   ui("round").textContent =
-    "R" + round + " · " + ["晴海", "夕照", "雪林"][(round - 1) % 3];
+    "R" + round + " · " + ["晴海", "夕照", "雪林"][seed % 3];
   cars.forEach((c, i) =>
     Object.assign(c, {
       x: (i - 1) * 2.8,
       target: (i - 1) * 2.8,
       s: 0,
-      v: 12 + Math.random(),
+      finishTime: 0,
+      v: 12 + random(),
       next: 1,
       place: 0,
     }),
   );
 }
-ui("reset").onclick = start;
+ui("reset").onclick = () => start();
+ui("share").onclick = async () => {
+  const url = new URL(location.href);
+  url.search = "";
+  url.searchParams.set("course", String(seed));
+  try {
+    await navigator.clipboard.writeText(url.href);
+    ui("share").textContent = "已複製賽道";
+  } catch {
+    window.prompt("複製這條賽道", url.href);
+  }
+};
 ui("pause").onclick = () => {
   paused = !paused;
   ui("pause").textContent = paused ? "繼續" : "暫停";
@@ -117,138 +150,161 @@ function notice(text: string) {
   flash = time + 1;
 }
 function step(dt: number) {
-  if (wait) {
-    wait -= dt;
-    if (wait <= 0) start();
-    return;
-  }
   time += dt;
   if (time > flash) ui("event").textContent = "";
   const oldLeader = order()[0];
   const lead = Math.max(...cars.map((c) => c.s));
-  for (const c of cars) {
-    if (c.place) {
-      c.s += c.v * dt;
-      c.v *= Math.exp(-dt);
-      continue;
-    }
-    const driver = manual && c.i === focusId;
-    if (time > c.next) {
-      c.next = time + 1 + Math.random() * 2;
-      c.target = Math.random() * 7.6 - 3.8;
-    }
-    const prev = c.s;
-    const steer = +keys.has("ArrowRight") - +keys.has("ArrowLeft");
-    c.x +=
-      dt *
-      (driver ? steer * 6 : Math.max(-4, Math.min(4, (c.target - c.x) * 2)));
-    const bend = point(c.s + 1).x + point(c.s - 1).x - 2 * point(c.s).x;
-    c.x -= dt * bend * c.v * c.v * 0.14;
-    c.v +=
-      dt *
-      (4.6 -
-        2 * Math.cos(c.s / 29) -
-        0.009 * c.v * c.v +
-        Math.min(2, (lead - c.s) * 0.15) -
-        (driver && keys.has("ArrowDown") ? 11 : 0));
-    if (Math.abs(c.x) > 4.08) {
-      c.x = Math.sign(c.x) * 4.05;
-      c.v -= dt * 14;
-    }
-    c.v = Math.max(7, Math.min(34, c.v));
-    c.s += dt * c.v;
-    const change = crossing(prev, c.s, c.x, pads, cones);
-    if (change) {
-      c.v = Math.max(7, c.v + change);
-      if (c.i === focusId) notice(change > 0 ? "⚡ 加速！" : "碰到路錐！");
-    }
-  }
-  for (const a of cars)
-    for (const b of cars) {
-      if (a.i >= b.i || a.place || b.place || Math.abs(a.s - b.s) > 2.1)
-        continue;
-      const overlap = 1.46 - Math.abs(a.x - b.x);
-      if (overlap > 0) {
-        const k = a.x > b.x ? 1 : -1;
-        a.x += (k * overlap) / 2;
-        b.x -= (k * overlap) / 2;
-        a.target = a.x + k;
-        b.target = b.x - k;
-        a.x = Math.max(-4.08, Math.min(4.08, a.x));
-        b.x = Math.max(-4.08, Math.min(4.08, b.x));
-        const [front, back] = a.s > b.s ? [a, b] : [b, a];
-        if (back.v > front.v) {
-          const impulse = (back.v - front.v) * 0.8;
-          front.v += impulse;
-          back.v -= impulse;
-        }
-      }
-    }
+  const effect = advance(cars, time, lead, random, center, pads, cones, {
+    driver: manual ? focusId : -1,
+    steer: +keys.has("ArrowRight") - +keys.has("ArrowLeft"),
+    brake: keys.has("ArrowDown"),
+    watch: focusId,
+  });
+  if (effect) notice(effect > 0 ? "⚡ 加速！" : "碰到路錐！");
   if (lead > 40 && order()[0] !== oldLeader && time > flash)
     notice(nameOf(order()[0].i) + " 搶下領先！");
   for (const c of finishers(cars)) {
+    c.finishTime = time - (c.s - 900) / c.v;
     c.place = ++done;
     if (done === 3) {
-      wait = 5 * rate;
-      result.hidden = false;
-      result.replaceChildren();
+      wait = 7;
+      ui("event").textContent = "";
       const title = document.createElement("strong");
       title.textContent = "抽中 " + nameOf(c.i);
-      result.append(
-        title,
-        document.createElement("br"),
-        order()
-          .map((r) => r.place + ". " + nameOf(r.i))
-          .join("　"),
-        document.createElement("br"),
-        "即將自動開始下一局",
-      );
+      result.replaceChildren(title);
+      const ranked = order();
+      for (const r of ranked) {
+        const row = document.createElement("div"),
+          stamp = document.createElement("span");
+        row.style.setProperty("--c", colors[r.i]);
+        stamp.textContent =
+          (r.place === 1
+            ? r.finishTime.toFixed(3)
+            : "+" + (r.finishTime - ranked[0].finishTime).toFixed(3)) + " 秒";
+        row.append(r.place + "　" + nameOf(r.i), stamp);
+        result.append(row);
+      }
+      const watch = document.createElement("button"),
+        retry = document.createElement("button"),
+        next = document.createElement("button");
+      watch.textContent = "衝線重播";
+      watch.onclick = () => {
+        replay = 0;
+        result.hidden = true;
+        ui("event").textContent = "◉ 衝線重播　0.5×";
+      };
+      retry.textContent = "再戰同場";
+      retry.onclick = () => start(seed);
+      next.textContent = "下一局";
+      next.className = "active";
+      next.onclick = () => start();
+      result.append(watch, retry, next, document.createElement("small"));
+      result.hidden = false;
     }
   }
+  if (lead > 550) tape.record(cars);
 }
 function order() {
   return [...cars].sort((a, b) => (a.place || 4) - (b.place || 4) || b.s - a.s);
 }
 let last = performance.now();
 function frame(now: number) {
-  let dt = Math.min(0.15, (now - last) / 1000) * rate;
+  const elapsed = Math.min(0.15, (now - last) / 1000);
   last = now;
-  const tail = Math.min(...cars.map((c) => c.s));
-  if (tail > 880 && done < 3) dt *= 0.55;
-  if (!paused)
-    while (dt > 0) {
-      step(Math.min(dt, 0.016));
-      dt -= 0.016;
+  if (!paused) {
+    if (replay >= 0) {
+      replay += elapsed * 0.5;
+      if (replay >= 2.5) {
+        replay = -1;
+        wait = 7;
+        result.hidden = false;
+        ui("event").textContent = "";
+      }
+    } else if (wait > 0) {
+      wait -= elapsed;
+      if (wait <= 0) start();
+    } else {
+      bank +=
+        elapsed * rate * (Math.min(...cars.map((c) => c.s)) > 880 ? 0.55 : 1);
+      while (bank >= tick && !wait) {
+        bank -= tick;
+        step(tick);
+      }
     }
-  const focus = cars[focusId];
-  order().forEach((c, i) => {
-    pose(c.model, c.s, c.x);
-    c.model.visible = cam !== 2 || c !== focus;
+  }
+  if (wait)
+    result.querySelector("small")!.textContent =
+      Math.ceil(wait) + " 秒後自動出發";
+  const states = replay >= 0 ? tape.sample(replay) : cars;
+  const view = replay >= 0 ? 1 : cam;
+  const focus = states[focusId];
+  const ranked = cars
+    .slice()
+    .sort(
+      (a, b) =>
+        (states[a.i].place || 4) - (states[b.i].place || 4) ||
+        states[b.i].s - states[a.i].s,
+    );
+  ranked.forEach((c, i) => {
+    const state = states[c.i];
+    pose(c.model, state.s, state.x);
+    c.model.visible = view !== 2 || c.i !== focusId;
     c.button.style.order = String(i);
-    c.button.classList.toggle("active", c === focus);
-    c.button.textContent = i + 1 + "　" + nameOf(c.i) + (c.place ? " ✓" : "");
+    c.button.classList.toggle("active", c.i === focusId);
+    c.button.textContent =
+      i + 1 + "　" + nameOf(c.i) + (state.place ? " ✓" : "");
   });
-  const s = cam === 1 ? Math.min(...cars.map((c) => c.s)) : focus.s,
-    x = cam === 1 ? 0 : focus.x;
+
+  const s = view === 1 ? Math.min(...states.map((c) => c.s)) : focus.s;
+  const x = view === 1 ? 0 : focus.x;
   lightAt(s);
-  camera.position.copy(
-    point(s - [6, 10, -0.6][cam], x * (cam === 1 ? 0.3 : 1)),
-  );
-  camera.position.y += [2.8, 4.35, 1.42][cam];
-  const aim = point(s + [6, 4, 13][cam], x * 0.68);
+  camera.position.copy(point(s - [6, 10, -0.6][view], x));
+  camera.position.y += [2.8, 4.35, 1.42][view];
+  const aim = point(s + [6, 4, 13][view], x * 0.68);
   aim.y += 1.1;
   camera.lookAt(aim);
   camera.fov = 58 + focus.v * 0.64 + (innerWidth < innerHeight ? 15 : 0);
   camera.updateProjectionMatrix();
-  if (filter) filter.frequency.value = paused ? 0 : focus.v * 24;
+  camera.updateMatrixWorld();
+  const taken: { x: number; y: number }[] = [];
+  for (const c of ranked.slice().reverse()) {
+    const p = c.model.position.clone();
+    p.y += 2.02;
+    p.project(camera);
+    const left = ((p.x + 1) * innerWidth) / 2;
+    let top = ((1 - p.y) * innerHeight) / 2;
+    while (
+      taken.some((t) => Math.abs(left - t.x) < 100 && Math.abs(top - t.y) < 28)
+    )
+      top -= 28;
+    c.tag.hidden =
+      !c.model.visible ||
+      !result.hidden ||
+      Math.abs(p.z) > 1 ||
+      top < 80 ||
+      left < 30 ||
+      left > innerWidth - 30 ||
+      states[c.i].s - s > 55;
+    if (c.tag.hidden) continue;
+    taken.push({ x: left, y: top });
+    c.tag.style.left = left + "px";
+    c.tag.style.top = top + "px";
+    c.tag.textContent = nameOf(c.i);
+  }
+  if (filter)
+    filter.frequency.value = paused || !result.hidden ? 0 : focus.v * 24;
   document.querySelector("b")!.textContent = String(Math.round(focus.v * 3.6));
-  document.querySelector("progress")!.value = Math.max(...cars.map((c) => c.s));
-  ui("drive").hidden = !manual;
+  document.querySelector("progress")!.value = Math.max(
+    ...states.map((c) => c.s),
+  );
+  document.querySelector("footer nav")!.toggleAttribute("inert", replay >= 0);
+  ui("drive").hidden = !manual || !!wait;
   ui("manual").textContent = manual ? "交回自駕" : "接手駕駛";
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
 if (location.search.includes("clean=1"))
   document.querySelector("main")!.hidden = true;
-start();
+const course = new URLSearchParams(location.search).get("course");
+start(course && /^\d{1,9}$/.test(course) ? Number(course) : undefined);
 requestAnimationFrame(frame);
