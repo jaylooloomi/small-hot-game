@@ -1,9 +1,12 @@
+import { makeMoths } from "./moths.js";
+import { bindAudio } from "./sound.js";
 import { createRiver, lightHarbor, quay } from "./harbor.js";
 import { bridge, bridges, sites, waypoint } from "./routes.js";
 import { landmarks, makeRescue } from "./rescue.js";
 import * as T from "three";
 import { blooms, createFestival } from "./festival.js";
 const $ = (id) => document.getElementById(id);
+const audio = bindAudio($("sound"));
 const r = new T.WebGLRenderer(),
   scene = new T.Scene(),
   cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
@@ -123,6 +126,7 @@ let lights = [],
 const keys = new Set(),
   pos = hero.position;
 const festival = createFestival(scene);
+const moths = makeMoths(scene);
 let ending = 0;
 const journalKey = "glyph-harbor.events.v1";
 let seen = 0;
@@ -359,8 +363,11 @@ $("build").onclick = () => {
     world.remove(old);
     old.traverse((o) => o.material?.dispose());
     trees.splice(trees.indexOf(old), 1);
-  } else if (trees.length < 25)
+    audio.play("remove");
+  } else if (trees.length < 25) {
     trees.push(tree(pos.x, pos.z, Number($("seed").value)));
+    audio.play("plant");
+  }
 };
 onkeydown = (e) => {
   if (e.key.toLowerCase() === "h" && !e.repeat)
@@ -408,6 +415,8 @@ function walk(dt) {
     dir.subVectors(target, pos);
     if (dir.length() < 0.001) goal = null;
   }
+  const startX = pos.x,
+    startZ = pos.z;
   if (dir.length()) {
     hero.rotation.y = Math.atan2(dir.x, dir.z);
     const step = goal ? Math.min(dir.length(), dt * 4) : dt * 4;
@@ -418,8 +427,16 @@ function walk(dt) {
     }
     pos.copy(next).clamp(new V(-34, 0, -7), new V(34, 0, 7));
   }
-  const moving = dir.lengthSq() > 0;
-  if (moving) stride += dt * 11;
+  const distance = Math.hypot(pos.x - startX, pos.z - startZ);
+  const moving = distance > 0.00001;
+  const previousStep = Math.floor(stride / Math.PI);
+  stride += distance * 2.75;
+  if (Math.floor(stride / Math.PI) !== previousStep)
+    audio.play(
+      Math.abs(pos.z) < 2 ? "wood" : "stone",
+      previousStep % 2 ? 0.16 : -0.16,
+    );
+  audio.ambience(pos.z, seed & 3);
   const swing = moving ? Math.sin(stride) : 0;
   legs[0].rotation.x = 0.58 * swing;
   legs[1].rotation.x = -0.58 * swing;
@@ -431,13 +448,18 @@ function walk(dt) {
   scarf.rotation.x = (moving ? -0.12 : -0.78) + 0.14 * Math.sin(clock * 6);
   scarf.position.z = -0.34 - 0.31 * Math.cos(scarf.rotation.x);
   scarf.position.y = 1.27 + 0.31 * Math.sin(scarf.rotation.x);
+  const following = rescue.following;
   rescue.update(pos, clock, dt, auto);
+  if (following !== rescue.following) audio.play(following ? "home" : "found");
   for (const l of left)
     if (Math.hypot(l.x - pos.x, l.z - pos.z) < 1.2) {
       l.on = true;
+      l.litAt = clock;
+      audio.play("lamp");
       l.bulb.material.color.set(0xff9035);
       if (lights.every((o) => o.on)) {
         win = clock;
+        audio.play("festival");
         ending = trees.at(-1)?.userData.kind ?? seed % 3;
         if (trees.length) {
           seen |= 1 << ending;
@@ -469,6 +491,8 @@ const rt = new T.WebGLRenderTarget(1, 1),
   screen = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
 const uniforms = {
   lite: { value: false },
+  cell: { value: new T.Vector2() },
+  viewport: { value: new T.Vector2() },
   tex: { value: rt.texture },
   atlas: { value: new T.CanvasTexture(atlas) },
   grid: { value: new T.Vector2() },
@@ -480,9 +504,10 @@ post.add(
       uniforms,
       vertexShader:
         "varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
-      fragmentShader: `varying vec2 v; uniform bool lite; uniform sampler2D tex,atlas;uniform vec2 grid;
+      fragmentShader: `varying vec2 v; uniform bool lite; uniform sampler2D tex,atlas;uniform vec2 grid,cell,viewport;
 void main(){
- vec2 p=v*grid;
+ // Keep whole glyphs aligned with physical pixels at every viewport width.
+ vec2 p=(v*viewport+.5*(grid*cell-viewport))/cell;
  vec3 c=texture2D(tex,(floor(p)+.5)/grid).rgb;
  float b=max(c.r,max(c.g,c.b));
  float id=floor(clamp(pow(b,.45)*15.,0.,15.));
@@ -493,7 +518,9 @@ void main(){
    vec3 neighbor=texture2D(tex,(floor(p)+.5+offset)/grid).rgb;
    glow+=max(neighbor-.42,vec3(0.))*.058;
  }
- float ink=texture2D(atlas,(fract(p)+vec2(id,0.))/vec2(16.,1.)).a;
+ // Explicit LOD prevents the derivative across adjacent atlas glyphs
+ // from pulling unrelated letters into a cell.
+ float ink=textureLod(atlas,(fract(p)+vec2(id,0.))/vec2(16.,1.),cell.x>6.?1.:2.).a;
  gl_FragColor=vec4((c*(.16+ink*3.25)+vec3(.001,.002,.005)+glow)*(1.-1.13*dot(v-.5,v-.5)),1.);
  #include <colorspace_fragment>
 }`,
@@ -506,9 +533,11 @@ function resize() {
   r.setPixelRatio(lite ? Math.min(1, 1100 / innerWidth) : 1);
   r.setSize(innerWidth, innerHeight);
 
+  r.getDrawingBufferSize(uniforms.viewport.value);
+  uniforms.cell.value.set(near ? 8 : 4, near ? 12 : 6);
   uniforms.grid.value
-    .set(innerWidth, innerHeight)
-    .divide(new T.Vector2(near ? 8 : 4, near ? 12 : 6))
+    .copy(uniforms.viewport.value)
+    .divide(uniforms.cell.value)
     .ceil();
   const factor = lite ? 1 : 2;
   rt.setSize(uniforms.grid.value.x * factor, uniforms.grid.value.y * factor);
@@ -541,6 +570,7 @@ r.setAnimationLoop((ms) => {
     clock += dt / steps;
     walk(dt / steps);
   }
+  moths(lights, clock, pos);
   festival(trees, clock, win, pos, ending);
   for (const t of trees) {
     const dx = t.position.x - pos.x,
