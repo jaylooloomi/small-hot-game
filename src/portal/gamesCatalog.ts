@@ -490,6 +490,15 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id:'sugar-sand',status:'playable',size:'half',route:'games/sugar-sand/',coverImage:'portal/thumb-sugar.jpg',
+    copy:{
+      'zh-TW':{title:'糖砂書房',description:'用直尺推著焦糖細砂，慢慢寫出一個福。六種口味、六個字，每一筆都稍微不同。',playLabel:'開始寫字',howToLabel:'玩法說明',howToSteps:['選字或輪播，調整口味與速度。','拖曳撥開糖砂，按重寫再試一次。'],tip:'按 H 切換直播全景。'},
+      en:{title:'Sugar Sand',description:'A steel ruler shapes tiny sugar crystals into flowing Chinese calligraphy.',playLabel:'Play',howToLabel:'How to play',howToSteps:['Pick a character and flavor.','Drag to push the sugar.'],tip:'Press H to hide controls.'},
+      ja:{title:'砂糖の書道',description:'定規で砂糖を押しながら、六つの漢字を一画ずつ書きます。',playLabel:'遊ぶ',howToLabel:'遊び方',howToSteps:['文字と味を選びます。','ドラッグして砂糖を動かします。'],tip:'Hキーで操作パネルを隠せます。'},
+      ko:{title:'설탕 서예',description:'자로 설탕을 밀어 한 획씩 한자를 써 보세요.',playLabel:'시작',howToLabel:'게임 방법',howToSteps:['글자와 맛을 고르세요.','드래그해서 설탕을 밀어 보세요.'],tip:'H 키로 메뉴를 숨겨요.'}
+    }
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',

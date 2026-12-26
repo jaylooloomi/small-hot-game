@@ -1,0 +1,153 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>糖砂書房 · Sugar Sand</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #573329;
+      font: bold 15px system-ui;
+      background-color: #f7dfbc;
+      background-image:
+        linear-gradient(#fff4 50%, transparent 50%), linear-gradient(90deg, #fff4 50%, transparent 50%);
+      background-size: 46px 46px;
+    }
+    main {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 13px;
+      padding: 14px 6px;
+    }
+    header,
+    footer,
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    header {
+      width: min(94vw, 66vh);
+      justify-content: space-between;
+    }
+    h1 {
+      font-size: 22px;
+      margin: 0;
+      letter-spacing: 2px;
+    }
+    small {
+      display: block;
+      letter-spacing: 3px;
+      font-size: 10px;
+      color: #a56142;
+    }
+    button,
+    select,
+    a {
+      cursor: pointer;
+      border: 1px solid #e9c19b;
+      background: #fffcf3;
+      color: inherit;
+      font: inherit;
+      border-radius: 24px;
+      padding: 9px 14px;
+      box-shadow: 0 3px #ae72473b;
+      text-decoration: none;
+    }
+    button:hover,
+    select:hover,
+    a:hover {
+      background: #ffefdb;
+    }
+    .active,
+    #play {
+      background: #683e32;
+      color: white;
+      border-color: #683e32;
+    }
+    section {
+      position: relative;
+      width: min(94vw, 100dvh - 230px, 820px);
+      min-width: min(320px, 94vw);
+      aspect-ratio: 1;
+      background: radial-gradient(ellipse at 40% 30%, #fffefa, #f3ede5);
+      border: 6px solid #fffdf7;
+      border-radius: 7%;
+      box-shadow:
+        inset 3px 4px 11px #91674f34,
+        0 5px #dbc6ae,
+        0 15px 24px #70442538;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    aside {
+      position: absolute;
+      bottom: 4%;
+      left: 5%;
+      font-size: 12px;
+      color: #9d7964;
+      pointer-events: none;
+    }
+    output {
+      letter-spacing: 1px;
+      color: #955539;
+      font-size: 13px;
+    }
+    body.clean {
+      background: #fffaf1;
+    }
+    .clean :is(header, footer, nav, aside, output) {
+      display: none;
+    }
+    .clean main {
+      padding: 0;
+    }
+    .clean section {
+      width: min(100vw, 100dvh);
+      box-shadow: none;
+      border: 0;
+    }
+    @media (max-width: 500px) {
+      button,
+      select,
+      a {
+        padding: 8px 11px;
+        font-size: 14px;
+      }
+      nav {
+        gap: 5px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <a href="../../" aria-label="回遊戲盒">‹ 遊戲盒</a>
+      <h1>糖砂書房<small>SUGAR SAND</small></h1>
+      <button id="hide">全景</button>
+    </header>
+    <nav></nav>
+    <section><aside>拖曳撥砂 · 點兩下切換全景</aside></section>
+    <output></output>
+    <footer>
+      <select id="taste" aria-label="口味"></select
+      ><select id="speed" aria-label="速度">
+        <option value=".6">慢寫</option>
+        <option value="1" selected>原速</option>
+        <option value="2">快寫</option></select
+      ><button id="again">重寫</button><button id="play">暫停</button>
+    </footer>
+  </main>
+  <script type="module" src="/src/sugar-sand/main.ts"></script>
+</html>
