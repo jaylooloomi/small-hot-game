@@ -15,6 +15,13 @@ export const menu = [
   ['黃肉西瓜', '#17532c', '#ffbf1d', 'melon'],
   ['草莓奶油捲', '#d75955', '#ff9990', 'roll'],
   ['法國麵包', '#b15313', '#ffd58b', 'bread'],
+  ['白肉火龍果', '#e51b61', '#fff6ef', 'dragon'],
+  ['鮭魚腹', '#ff784a', '#ff8051', 'salmon'],
+  ['可可千層', '#552618', '#82381f', 'cake'],
+  ['紫洋蔥', '#792052', '#fff6fa', 'onion'],
+  ['蜜桃果凍', '#ff6839', '#ff9765', 'jelly'],
+  ['鮭魚小卷', '#162024', '#fff9e6', 'sushi'],
+  ['切達起司', '#f09b22', '#ffc744', 'cheese'],
 ];
 const rand = Math.random,
   tau = 2 * Math.PI;
@@ -38,7 +45,34 @@ function surface([, skin, flesh, type]: string[], side: boolean) {
     c.arc(0, 0, r, 0, tau);
     c.stroke();
   }
-  if (side) {
+  if (type === 'cake') {
+    for (let y = -240; y < 256; y += 60) {
+      c.fillStyle = '#ffebcb';
+      c.fillRect(-256, y, 512, 19);
+      c.fillStyle = '#401710';
+      c.fillRect(-256, y + 19, 512, 5);
+    }
+    for (let i = 0; i < 4200; i++)
+      oval(
+        '#32140e55',
+        rand() * 512 - 256,
+        rand() * 512 - 256,
+        rand() * 3,
+        rand() * 2,
+      );
+  } else if (type === 'salmon') {
+    for (let x = -600; x < 512; x += 78) {
+      c.beginPath();
+      c.moveTo(x, -260);
+      c.quadraticCurveTo(x + 220, -80, x + 105, 260);
+      c.strokeStyle = '#ffecd0';
+      c.lineWidth = 12;
+      c.stroke();
+      c.strokeStyle = '#ffb691';
+      c.lineWidth = 4;
+      c.stroke();
+    }
+  } else if (side) {
     if (type === 'melon' || type === 'veg') {
       for (let j = -240; j < 256; j += 40) {
         for (let x = -256; x < 256; x++)
@@ -59,6 +93,49 @@ function surface([, skin, flesh, type]: string[], side: boolean) {
         rand() * 2,
       );
   } else {
+    if (type === 'dragon') {
+      ring('#ff6795', 224, 18);
+      for (let i = 0; i < 230; i++) {
+        c.rotate(rand() * tau);
+        oval('#201524', Math.sqrt(rand()) * 210, 0, 5, 3, rand() * tau);
+      }
+    }
+    if (type === 'sushi') {
+      for (let i = 0; i < 1100; i++) {
+        c.rotate(rand() * tau);
+        oval(
+          i % 2 ? '#efe0c9' : '#fffefa',
+          Math.sqrt(rand()) * 234,
+          0,
+          14,
+          7,
+          rand() * tau,
+        );
+      }
+      c.fillStyle = '#ff7041';
+      c.fillRect(-109, -90, 125, 167);
+      c.fillStyle = '#46813a';
+      c.fillRect(16, -80, 83, 145);
+      c.fillStyle = '#caf174';
+      c.fillRect(16, -80, 64, 145);
+      c.fillStyle = '#ffcb35';
+      c.fillRect(-64, 65, 142, 48);
+    }
+    if (type === 'onion')
+      for (let i = 0; i < 10; i++) {
+        c.translate(rand() * 6 - 3, rand() * 6 - 3);
+        ring('#d990ba', 240 - 24 * i, 12);
+        ring('#903478', 245 - 24 * i, 3);
+      }
+    if (type === 'cheese')
+      for (let i = 0; i < 15; i++) {
+        const x = rand() * 450 - 225,
+          y = rand() * 450 - 225,
+          r = 6 + rand() * 23;
+        oval('#ffdf79', x, y + 3, r);
+        oval('#dc791b', x, y, r);
+        oval('#fba331', x, y + 3, r * 0.84);
+      }
     if (type === 'citrus') {
       ring('#fff1c8', 225, 32);
       for (let j = 0; j < 10; j++) {
@@ -98,8 +175,8 @@ function surface([, skin, flesh, type]: string[], side: boolean) {
       ring('#ace577', 229, 39);
       ring('#fff8cb', 214, 21);
       for (let i = 0; i < 18; i++) {
-        c.rotate(tau / 18);
-        oval('#381815', 121 + rand() * 56, 0, 13, 6);
+        c.rotate(tau / 18 + (rand() - 0.5) * 0.21);
+        oval('#381815', 90 + rand() * 86, 0, 13, 6);
       }
     }
     if (type === 'roll') {
@@ -122,7 +199,8 @@ function surface([, skin, flesh, type]: string[], side: boolean) {
           rand() * tau,
         );
     }
-    ring(skin, 252, 23);
+    if (!['cheese', 'jelly'].includes(type))
+      ring(skin, 252, type === 'dragon' ? 50 : 23);
   }
   const pixels = c.getImageData(0, 0, 512, 512);
   for (let i = 0; i < pixels.data.length; i += 4) {
@@ -132,11 +210,17 @@ function surface([, skin, flesh, type]: string[], side: boolean) {
   c.putImageData(pixels, 0, 0);
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
-  return new T.MeshStandardMaterial({
+  const dry = ['cake', 'bread', 'roll', 'sushi'].includes(type);
+  const gel = type === 'jelly';
+  return new T.MeshPhysicalMaterial({
+    transparent: gel,
+    opacity: gel ? 0.76 : 1,
+    clearcoat: gel ? 0.95 : dry || side ? 0 : 0.32,
+    clearcoatRoughness: 0.23,
     map,
     bumpMap: map,
-    bumpScale: 0.009,
-    roughness: side ? 0.49 : 0.36,
+    bumpScale: dry ? 0.023 : 0.008,
+    roughness: dry ? 0.74 : gel ? 0.15 : side ? 0.43 : 0.31,
   });
 }
 export const foods = menu.map((item) => {
