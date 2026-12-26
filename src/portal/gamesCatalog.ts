@@ -53,6 +53,69 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
+    id: 'bubble-rush',
+    status: 'playable',
+    size: 'half',
+    route: 'games/bubble-rush/',
+    coverImage: 'portal/thumb-bubble.jpg',
+    bestStorageKey: 'pawty_best_bubble',
+    scoreUnit: 'levels',
+    copy: {
+      'zh-TW': {
+        title: '啵啵快手機',
+        description:
+          '亮哪顆按哪顆！十顆矽膠泡泡、七種玩法，每一關燈型都重新洗牌。每次進場都換一間房子和一台新配色的機器，老厝、和室、太空艙、鬼屋都有。想放空也能切紓壓模式，或讓它自己一直玩。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '時間條歸零前，把亮著的泡泡全部按掉；手機直接點，鍵盤用 W E R／A S D F／Z X C 對應十顆泡泡。',
+          '有 ✕ 的是地雷不要按，有兩個點的要按兩次，記憶燈會先亮再熄，憑印象按。',
+          '挑戰模式有三顆心，每十關一個魔王，打贏補回一顆。',
+        ],
+        tip: '連擊 15、35、70 下分別是 2、3、5 倍分數，寧可慢一點也不要按錯！',
+      },
+      en: {
+        title: 'Pop Rush',
+        description:
+          'If it lights up, pop it! Ten squishy bubbles, seven level types, and a freshly shuffled pattern every level. Every visit opens in a different house with a new machine in new colours. Play it, chill with it, or let it play itself.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Pop every lit bubble before the bar runs out. Tap, or use W E R / A S D F / Z X C for the ten bubbles.',
+          'Never pop an ✕. Two dots means pop it twice. Memory lights go dark first, so press from memory.',
+          'Challenge mode gives you three hearts, with a boss every ten levels that restores one.',
+        ],
+        tip: 'Combos of 15, 35, and 70 multiply points by 2, 3, and 5. Clean beats fast!',
+      },
+      ja: {
+        title: 'ぷちぷちラッシュ',
+        description:
+          '光ったら押す！10個のぷにぷにバブルと7種類の遊び方。毎レベル配置がシャッフルされ、遊ぶたびに違う家と新しい色のマシンが登場します。のんびりモードや自動プレイも。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          'タイムバーがなくなる前に、光ったバブルを全部押します。タップ、または W E R／A S D F／Z X C キーで操作。',
+          '✕ は押さないこと。点が2つなら2回押し。記憶ライトは消えてから思い出して押します。',
+          'チャレンジはハート3つ。10レベルごとのボスに勝つと1つ回復します。',
+        ],
+        tip: '15・35・70コンボで得点が2・3・5倍。速さより正確さが大事！',
+      },
+      ko: {
+        title: '뽁뽁 러시',
+        description:
+          '불이 켜지면 눌러요! 말랑한 버블 10개와 7가지 방식, 매 단계 새로 섞이는 패턴. 들어올 때마다 다른 집과 새로운 색의 기계가 나옵니다. 힐링 모드와 자동 플레이도 있어요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '시간 막대가 끝나기 전에 켜진 버블을 모두 누르세요. 터치하거나 W E R / A S D F / Z X C 키를 사용합니다.',
+          '✕ 표시는 누르면 안 됩니다. 점 두 개는 두 번, 기억 불빛은 꺼진 뒤 외워서 누르세요.',
+          '도전 모드는 하트 3개, 10단계마다 나오는 보스를 이기면 하나 회복합니다.',
+        ],
+        tip: '15·35·70 콤보에서 점수가 2·3·5배! 빠르기보다 정확하게 누르세요.',
+      },
+    },
+  },
+  {
     id: 'mrt-dash',
     status: 'playable',
     size: 'half',

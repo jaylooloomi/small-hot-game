@@ -1,0 +1,128 @@
+import { rngFor } from './levels';
+
+const SCALE = [0, 2, 4, 7, 9];
+const hz = (semi: number): number => 261.63 * 2 ** (semi / 12);
+const CHORDS: readonly (readonly number[])[] = [[0, 4, 7], [-3, 0, 4], [5, 9, 12], [7, 11, 14], [2, 5, 9], [4, 7, 11]];
+
+/** 全部用 Web Audio 即時合成：矽膠啵聲、玩具嗶聲、隨機和弦節奏。 */
+export class BubbleAudio {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private timer: number | null = null;
+  private nextT = 0;
+  private step = 0;
+  private prog: readonly (readonly number[])[] = CHORDS.slice(0, 4);
+  private bpm = 104;
+  muted = false;
+
+  unlock(): void {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.5;
+      const comp = this.ctx.createDynamicsCompressor();
+      this.master.connect(comp).connect(this.ctx.destination);
+      this.noise = this.ctx.createBuffer(1, this.ctx.sampleRate * 0.25, this.ctx.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.5, this.ctx.currentTime, 0.02);
+  }
+
+  private tone(f: number, dur: number, type: OscillatorType, vol: number, delay = 0, endF = f, at?: number): void {
+    if (!this.ctx) return;
+    const t = (at ?? this.ctx.currentTime) + delay;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    if (endF !== f) o.frequency.exponentialRampToValueAtTime(endF, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  private hiss(dur: number, freq: number, vol: number, at?: number): void {
+    if (!this.ctx) return;
+    const t = at ?? this.ctx.currentTime;
+    const s = this.ctx.createBufferSource();
+    const f = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    s.buffer = this.noise;
+    f.type = 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = 1.1;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t, 0, dur);
+  }
+
+  /** 「啵」：低頻快速上滑＋一點橡膠摩擦聲，連擊越高音階越高。 */
+  pop(combo: number): void {
+    const k = Math.min(combo - 1, 19);
+    const f = hz(SCALE[k % 5] + 12 * Math.floor(k / 5));
+    const wobble = 0.94 + Math.random() * 0.12;
+    this.tone(170 * wobble, 0.075, 'sine', 0.75, 0, 620 * wobble);
+    this.hiss(0.028, 2300 * wobble, 0.5);
+    this.tone(f, 0.17, 'triangle', 0.13, 0.018);
+  }
+
+  dud(): void { this.tone(150, 0.12, 'square', 0.12, 0, 85); this.hiss(0.05, 500, 0.3); }
+  trap(): void { this.tone(330, 0.3, 'sawtooth', 0.22, 0, 60); this.hiss(0.2, 900, 0.5); }
+  go(): void { this.tone(880, 0.09, 'square', 0.08); this.tone(1320, 0.12, 'square', 0.08, 0.08); }
+  wave(): void { this.tone(988, 0.07, 'square', 0.06); }
+  tick(): void { this.tone(1250, 0.04, 'square', 0.07); }
+  ui(): void { this.tone(520, 0.06, 'triangle', 0.2, 0, 760); }
+  flip(): void { this.tone(210, 0.42, 'sine', 0.2, 0, 900); this.tone(130, 0.14, 'sine', 0.6, 0.98, 60); }
+  tier(m: number): void { for (let i = 0; i < 4; i++) this.tone(hz(12 + i * 4 + m), 0.12, 'square', 0.07, i * 0.05); }
+  clear(big: boolean): void {
+    const notes = big ? [0, 4, 7, 12, 16, 19, 24] : [7, 12, 16];
+    notes.forEach((n, i) => this.tone(hz(n + 12), 0.2, 'triangle', 0.2, i * 0.065));
+  }
+  timeout(): void { [400, 320, 200].forEach((f, i) => this.tone(f, 0.22, 'sawtooth', 0.14, i * 0.17, f * 0.85)); }
+  over(): void { [12, 9, 5, 0].forEach((n, i) => this.tone(hz(n), 0.36, 'triangle', 0.24, i * 0.2)); }
+
+  /** 每台機器一組新的和弦進行；關卡越高節奏越快。 */
+  setGroove(seed: number, shell: number, level: number): void {
+    const rng = rngFor(seed, 9, shell);
+    this.prog = [CHORDS[0], ...Array.from({ length: 3 }, () => CHORDS[rng.int(1, CHORDS.length - 1)])];
+    this.bpm = Math.min(150, 102 + level * 1.4);
+  }
+
+  startMusic(): void {
+    if (this.timer !== null || !this.ctx) return;
+    this.nextT = this.ctx.currentTime + 0.05;
+    this.timer = window.setInterval(() => this.schedule(), 40);
+  }
+
+  stopMusic(): void {
+    if (this.timer !== null) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  private schedule(): void {
+    if (!this.ctx) return;
+    // 分頁被節流後直接跳到現在，避免一次補播一大串
+    if (this.nextT < this.ctx.currentTime - 0.2) this.nextT = this.ctx.currentTime;
+    while (this.nextT < this.ctx.currentTime + 0.12) {
+      const s = this.step++ % 32;
+      const chord = this.prog[Math.floor(s / 8)];
+      const t = this.nextT;
+      if (s % 4 === 0) this.tone(115, 0.13, 'sine', 0.3, 0, 45, t);
+      if (s % 4 === 2) this.hiss(0.03, 7000, 0.09, t);
+      if (s % 8 === 0 || s % 8 === 3) this.tone(hz(chord[0] - 24), 0.2, 'triangle', 0.17, 0, undefined, t);
+      if (s % 2 === 1) this.tone(hz(chord[(s >> 1) % 3]), 0.1, 'triangle', 0.045, 0, undefined, t);
+      this.nextT += 30 / this.bpm;
+    }
+  }
+}
