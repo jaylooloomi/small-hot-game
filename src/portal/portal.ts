@@ -149,6 +149,12 @@ function readBestScore(game: PortalPlayableGame, locale: PortalLocale): string |
     if (locale === 'ko') return `레벨 ${raw}`;
     return `Level ${raw}`;
   }
+  if (game.scoreUnit === 'points') {
+    if (locale === 'zh-TW') return `${raw} 分`;
+    if (locale === 'ja') return `${raw}点`;
+    if (locale === 'ko') return `${raw}점`;
+    return `${raw} pts`;
+  }
   if (game.scoreUnit === 'bites') {
     if (locale === 'zh-TW') return `${raw} 片`;
     if (locale === 'ja') return `${raw} 枚`;

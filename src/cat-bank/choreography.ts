@@ -11,7 +11,7 @@ import {
 } from './layout';
 import { Ease, Track } from './timeline';
 
-export type CoinKind = 'silver' | 'gold' | 'copper';
+export type CoinKind = 'silver' | 'gold' | 'copper' | 'lucky';
 
 export interface CoinRest {
   x: number;
@@ -70,10 +70,12 @@ export interface CyclePlan {
   pokes: number;
   /** 通了之後貓會不會拍一下手指 */
   patsFinger: boolean;
+  /** 挑戰模式：手先就位，等玩家抓門打開的時機才戳 */
+  skill: boolean;
 }
 
-export function createPlan(rng: SeededRng, coins: 1 | 2): CyclePlan {
-  return {
+export function createPlan(rng: SeededRng, coins: 1 | 2, skill = false): CyclePlan {
+  const plan: CyclePlan = {
     coins,
     tempo: rng.range(0.88, 1.14),
     landX: rng.range(-0.1, 0.1),
@@ -93,7 +95,18 @@ export function createPlan(rng: SeededRng, coins: 1 | 2): CyclePlan {
     tugs: rng.int(2, 4),
     pokes: rng.int(1, 3),
     patsFinger: rng.next() < 0.45,
+    skill,
   };
+  // 挑戰模式講求節奏：砍掉純表演的停頓，保留所有動作變化
+  if (skill) {
+    plan.hesitate = 0;
+    plan.taps = Math.min(plan.taps, 1);
+    plan.stare *= 0.25;
+    plan.tugs = 2;
+    plan.pokes = Math.min(plan.pokes, 2);
+    plan.patsFinger = false;
+  }
+  return plan;
 }
 
 const SCALARS = [
@@ -141,7 +154,8 @@ export interface Cycle {
   plan: CyclePlan;
   duration: number;
   gates: Gate[];
-  events: { t: number; name: BankEvent }[];
+  /** coin：這個事件屬於哪一枚硬幣（目前只有 clink 會帶） */
+  events: { t: number; name: BankEvent; coin?: number }[];
   coinKinds: CoinKind[];
   pose(t: number): Pose;
   coins(t: number): CoinPose[];
@@ -157,7 +171,7 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
   );
   const events: Cycle['events'] = [];
   const gates: Gate[] = [];
-  const ev = (t: number, name: BankEvent): void => void events.push({ t, name });
+  const ev = (t: number, name: BankEvent, coin?: number): void => void events.push({ t, name, coin });
   const j = (amp: number): number => rng.range(-amp, amp);
   const s = (sec: number): number => sec * plan.tempo * rng.range(0.92, 1.08);
   const move = (
@@ -289,7 +303,7 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
     // 導軌把硬幣導到正中央，過了門檻就翻落進錢箱
     const fall = when + (fromPaw ? 0 : 0.16);
     moveCoin(i, fall, 0.2, { y: DECK_Y - 0.75, rx: -1.9 + j(0.4) }, 'in');
-    ev(fall + 0.24, 'clink');
+    ev(fall + 0.24, 'clink', i);
     return fall + 0.2;
   };
 
@@ -353,9 +367,11 @@ export function buildCycle(rng: SeededRng, plan: CyclePlan, picks: CoinRest[]): 
     const touch = (i: number, z: number): Partial<Pose> => ({
       hx: cx[i] + 0.02, hy: COIN_DECK_Y + 0.075, hz: z + COIN_R * 0.72,
     });
-    gates.push({ t, autoDelay: rng.range(0.5, 1.5) });
+    const firstDelay = rng.range(0.5, 1.5);
+    if (!plan.skill) gates.push({ t, autoDelay: firstDelay });
     move(t + 0.02, 0.1, { poke: 1, hYaw: POKE_YAW + plan.handYaw, hPitch: POKE_PITCH + plan.handPitch });
     t = move(t + 0.12, s(0.62), { hx: cx[first] + 0.12, hy: COIN_DECK_Y + 0.4, hz: jamZ + 0.75 }, 'out');
+    if (plan.skill) gates.push({ t, autoDelay: firstDelay });
     for (let i = 0; i < plan.pokes - 1; i++) {
       if (i > 0) gates.push({ t, autoDelay: rng.range(0.1, 0.45) });
       t = move(t, s(0.16), touch(first, jamZ), 'in');
