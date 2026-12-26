@@ -146,7 +146,7 @@ export function createLake(
     const cycle = lightCycle(time);
     const { index, next, weight } =
       mode < 0 ? cycle : { index: mode, next: mode, weight: 0 };
-    const mix = 1 - Math.exp(-(dt || 1 / 30) * 4);
+    const mix = dt === 0 ? 1 : 1 - Math.exp(-dt * 4);
     night +=
       ((index === 2 ? 1 - weight : 0) + (next === 2 ? weight : 0) - night) *
       mix;

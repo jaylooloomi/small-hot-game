@@ -1,3 +1,4 @@
+import { batchStage, useDetailedGeometry } from "./rendering";
 import { createPortraits } from "./portraits";
 import { StarHunt, names, hatFor, hats, colors } from "./stars";
 import { createLake } from "./lake";
@@ -65,6 +66,8 @@ function oval(
   m.scale.set(a, b, d);
   return m;
 }
+const stage = new T.Group();
+scene.add(stage);
 function box(
   c: number,
   x: number,
@@ -75,7 +78,14 @@ function box(
   d: number,
   r = 0.06,
 ) {
-  return mesh(scene, new RoundedBoxGeometry(a, b, d, 3, r), c, x, y, z);
+  return mesh(
+    stage,
+    new RoundedBoxGeometry(a, b, d, r > 0.1 ? 3 : 2, r),
+    c,
+    x,
+    y,
+    z,
+  );
 }
 const sky = new T.HemisphereLight(0xfffeff, 0xc6dcfa, 1.85);
 scene.add(sky);
@@ -103,7 +113,7 @@ for (let i = 0; i <= 10; i++) {
   box(teal, x, h / 2 - 0.1, -1.5, 0.79, h + 0.16, 1.42);
   box(i % 2 ? gold : 0xffd364, x, h - 0.064, -1.5, 0.8, 0.128, 1.48);
   if (i > 0)
-    oval(scene, white, x, h - 0.31, -0.785, 0.076, 0.076, 0.034).material =
+    oval(stage, white, x, h - 0.31, -0.785, 0.076, 0.076, 0.034).material =
       lamps;
 }
 const path = new T.CatmullRomCurve3(
@@ -168,22 +178,22 @@ shell.setAttribute("position", new T.Float32BufferAttribute(shellVerts, 3));
 shell.setIndex(shellFaces);
 const flatShell = shell.toNonIndexed();
 flatShell.computeVertexNormals();
-mesh(scene, flatShell, 0xea8b22, 0, 0, 0).material.side = T.DoubleSide;
+mesh(stage, flatShell, 0xea8b22, 0, 0, 0).material.side = T.DoubleSide;
 const bed = new T.BufferGeometry();
 bed.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
 bed.setIndex(faces);
 bed.computeVertexNormals();
-mesh(scene, bed, 0xffcd55, 0, 0, 0).material.side = T.DoubleSide;
+mesh(stage, bed, 0xffcd55, 0, 0, 0).material.side = T.DoubleSide;
 for (const side of [-0.51, 0.51]) {
   const rail = new T.CatmullRomCurve3(
     Array.from({ length: 91 }, (_, i) => track(i / 90, side)),
   );
   for (const t of [0, 1]) {
     const p = rail.getPoint(t);
-    oval(scene, red, p.x, p.y + 0.058, p.z, 0.098, 0.098, 0.098);
+    oval(stage, red, p.x, p.y + 0.058, p.z, 0.098, 0.098, 0.098);
   }
   mesh(
-    scene,
+    stage,
     new T.TubeGeometry(rail, 180, 0.098, 12, false),
     red,
     0,
@@ -201,19 +211,20 @@ for (const [x, z, h] of [
 ]) {
   for (let j = 0; j < 3; j++)
     mesh(
-      scene,
+      stage,
       new T.ConeGeometry(h * (0.29 - j * 0.045), h * 0.55, 12),
       [teal, 0x18aa97, 0x53d2ae][j],
       x,
       h * (0.26 + j * 0.224),
       z,
     );
-  oval(scene, white, x, h * 0.93, z, 0.09, 0.12, 0.09);
+  oval(stage, white, x, h * 0.93, z, 0.09, 0.12, 0.09);
 }
 box(navy, 3.6, 4, -2.13, 0.06, 1.65, 0.06);
 box(red, 3.12, 4.52, -2.13, 0.96, 0.52, 0.06);
-oval(scene, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
+oval(stage, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
 
+batchStage(stage, lamps);
 function penguin(i: number) {
   const root = new T.Group(),
     body = new T.Group(),
@@ -290,6 +301,7 @@ const birds = Array.from({ length: 15 }, (_, i) => penguin(i));
 
 // All parts use the same unit sphere. Keep articulated transforms off-scene
 // and submit just one instanced draw per render pass for the whole flock.
+const overviewSphere = new T.SphereGeometry(1, 12, 8);
 const flock = new T.InstancedMesh(
   sphere,
   new T.MeshStandardMaterial({ roughness: 0.34 }),
@@ -800,9 +812,31 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape" && featured) follow();
 });
 
+// The animation callback still polls the clock while idle, so resuming
+// cannot advance by the time spent looking at the album or a paused board.
+let dirty = true;
+const invalidate = () => {
+  dirty = true;
+};
+controls.addEventListener("change", invalidate);
+for (const event of [
+  "click",
+  "input",
+  "keydown",
+  "pointerdown",
+  "pointerup",
+  "resize",
+  "visibilitychange",
+]) {
+  window.addEventListener(event, invalidate, true);
+}
+book.addEventListener("close", invalidate);
+canvas.addEventListener("webglcontextrestored", invalidate);
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const seconds = Math.min(clock.getDelta(), 0.1);
+  if (document.hidden || book.open || (paused && !dirty)) return;
+  dirty = false;
   const s = challenge;
   const dt =
       s && !s.finished
@@ -905,6 +939,14 @@ renderer.setAnimationLoop(() => {
     halo.scale.setScalar(1 + Math.max(0, 1 - Math.abs(s.distance)) * 0.38);
   }
   if (featured) film(featured, seconds);
+  const projectedDiameter =
+    (0.67 * renderer.domElement.height * camera.projectionMatrix.elements[5]) /
+    (2 * Math.max(1, camera.position.distanceTo(controls.target) - 3));
+  flock.geometry =
+    featured ||
+    useDetailedGeometry(projectedDiameter, flock.geometry === sphere)
+      ? sphere
+      : overviewSphere;
   syncFlock();
   effects(seconds);
   lake(paused ? 0 : seconds, camera, !!s);
