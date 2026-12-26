@@ -1,0 +1,351 @@
+import * as T from "three";
+export const colors = ["#ff3748", "#168aff", "#ffbf12"];
+export const scene = new T.Scene(),
+  camera = new T.PerspectiveCamera(65, 1, 0.08, 1100),
+  renderer = new T.WebGLRenderer({ antialias: true });
+document.body.prepend(renderer.domElement);
+function resize() {
+  renderer.setPixelRatio(Math.min(1.6, devicePixelRatio));
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+resize();
+addEventListener("resize", resize);
+const sun = new T.DirectionalLight(0xffe6bb, 2.1);
+sun.position.set(-60, 80, -35);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, {
+  left: -32,
+  right: 32,
+  top: 32,
+  bottom: -32,
+  near: 1,
+  far: 170,
+});
+sun.shadow.camera.updateProjectionMatrix();
+export function lightAt(s: number) {
+  sun.target.position.copy(point(s + 12));
+  sun.position.copy(sun.target.position).add(new T.Vector3(-48, 68, -42));
+}
+scene.add(sun.target, sun, new T.HemisphereLight(0xe5fbff, 0x999abb, 1.65));
+const cube = new T.BoxGeometry(),
+  ball = new T.SphereGeometry(0.5, 24, 16),
+  pine = new T.ConeGeometry(0.5, 1, 9),
+  rock = new T.DodecahedronGeometry(0.5),
+  wheel = new T.CylinderGeometry(0.5, 0.5, 1, 18);
+const mat = new T.MeshStandardMaterial({ roughness: 0.75 });
+const temp = new T.Object3D();
+export function cart(color: string) {
+  const g = new T.Group();
+  function part(
+    shape: T.BufferGeometry,
+    c: string,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+  ) {
+    const m = new T.Mesh(
+      shape,
+      new T.MeshStandardMaterial({ color: c, roughness: 0.34 }),
+    );
+    m.position.set(x, y, z);
+    m.scale.set(w, h, d);
+    m.castShadow = y > 0.1;
+    g.add(m);
+    return m;
+  }
+  const black = "#152131";
+  part(ball, "#000000", 0, 0.022, 0, 1.8, 0.015, 2.4).material.setValues({
+    transparent: true,
+    opacity: 0.32,
+  });
+  part(cube, black, 0, 0.25, 0, 1.1, 0.26, 1.75);
+  part(ball, color, 0, 0.39, -0.04, 1.4, 0.54, 2.3);
+  part(cube, color, 0, 0.52, 0.65, 1.15, 0.32, 0.35);
+  part(cube, black, 0, 0.55, 0.84, 0.86, 0.2, 0.04);
+  part(ball, black, 0, 0.88, 0.14, 0.74, 1.05, 0.64).rotation.x = -0.3;
+  part(ball, color, 0, 1.48, 0, 0.78, 0.74, 0.79);
+  part(ball, "#eefaff", 0, 1.49, 0.005, 0.17, 0.75, 0.8);
+  part(ball, black, 0, 1.45, -0.13, 0.8, 0.44, 0.65);
+  for (const s of [-1, 1]) {
+    part(cube, "#ffefe3", s * 0.38, 0.56, 0.87, 0.19, 0.065, 0.03);
+    part(ball, color, s * 0.35, 0.89, -0.23, 0.26, 0.29, 0.85).rotation.x =
+      -0.4;
+    for (const z of [-0.61, 0.55]) {
+      part(wheel, black, 0.61 * s, 0.23, z, 0.45, 0.23, 0.45).rotation.z = 1.57;
+      part(wheel, "#abb7c4", 0.735 * s, 0.23, z, 0.23, 0.025, 0.23).rotation.z =
+        1.57;
+    }
+  }
+  scene.add(g);
+  return g;
+}
+let phase = 0,
+  amp = 1;
+export function point(s: number, x = 0) {
+  return new T.Vector3(
+    amp * (17 * Math.sin(s / 42 + phase) + 4 * Math.sin(s / 17)) + x,
+    -0.135 * s + 2 * Math.sin(s / 29),
+    -s,
+  );
+}
+export function pose(o: T.Object3D, s: number, x: number) {
+  o.position.copy(point(s, x));
+  const dir = point(s + 1).sub(point(s - 1));
+  o.rotation.set(
+    Math.atan2(dir.y, Math.hypot(dir.x, dir.z)),
+    -Math.atan2(dir.x, -dir.z),
+    0,
+    "YXZ",
+  );
+}
+const level = new T.Group();
+scene.add(level);
+export function build(n: number) {
+  for (const m of level.children) {
+    if (m instanceof T.InstancedMesh) m.dispose();
+    else if (m instanceof T.Mesh) m.geometry.dispose();
+  }
+  level.clear();
+  phase = Math.random() * 6.28;
+  amp = 0.7 + Math.random() * 0.48;
+  const theme = n % 3;
+  const haze = [0xbbeaff, 0xffc395, 0xd6e4f4][theme];
+  const sky = document.createElement("canvas");
+  sky.width = 2;
+  sky.height = 512;
+  const ctx = sky.getContext("2d")!,
+    grad = ctx.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, ["#228dec", "#a77ab0", "#7896bf"][theme]);
+  grad.addColorStop(0.32, "#" + haze.toString(16));
+  grad.addColorStop(0.75, "#" + haze.toString(16));
+  grad.addColorStop(1, "#127295");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 2, 512);
+  if (scene.background instanceof T.Texture) scene.background.dispose();
+  scene.background = new T.CanvasTexture(sky);
+  scene.background.colorSpace = T.SRGBColorSpace;
+  scene.fog = new T.FogExp2(haze, 0.004);
+  sun.color.set([0xffebcf, 0xffab69, 0xffffff][theme]);
+  const batches = new Map<T.BufferGeometry, [T.Matrix4, T.Color][]>();
+  function add(
+    shape: T.BufferGeometry,
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    rot = 0,
+  ) {
+    temp.position.set(x, y, z);
+    temp.rotation.set(0, rot, 0);
+    temp.scale.set(w, h, d);
+    temp.updateMatrix();
+    if (!batches.has(shape)) batches.set(shape, []);
+    batches.get(shape)!.push([temp.matrix.clone(), new T.Color(c)]);
+  }
+  add(cube, 0x169fc0, 0, -153, -530, 2600, 1, 3000);
+  for (let i = 0; i < 85; i++)
+    add(
+      rock,
+      0x326273,
+      Math.random() * 700 - 350,
+      -155,
+      -Math.random() * 1300,
+      80,
+      Math.random() * 50,
+      125,
+    );
+  const verts: number[] = [],
+    tints: number[] = [];
+  function strip(
+    s: number,
+    a: number,
+    b: number,
+    y: number,
+    h: number,
+    c: number,
+    endHeight = h,
+  ) {
+    const col = new T.Color(c);
+    for (const [z, x, v] of [
+      [s, a, y],
+      [s, b, h],
+      [s + 1, b, endHeight],
+      [s, a, y],
+      [s + 1, b, endHeight],
+      [s + 1, a, y],
+    ]) {
+      const p = point(z, x);
+      verts.push(p.x, p.y + v, p.z);
+      tints.push(col.r, col.g, col.b);
+    }
+  }
+  const pads: number[] = [],
+    cones: number[] = [];
+  for (let s = -40; s < 1040; s++) {
+    const p = point(s);
+    strip(s, -5, 5, 0, 0, Math.random() < 0.5 ? 0x475060 : 0x495261);
+    for (const k of [-1, 1]) {
+      strip(s, k * 4.22, k * 4.34, 0.012, 0.012, 0xffffff);
+      strip(s, k * 4.45, k * 5, 0.015, 0.015, s % 4 < 2 ? 0xff5439 : 0xfff3de);
+      strip(s, k * 4.96, k * 4.96, 0, 0.54, 0x203044);
+      strip(s, k * 4.95, k * 5.15, 0.54, 0.54, 0xf8faff);
+      const slope =
+        k < 0
+          ? 1
+          : T.MathUtils.smoothstep(Math.sin(s / 65 + phase), 0.23, 0.73);
+      const forest = slope > 0.8;
+      strip(
+        s,
+        k * 5,
+        k * 55,
+        -0.04,
+        -46 + 63 * slope,
+        theme === 2 ? 0xd9eaf1 : 0x78a849,
+        k < 0
+          ? 17
+          : -46 +
+              63 *
+                T.MathUtils.smoothstep(
+                  Math.sin((s + 1) / 65 + phase),
+                  0.23,
+                  0.73,
+                ),
+      );
+      if (s % 5 === 0) {
+        add(cube, 0x25364a, p.x + k * 4.92, p.y + 0.45, -s, 0.14, 0.92, 0.14);
+        add(cube, 0xffba12, p.x + k * 4.92, p.y + 0.88, -s, 0.18, 0.15, 0.18);
+        if (forest) {
+          for (let j = 0; j < 3; j++) {
+            const dx = 7 + Math.random() * 25,
+              x = p.x + k * dx,
+              y = p.y + ((dx - 5) * (-46 + 63 * slope)) / 50,
+              h = 4 + Math.random() * 10;
+            add(cube, 0x674738, x, y, -s, 0.4, h * 0.52, 0.4);
+            for (let t = 0; t < 3; t++)
+              add(
+                pine,
+                theme === 2 && t === 2
+                  ? 0xffffff
+                  : [0x135944, 0x21805b, 0x509444][t],
+                x,
+                y + h * (0.38 + 0.18 * t),
+                -s,
+                h * (0.58 - 0.11 * t),
+                h * 0.57,
+                h * (0.58 - 0.11 * t),
+              );
+          }
+          add(
+            rock,
+            0x788079,
+            p.x + k * 8,
+            p.y,
+            -s,
+            5,
+            Math.random() * 6,
+            6,
+            Math.random() * 3,
+          );
+        } else add(rock, 0x506773, p.x + k * 6, p.y - 14, -s, 9, 26, 14);
+      }
+    }
+    if (s > 0 && s < 880 && s % 80 === 0) {
+      const lane = (Math.floor(Math.random() * 3) - 1) * 2.8;
+      cones.push(lane);
+      add(cube, 0x22272c, p.x + lane, p.y + 0.06, -s, 0.8, 0.12, 0.8);
+      add(pine, 0xff5511, p.x + lane, p.y + 0.57, -s, 0.72, 1.12, 0.72);
+      add(wheel, 0xffffff, p.x + lane, p.y + 0.52, -s, 0.43, 0.14, 0.43);
+    }
+    if (s % 80 === 40 && s < 880) {
+      const lane = (Math.floor(Math.random() * 3) - 1) * 2.8;
+      pads.push(lane);
+      for (let j = 0; j < 4; j++)
+        for (const k of [-1, 1]) {
+          const q = point(s + j, lane + k * 0.52);
+          add(
+            cube,
+            0x00fadc,
+            q.x,
+            q.y + 0.065,
+            q.z,
+            1.26,
+            0.07,
+            0.3,
+            -k * 0.48,
+          );
+        }
+    }
+    if (s === 900 || s % 180 === 90) {
+      for (let j = 0; j < (s === 900 ? 1 : 5); j++) {
+        const q = point(s + j * 4);
+        const c = s === 900 ? 0xffffff : theme === 1 ? 0xff5544 : 0x02c5bd;
+        for (const k of [-1, 1])
+          add(cube, c, q.x + k * 4.78, q.y + 2.45, q.z, 0.32, 5, 0.42);
+        add(cube, c, q.x, q.y + 5, q.z, 10, 0.45, 0.44);
+        if (s === 900)
+          for (let x = -5; x < 5; x += 0.5)
+            for (let r = 0; r < 2; r++)
+              add(
+                cube,
+                (x * 2 + r) % 2 ? 0xffffff : 0x101520,
+                q.x + x + 0.25,
+                q.y + 4.9 + r * 0.5,
+                q.z + 0.25,
+                0.5,
+                0.5,
+                0.1,
+              );
+      }
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(tints, 3));
+  geo.computeVertexNormals();
+  const track = new T.Mesh(geo, ground);
+  track.receiveShadow = true;
+  track.geometry.setAttribute(
+    "uv",
+    new T.Float32BufferAttribute(
+      verts.flatMap((v, i) => (i % 3 === 1 ? [] : [v / 5])),
+      2,
+    ),
+  );
+  level.add(track);
+  for (const [shape, items] of batches) {
+    const mesh = new T.InstancedMesh(shape, mat, items.length);
+    items.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, color);
+    });
+    mesh.castShadow = shape === pine || shape === cube || shape === rock;
+    level.add(mesh);
+  }
+  return { pads, cones };
+}
+const noise = new Uint8Array(256 * 256 * 4);
+for (let i = 0; i < noise.length; i += 4) {
+  noise.fill(175 + Math.random() * 80, i, i + 3);
+  noise[i + 3] = 255;
+}
+const grain = new T.DataTexture(noise, 256, 256);
+grain.wrapS = grain.wrapT = T.RepeatWrapping;
+grain.generateMipmaps = true;
+grain.minFilter = T.LinearMipmapLinearFilter;
+grain.needsUpdate = true;
+const ground = new T.MeshStandardMaterial({
+  map: grain,
+  vertexColors: true,
+  side: T.DoubleSide,
+});

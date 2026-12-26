@@ -492,6 +492,55 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'luge',
+    status: 'playable',
+    size: 'half',
+    route: 'games/luge/',
+    coverImage: 'portal/luge.jpg',
+    copy: {
+      'zh-TW': {
+        "title": "潮風滑車",
+        "description": "三台滑車衝下海岸山道，最後抵達的人中籤。",
+        "playLabel": "出發",
+        "howToLabel": "玩法",
+        "howToSteps": [
+          "點車手切換跟拍，按接手駕駛，用方向鍵左右轉向、下鍵煞車。"
+        ],
+        "tip": "壓過青色箭頭加速。按 H 隱藏介面。"
+      },
+      'en': {
+        "title": "Coast Rush",
+        "description": "Three carts race downhill. Last across the line gets picked.",
+        "playLabel": "Race",
+        "howToLabel": "Controls",
+        "howToSteps": [
+          "Select a rider and take over with the left and right arrows. Down brakes."
+        ],
+        "tip": "Hit cyan arrows for a boost. H hides the HUD."
+      },
+      'ja': {
+        "title": "潮風カート",
+        "description": "海沿いを走る３台。最後にゴールした人が当選。",
+        "playLabel": "遊ぶ",
+        "howToLabel": "遊び方",
+        "howToSteps": [
+          "選手を選び、手動運転で左右キーで移動、下キーで減速。"
+        ],
+        "tip": "水色の矢印で加速。Hで表示切替。"
+      },
+      'ko': {
+        "title": "해안 루지",
+        "description": "세 대가 해안 내리막을 달려요. 꼴찌가 당첨됩니다.",
+        "playLabel": "출발",
+        "howToLabel": "조작법",
+        "howToSteps": [
+          "선수를 선택하고 직접 운전할 때 좌우 키로 이동하고 아래 키로 감속하세요."
+        ],
+        "tip": "하늘색 화살표로 가속하세요. H로 화면 정보를 숨겨요."
+      },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',
