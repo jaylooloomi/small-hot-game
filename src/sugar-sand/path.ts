@@ -1,5 +1,5 @@
 export type Point = { x: number; y: number };
-export type Sample = Point & { r: number };
+export type Sample = Point & { r: number; lift?: number };
 type Knot = [x: number, y: number, radius: number];
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -40,7 +40,12 @@ export function animate(strokes: Sample[][]) {
       const count = Math.ceil(24 + distance(a, b) * 0.15);
       for (let i = 1; i <= count; i++) {
         const t = 0.5 - 0.5 * Math.cos((i / count) * Math.PI);
-        timeline.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, r: 0 });
+        timeline.push({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+          r: 0,
+          lift: Math.sin((Math.PI * i) / count),
+        });
       }
     }
     timeline.push(...stroke);

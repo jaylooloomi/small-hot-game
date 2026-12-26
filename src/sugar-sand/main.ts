@@ -65,6 +65,8 @@ let strokeIndex = 0,
 let lastGrain: Sample | undefined;
 const starts = new Map<Sample, Sample[]>();
 let pointer: number | undefined;
+let sweeping = false;
+let lastTouch = { x: 0, y: 0 };
 let page = 0;
 const params = new URLSearchParams(location.search);
 const requested = readSeed(params.get('quiz'));
@@ -140,6 +142,7 @@ function answer(label: string) {
 function start() {
   settle = 24;
   pointer = undefined;
+  sweeping = false;
   paused = false;
   elapsed = 0;
   answered = false;
@@ -243,7 +246,7 @@ function finishStroke() {
   const best = personalBest(name, score);
   save.hidden = false;
   save.onclick = () => {
-    view.draw(sand.height, 0, 0, 0, 0, false, false);
+    view.draw(sand.height);
     saveCard(view.canvas, name, flavors[flavor][0], score, seal.textContent!);
   };
   seal.textContent = score >= 95 ? '上品' : score >= 80 ? '佳作' : '完成';
@@ -326,12 +329,13 @@ const position = (e: PointerEvent) => ({
   y: (e.offsetY * SIZE) / view.canvas.clientHeight,
 });
 view.canvas.onpointerdown = (e) => {
-  if (pointer !== undefined) return;
+  if (pointer !== undefined || sweeping) return;
   if (trace && !trace.begin(position(e))) {
     hint.textContent = '從紅點開始，按住再拖曳';
     return;
   }
   settle = 24;
+  lastTouch = position(e);
   pointer = e.pointerId;
   view.canvas.setPointerCapture(pointer);
 };
@@ -360,8 +364,14 @@ view.canvas.onpointermove = (e) => {
     if (trace.done) finishStroke();
     else updateTip();
   } else {
-    const scale = SIZE / view.canvas.clientWidth;
-    sand.push(p.x, p.y, e.movementX * scale, e.movementY * scale);
+    // Touch movementX can be zero even when the contact moved.
+    const dx = p.x - lastTouch.x,
+      dy = p.y - lastTouch.y;
+    const steps = Math.min(100, Math.ceil(Math.hypot(dx, dy) / 6));
+    for (let n = 1; n <= steps; n++) {
+      sand.push(lastTouch.x + (dx * n) / steps, lastTouch.y + (dy * n) / steps, dx / steps, dy / steps);
+    }
+    lastTouch = p;
   }
 };
 
@@ -382,12 +392,17 @@ function frame(now: number) {
     sand.relax();
     view.draw(
       sand.height,
-      trace?.tip.x ?? 0,
-      trace?.tip.y ?? 0,
-      trace ? sand.mound : 0,
-      0.45,
-      false,
-      !!trace && pointer !== undefined,
+      trace
+        ? {
+            x: trace.tip.x,
+            y: trace.tip.y,
+            radius: sand.mound,
+            angle: sand.angle,
+            visible: pointer !== undefined,
+            lean: sand.lean,
+            travel: sand.travel,
+          }
+        : undefined,
     );
   } else {
     const prev = Math.floor(elapsed);
@@ -404,7 +419,7 @@ function frame(now: number) {
       if (stroke) sand.refill(stroke);
       else if (p.r > 0) sand.drag(p, path[i - 1]);
     }
-    const p = path[Math.min(index, path.length - 1)];
+    const p = path[Math.max(0, Math.min(index - 1, path.length - 1))];
     const after = elapsed - path.length;
     if (mode === 'guess' && !answered) {
       if (after >= 0) answer('');
@@ -428,17 +443,28 @@ function frame(now: number) {
         ? Math.min(SIZE, Math.floor((after - 550) * 1.55))
         : 0;
     if (!paused && (sweep || (after < 0 && p.r > 0))) sound.scrape(sweep ? 1 : p.r / 18);
-    if (sweep) sand.sweep(blade);
-    else if (!paused) sand.relax();
-    view.draw(
-      sand.height,
-      p.x,
-      sweep ? blade : p.y,
-      after < 0 && p.r > 0 ? sand.mound : 0,
-      0.32 + 0.23 * Math.sin(elapsed * 0.004),
+    sweeping = sweep;
+    if (sweep) {
+      pointer = undefined;
+      sand.sweep(blade);
+    } else if (!paused) sand.relax();
+    // Lift before retreating to the right. In the quiz the clock stops
+    // advancing along the path on reveal, so use the reveal time there.
+    const exitTime = guessing ? quizTime - seconds : after / 235;
+    const t = Math.min(1, Math.max(0, exitTime / 0.48));
+    const retreat = t * t * (3 - 2 * t);
+    const lift = p.lift ?? Math.min(1, t * 4);
+    view.draw(sand.height, {
+      x: p.x + retreat * (SIZE + 30 - p.x),
+      y: sweep ? blade : p.y + retreat * 55,
+      radius: after < 0 && p.r > 0 ? sand.mound : 0,
+      angle: sand.angle - 0.09 * lift,
       sweep,
-      after < 0 || sweep,
-    );
+      visible: t < 1 || sweep,
+      lean: sand.lean,
+      travel: sand.travel,
+      lift: sweep ? 0 : lift,
+    });
     if (blade === SIZE) {
       round++;
       if (guessing) {

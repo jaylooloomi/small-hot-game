@@ -2,10 +2,18 @@
 import type { Sample } from './path';
 export const SIZE = 500;
 const N = SIZE;
+const repose = 1.22;
 export class Sand {
   height = new Float32Array(N * N);
   // Loose sugar carried against the short edge, measured in grid-column volume.
   load = 0;
+  // The hand stays at the right of the board. The wrist follows the local
+  // stroke tangent, with damping measured by distance rather than frame count.
+  angle = 0.32;
+  lean = 0;
+  travel = 0;
+  private swept = 0;
+
   refill(stroke: Sample[]) {
     this.load = stroke.reduce((sum, p) => sum + p.r * p.r, 0) * 1.22 + 400;
   }
@@ -17,6 +25,10 @@ export class Sand {
       dy = p.y - previous.y;
     const step = Math.hypot(dx, dy);
     if (!step || !this.load) return;
+    const response = 1 - Math.exp(-step / 22);
+    this.angle += (0.31 + (0.39 * dy) / step - (0.12 * dx) / step - this.angle) * response;
+    this.lean += ((dy * Math.cos(this.angle) - dx * Math.sin(this.angle)) / step - this.lean) * response;
+    this.travel += step;
     const nx = -dy / step,
       ny = dx / step;
     // Transfer a triangular section perpendicular to travel. Surplus at
@@ -38,6 +50,8 @@ export class Sand {
   }
   clear() {
     this.load = 0;
+    this.angle = 0.32;
+    this.lean = this.travel = this.swept = 0;
     this.height.fill(0);
   }
   relax() {
@@ -51,7 +65,7 @@ export class Sand {
         const n = i + dirs[(offset + j) & 3];
         if (h[n] < h[low]) low = n;
       }
-      const excess = h[i] - h[low] - 1.22;
+      const excess = h[i] - h[low] - repose;
       if (excess > 0) {
         h[low] += excess * 0.42;
         h[i] -= excess * 0.42;
@@ -77,12 +91,32 @@ export class Sand {
     for (let i = 0; i < moved.length; i += 2) h[moved[i]] += moved[i + 1];
   }
   sweep(row: number) {
+    // Collect only the strip traversed since the last step. Each column
+    // spills forward until its free face reaches the angle of repose.
+    const front = Math.min(N - 1, Math.max(this.swept, Math.floor(row)));
     const h = this.height;
-    for (let i = 0; i < row * N; i++) {
-      if (h[i] && i + N < h.length) {
-        h[i + N] += h[i];
-        h[i] = 0;
+    if (front === this.swept) return;
+    for (let x = 0; x < N; x++) {
+      let carried = 0;
+      for (let y = this.swept; y < front; y++) {
+        const k = y * N + x;
+        carried += h[k];
+        h[k] = 0;
       }
+      if (!carried) continue;
+      const start = front * N + x;
+      let peak = h[start] + carried;
+      let width = 1;
+      // Pool adjoining cells in slope-adjusted coordinates. This preserves
+      // the sum without letting a thin blade compress the entire pile to a line.
+      while (front + width < N) {
+        const next = h[start + width * N] + width * repose;
+        if (peak <= next) break;
+        peak += (next - peak) / (width + 1);
+        width++;
+      }
+      for (let j = 0; j < width; j++) h[start + j * N] = peak - j * repose;
     }
+    this.swept = front;
   }
 }

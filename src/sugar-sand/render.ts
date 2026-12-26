@@ -28,6 +28,18 @@ function ruler() {
   return new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map }));
 }
 
+type BladePose = {
+  x: number;
+  y: number;
+  radius: number;
+  angle: number;
+  lean: number;
+  travel: number;
+  visible: boolean;
+  lift?: number;
+  sweep?: boolean;
+};
+
 export function studio(host: HTMLElement, onResize: () => void) {
   const scene = new T.Scene(),
     camera = new T.OrthographicCamera(0, SIZE, SIZE, 0, 0.1, 100);
@@ -35,8 +47,9 @@ export function studio(host: HTMLElement, onResize: () => void) {
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   host.prepend(renderer.domElement);
   const geo = new T.BufferGeometry();
+  const surface = new Float32Array(SIZE * SIZE);
   const xyz = new Float32Array(SIZE * SIZE * 3);
-  const slope = new T.BufferAttribute(new Float32Array(SIZE * SIZE), 1).setUsage(T.DynamicDrawUsage);
+  const slope = new T.BufferAttribute(new Float32Array(SIZE * SIZE * 2), 2).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('slope', slope);
   const attr = new T.BufferAttribute(xyz, 3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('position', attr);
@@ -59,20 +72,26 @@ export function studio(host: HTMLElement, onResize: () => void) {
       transparent: true,
       depthWrite: false,
       vertexShader: `
- attribute float slope; uniform float scale,seed;
+ attribute vec2 slope; uniform float scale,seed;
  varying float grain;
  varying float light;
- float rand(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))+seed));}
+ float rand(vec2 p){
+ vec3 q=fract(p.xyx * vec3(.1031,.1030,.0973)+seed);
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+ }
  void main(){
  vec2 p=position.xy;
  grain=rand(p);
  float h=position.z;
- light=h+slope*3.;
+ vec3 normal=normalize(vec3(-slope,1.));
+ float diffuse=max(0.,dot(normal,normalize(vec3(-.55,-.7,1.))));
+ light=(.47+.86*diffuse)*(.83+.17*smoothstep(.1,4.,h));
  vec2 jitter=vec2(grain,rand(p.yx))-.5;
  vec2 pos=p+jitter*.84+vec2(0.,h*.24);
- ${shadow ? 'pos+=vec2(.55,-.7)*h;' : ''}
+ ${shadow ? 'pos+=vec2(.5,-.55)*h;' : ''}
  gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,0.,1.);
- gl_PointSize=scale*${shadow ? '(3.+h*.68)' : '(1.65+grain*.64)'};
+ gl_PointSize=scale*${shadow ? '(3.2+min(h,20.)*.5)' : '(1.65+grain*.64)'};
  }`,
       fragmentShader: `
  uniform vec3 base,accent; uniform float fleck;
@@ -83,11 +102,15 @@ export function studio(host: HTMLElement, onResize: () => void) {
  if(d>1.)discard;
  ${
    shadow
-     ? 'gl_FragColor=vec4(.11,.039,.009,.084*(1.-d));'
+     ? 'gl_FragColor=vec4(.11,.039,.009,.058*(1.-d));'
      : `
- float shine=max(0.,1.-3.*length(p+vec2(.32)));
- vec3 color=mix(base,accent,smoothstep(fleck,1.,grain))*(.52+grain*.75)*(.72+.42*smoothstep(0.,9.,light))*(1.-.22*(p.y+p.x));
- gl_FragColor=vec4(color+vec3(shine*shine*.76),1.);
+ float crown=sqrt(max(0.,1.-d));
+ vec3 facet=normalize(vec3(p,crown));
+ float glint=pow(max(0.,dot(facet,normalize(vec3(-.36,-.4,1.)))),18.);
+ float rim=.85+.15*crown;
+ float shine=glint*(.05+grain*grain*.42)*light;
+ vec3 color=mix(base,accent,smoothstep(fleck,1.,grain))*(.60+grain*.70)*light*rim*(1.-.23*(p.y+p.x));
+ gl_FragColor=vec4(color+vec3(shine),1.);
  #include <colorspace_fragment>
  `
  }
@@ -115,41 +138,68 @@ export function studio(host: HTMLElement, onResize: () => void) {
       uniforms.base.value.set(color);
       uniforms.seed.value = Math.random();
     },
-    draw(h: Float32Array, x: number, y: number, r: number, angle: number, sweep: boolean, visible: boolean) {
+    draw(h: Float32Array, pose?: BladePose) {
+      const {
+        x,
+        y,
+        radius: r,
+        angle,
+        lean,
+        travel,
+        visible,
+        sweep = false,
+        lift = 0,
+      } = pose ?? { x: 0, y: 0, radius: 0, angle: 0, lean: 0, travel: 0, visible: false };
       let n = 0;
-      // Temporary mound travels against the leading edge of the blade.
       const c = Math.cos(angle),
         s = Math.sin(angle);
-      for (let i = 0; i < h.length; i++) {
+      // Include the blade load in the same surface as the stationary ridges
+      // so its normals, contact shadow and highlights agree at intersections.
+      const field = r > 0 ? surface : h;
+      if (r > 0) {
+        surface.set(h);
+        const span = Math.ceil(2.8 * r);
+        for (let b = Math.max(0, Math.floor(y) - span); b <= Math.min(SIZE - 1, Math.ceil(y) + span); b++) {
+          for (let a = Math.max(0, Math.floor(x) - span); a <= Math.min(SIZE - 1, Math.ceil(x) + span); a++) {
+            const u = (a - x) * c + (b - y) * s;
+            if (u > 1) continue;
+            const v = -(a - x) * s + (b - y) * c - lean * u * 0.27;
+            const ridge = 1.03 * r - Math.hypot((u + r * 0.69) * 0.61, v * 1.1);
+            if (ridge <= 0) continue;
+            const k = b * SIZE + a;
+            const ripple = 0.36 * Math.sin(0.7 * u + 0.3 * v + travel * 0.23);
+            surface[k] = Math.max(h[k], ridge + ripple);
+          }
+        }
+      }
+      for (let i = 0; i < field.length; i++) {
+        const z = field[i];
+        if (z <= 0.12) continue;
         const a = i % SIZE,
           b = (i / SIZE) | 0;
-        let z = h[i];
-        if (r && Math.abs(a - x) < 55 && Math.abs(b - y) < 55) {
-          const u = (a - x) * c + (b - y) * s,
-            v = -(a - x) * s + (b - y) * c;
-          if (u < 1) z = Math.max(z, r - Math.hypot((u + r) * 0.65, v * 1.2));
-        }
-        if (z <= 0.12) continue;
-        slope.array[n / 3] =
-          ((h[i + 1] || 0) + (h[i + SIZE] || 0) - (h[i - 1] || 0) - (h[i - SIZE] || 0)) * 0.5;
+        const q = (n / 3) * 2;
+        slope.array[q] = ((a < SIZE - 1 ? field[i + 1] : z) - (a ? field[i - 1] : z)) * 0.5;
+        slope.array[q + 1] = ((field[i + SIZE] ?? z) - (field[i - SIZE] ?? z)) * 0.5;
         xyz[n++] = a;
         xyz[n++] = SIZE - b;
-        xyz[n++] = Math.min(z, 18);
+        xyz[n++] = Math.min(z, 30);
       }
       slope.clearUpdateRanges();
-      if (n) slope.addUpdateRange(0, n / 3);
+      if (n) slope.addUpdateRange(0, (n / 3) * 2);
       slope.needsUpdate = true;
       geo.setDrawRange(0, n / 3);
       attr.clearUpdateRanges();
       if (n) attr.addUpdateRange(0, n);
       attr.needsUpdate = true;
       tool.visible = shade.visible = visible;
-      tool.scale.set(sweep ? 530 : 248, sweep ? 40 : 33, 1);
+      tool.scale.set(sweep ? SIZE + 30 : 248, sweep ? 40 : 33, 1);
       tool.rotation.z = sweep ? 0 : -angle;
-      tool.position.set(sweep ? 250 : x + c * 124, SIZE - (sweep ? y - 20 : y + s * 124), 3);
+      tool.position.set(sweep ? SIZE / 2 : x + c * 124, SIZE - (sweep ? y - 20 : y + s * 124), 3);
       shade.scale.copy(tool.scale);
       shade.rotation.copy(tool.rotation);
-      shade.position.set(tool.position.x + 3, tool.position.y - 5, 2);
+
+      shade.material.opacity = 0.17 - lift * 0.09;
+      shade.position.set(tool.position.x + 3 + lift * 4, tool.position.y - 5 - lift * 7, 2);
       renderer.render(scene, camera);
     },
   };
