@@ -5,6 +5,7 @@
 > - 🐾 **喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/vtuber-playbox/games/pawty-crasher/
 > - 🐍 **SERPENT//APEX 雙人／人機 3D 搶分貪食蛇**：https://jaylooloomi.github.io/vtuber-playbox/serpent-apex/
 > - 🍪 **上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/vtuber-playbox/games/snack-sneak/
+> - 🫧 **啵啵快手機（Pop Rush）**：https://jaylooloomi.github.io/vtuber-playbox/games/bubble-rush/
 > - 🧰 **2am VTuber 直播配件庫**：https://github.com/jaylooloomi/vtuber-kit
 
 採用 **Vite 多頁（MPA）獨立打包架構** 的免費網頁小遊戲大廳（首頁零 Three.js 秒開，各遊戲擁有獨立 URL、獨立 OG 分享圖與自由技術棧，可隨時擴充全新玩法作品）：
@@ -42,6 +43,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 index.html                     # 2am 直播小遊戲 VTuber Playbox 多遊戲大廳入口（零 Three.js 秒開）
 games/
   mrt-dash/index.html          # 搶上捷運獨立入口（3D 台北捷運早八躲人＋揍人）
+  bubble-rush/index.html       # 啵啵快手機獨立入口（3D 快手泡泡機，無限隨機關卡）
   pawty-crasher/index.html     # #01 喵的破壞王獨立入口
   snack-sneak/index.html       # #02 上課偷吃零食獨立入口
   serpent-apex/                # 雙人／1P vs AI 3D 貪食蛇原始碼（獨立專案，JavaScript + Three.js）
@@ -62,6 +64,15 @@ src/
   ui/                          # 程式化音效、9:16 分享戰績圖、排名驗證介面
 worker/                        # Cloudflare Workers + D1 分數重播驗算與 Origin 檢查 API
 ```
+
+## 啵啵快手機（Pop Rush）
+
+3-4-3 十顆泡泡的 3D 快手機，亮哪顆按哪顆，沒有最後一關。原始碼在 `src/bubble-rush/`，機身、道具、桌布與音效全部由程式產生，沒有外部素材。
+
+- **模式**：開始挑戰（三顆心）、紓壓模式（不計時）、自動播放（機器自己一直玩，適合直播掛台）。
+- **每關亂數**：手工底圖 → 鏡射 → 突變 0–2 顆；玩法共七種，相鄰兩關玩法與燈型必不相同。每 3 關翻面換機（7 種造型 × 10 組配色 × 日／夕／夜），LED、角度、桌上雜物也會變。
+- **操作**：點擊／多指觸控，或鍵盤 `W E R`／`A S D F`／`Z X C`；`P` 暫停、`M` 靜音。
+- **除錯參數**：`?seed=5` 固定亂數、`?q=0..2` 鎖定畫質、`?debug=1` 顯示狀態。
 
 ## 部署到 Cloudflare
 
