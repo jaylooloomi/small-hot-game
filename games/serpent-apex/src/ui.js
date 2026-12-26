@@ -1,9 +1,11 @@
 import { DIFFICULTY, MODES, QUALITY, STORAGE_KEY } from './config.js';
+import { BOT_DIFFICULTY } from './ai.js';
 
 const $ = (id) => document.getElementById(id);
 const PLAYERS = {
   solo: { label: '1P · 單人', desc: '單人限時衝分 · 突破自己的極限' },
-  versus: { label: '2P · 雙人對戰', desc: '同畫面搶吃搶分 · 90 秒後分數高者獲勝，可平手' },
+  bot: { label: '1P vs 電腦', desc: '單人挑戰 AI 電腦蛇 · 可選簡單／中等／困難，支援 WASD 或方向鍵' },
+  versus: { label: '2P · 雙人對戰', desc: '同畫面雙人搶吃搶分 · 90 秒後分數高者獲勝，可平手' },
 };
 const MODE_DESC = {
   classic: '實心邊界 · 純粹反射神經',
@@ -26,9 +28,14 @@ export class UI {
       energyP2: $('energy-fill-p2'), energyBarP2: $('energy-bar-p2'),
       bladeP1: $('blade-p1'), bladeStateP1: $('blade-state-p1'), bladeFillP1: $('blade-fill-p1'),
       bladeP2: $('blade-p2'), bladeStateP2: $('blade-state-p2'), bladeFillP2: $('blade-fill-p2'),
+      vsP2Tag: $('vs-p2-tag'), p2ScoreLabel: $('p2-score-label'),
+      p2EnergyLabel: $('p2-energy-label'), p2BladeLabel: $('p2-blade-label'),
+      ctrlP2Box: $('ctrl-p2-box'),
+      vFinalP2Label: $('v-final-p2-label'), vFinalL2Label: $('v-final-l2-label'),
       btnCamera: $('btn-camera'), btnAudio: $('btn-audio'), btnPause: $('btn-pause'),
       menu: $('menu'), pause: $('pause'), over: $('over'),
       playerChips: $('player-chips'), playerDesc: $('player-desc'),
+      botDiffChips: $('bot-diff-chips'), botDiffDesc: $('bot-diff-desc'),
       modeChips: $('mode-chips'), modeDesc: $('mode-desc'),
       diffChips: $('diff-chips'), qualChips: $('qual-chips'),
       cause: $('cause'), overTitle: $('over-title'), retryLabel: $('retry-label'),
@@ -41,7 +48,8 @@ export class UI {
     };
 
     this.store = this.loadStore();
-    this.players = 'versus';
+    this.players = PLAYERS[this.store.players] ? this.store.players : 'bot';
+    this.botDiff = BOT_DIFFICULTY[this.store.botDiff] ? this.store.botDiff : 'medium';
     this.mode = this.store.mode || 'classic';
     this.diff = this.store.diff || 'standard';
     this.quality = window.innerWidth < 760 ? 'performance' : 'medium';
@@ -64,7 +72,9 @@ export class UI {
     catch { /* ignore */ }
   }
 
-  get versus() { return this.players === 'versus'; }
+  get versus() { return this.players === 'versus' || this.players === 'bot'; }
+  get isBotMatch() { return this.players === 'bot'; }
+  get activeBotDiff() { return this.isBotMatch ? this.botDiff : null; }
 
   refreshBest() {
     const best = (this.store.best || 0).toLocaleString();
@@ -74,12 +84,38 @@ export class UI {
   }
 
   applyPlayerMode() {
+    const botLabel = BOT_DIFFICULTY[this.botDiff].label;
     document.body.classList.toggle('versus', this.versus);
+    document.body.classList.toggle('bot-match', this.isBotMatch);
     this.el.p1Label.textContent = this.versus ? 'P1 · 青色' : '分數';
     this.el.playerDesc.textContent = PLAYERS[this.players].desc;
-    this.el.hint.innerHTML = this.versus
-      ? '<span><b class="p1-c">P1</b> WASD · SHIFT 加速 · <kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><b class="p2-c">P2</b> 方向鍵 · 空白 加速 · <kbd class="kbd-blade">/</kbd> ⚔刀光</span><span><kbd>C</kbd> 視角</span><span><kbd>P</kbd> 暫停</span>'
-      : '<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 轉向</span><span><kbd>SHIFT</kbd> 超頻</span><span><kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><kbd>C</kbd> 視角</span>';
+    if (this.el.botDiffDesc) {
+      this.el.botDiffDesc.textContent = BOT_DIFFICULTY[this.botDiff].desc;
+    }
+    if (this.el.vsP2Tag) this.el.vsP2Tag.textContent = this.isBotMatch ? `AI·${botLabel}` : 'P2';
+    if (this.el.p2ScoreLabel) this.el.p2ScoreLabel.textContent = this.isBotMatch ? `電腦（${botLabel}）分數` : 'P2 分數';
+    if (this.el.p2EnergyLabel) {
+      this.el.p2EnergyLabel.innerHTML = this.isBotMatch ? '電腦超頻 <span>AUTO</span>' : 'P2 超頻 <kbd>空白鍵</kbd>';
+    }
+    if (this.el.p2BladeLabel) {
+      this.el.p2BladeLabel.innerHTML = this.isBotMatch ? '⚔ 電腦刀光' : '⚔ 刀光 <kbd>/</kbd>';
+    }
+    if (this.el.vFinalP2Label) {
+      this.el.vFinalP2Label.textContent = this.isBotMatch ? `電腦 · ${botLabel}` : 'P2 · 洋紅';
+    }
+    if (this.el.vFinalL2Label) {
+      this.el.vFinalL2Label.textContent = this.isBotMatch ? '電腦長度' : 'P2 長度';
+    }
+    if (this.el.ctrlP2Box) {
+      this.el.ctrlP2Box.innerHTML = this.isBotMatch
+        ? `<span class="ctrl-p2">電腦 · ${botLabel} AI</span><span>自動操控洋紅蛇搶分與施放刀光 · P1 亦可用方向鍵與空白鍵</span>`
+        : '<span class="ctrl-p2">P2 · 洋紅</span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd><kbd>空白</kbd><kbd class="kbd-blade">/</kbd><span>轉向 / 超頻 / ⚔ 刀光 (或 Enter)</span>';
+    }
+    this.el.hint.innerHTML = this.isBotMatch
+      ? `<span><b class="p1-c">P1</b> WASD / ↑↓←→ · SHIFT / 空白 加速 · <kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><b class="p2-c">電腦 (${botLabel})</b> AI 對戰中</span><span><kbd>C</kbd> 視角</span><span><kbd>P</kbd> 暫停</span>`
+      : this.versus
+        ? '<span><b class="p1-c">P1</b> WASD · SHIFT 加速 · <kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><b class="p2-c">P2</b> 方向鍵 · 空白 加速 · <kbd class="kbd-blade">/</kbd> ⚔刀光</span><span><kbd>C</kbd> 視角</span><span><kbd>P</kbd> 暫停</span>'
+        : '<span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 轉向</span><span><kbd>SHIFT</kbd> 超頻</span><span><kbd class="kbd-blade">E</kbd> ⚔刀光</span><span><kbd>C</kbd> 視角</span>';
   }
 
   buildChips() {
@@ -100,9 +136,19 @@ export class UI {
     };
     make(this.el.playerChips, PLAYERS, this.players, (k) => {
       this.players = k;
+      this.store.players = k;
+      this.saveStore();
       this.applyPlayerMode();
-      this.h.onPlayerMode?.(k === 'versus');
+      this.h.onPlayerMode?.(this.versus, this.activeBotDiff);
     });
+    if (this.el.botDiffChips) {
+      make(this.el.botDiffChips, BOT_DIFFICULTY, this.botDiff, (k) => {
+        this.botDiff = k;
+        this.store.botDiff = k;
+        this.saveStore();
+        this.applyPlayerMode();
+      });
+    }
     make(this.el.modeChips, MODES, this.mode, (k) => {
       this.mode = k;
       this.store.mode = k;
@@ -124,7 +170,9 @@ export class UI {
   }
 
   bind() {
-    $('btn-start').addEventListener('click', () => this.h.onStart?.(this.mode, this.diff, this.versus));
+    $('btn-start').addEventListener('click', () =>
+      this.h.onStart?.(this.mode, this.diff, this.versus, this.activeBotDiff)
+    );
     $('btn-retry').addEventListener('click', () => this.h.onRestart?.());
     $('btn-resume').addEventListener('click', () => this.h.onResume?.());
     $('btn-pause-restart').addEventListener('click', () => this.h.onRestart?.());
@@ -202,10 +250,14 @@ export class UI {
     if (game.versus) {
       const p1 = game.players[0];
       const p2 = game.players[1];
-      this.el.overTitle.textContent = '對戰結束';
+      const p2Name = game.isBotMatch
+        ? `電腦（${BOT_DIFFICULTY[game.botDiff]?.label || '中等'}）`
+        : 'P2';
+      this.el.overTitle.textContent = game.isBotMatch ? '人機對戰結束' : '對戰結束';
       this.el.retryLabel.textContent = '再來一局';
       this.el.cause.textContent = '90 秒分數決勝';
-      this.el.winnerTag.textContent = game.winner === 'draw' ? '平手' : `P${game.winner + 1} 獲勝`;
+      this.el.winnerTag.textContent =
+        game.winner === 'draw' ? '平手' : game.winner === 0 ? 'P1 獲勝' : `${p2Name} 獲勝`;
       this.el.winnerTag.className = 'winner-tag' + (game.winner === 1 ? ' p2' : game.winner === 'draw' ? ' draw' : '');
       this.el.vFinalP1.textContent = p1.score.toLocaleString();
       this.el.vFinalP2.textContent = p2.score.toLocaleString();

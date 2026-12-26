@@ -1,4 +1,5 @@
 import { GRID, MODES, DIFFICULTY, FOOD_TYPES } from './config.js';
+import { BOT_DIFFICULTY, BotController } from './ai.js';
 
 const DIRS = {
   up: { x: 0, z: -1 },
@@ -56,12 +57,15 @@ export class Game {
     this.modeKey = 'classic';
     this.diffKey = 'standard';
     this.versus = true;
+    this.botDiff = null;
+    this.bot = new BotController(1, 'medium');
     this.status = 'menu';
     this.reset();
   }
 
   get mode() { return MODES[this.modeKey]; }
   get diff() { return DIFFICULTY[this.diffKey]; }
+  get isBotMatch() { return Boolean(this.versus && this.botDiff); }
   get totalEaten() { return this.players.reduce((s, p) => s + p.eaten, 0); }
   get remaining() { return Math.max(0, MATCH_DURATION - this.elapsed); }
 
@@ -85,15 +89,22 @@ export class Game {
     this.stepDuration = this.diff.baseStep;
   }
 
-  start(modeKey, diffKey, versus = true) {
+  start(modeKey, diffKey, versus = true, botDiff = null) {
     this.modeKey = MODES[modeKey] ? modeKey : 'classic';
     this.diffKey = DIFFICULTY[diffKey] ? diffKey : 'standard';
     this.versus = versus !== false;
+    this.botDiff = this.versus && botDiff && BOT_DIFFICULTY[botDiff] ? botDiff : null;
+    this.bot.reset(this.botDiff || 'medium');
     this.reset();
     this.status = 'countdown';
     this.countdown = 3;
     for (let i = 0; i < (this.versus ? 5 : 1); i++) this.spawnFood(i);
-    this.onEvent('start', { mode: this.modeKey, diff: this.diffKey, versus: this.versus });
+    this.onEvent('start', {
+      mode: this.modeKey,
+      diff: this.diffKey,
+      versus: this.versus,
+      botDiff: this.botDiff,
+    });
   }
 
   setBoost(held, playerId = 0) {
@@ -160,6 +171,10 @@ export class Game {
       }
     }
     this.spawnSpecialFood(dt);
+
+    if (this.isBotMatch) {
+      this.bot.update(this, dt);
+    }
 
     for (const p of this.players) {
       if (p.invincibleTimer > 0) p.invincibleTimer = Math.max(0, p.invincibleTimer - dt);

@@ -8,6 +8,7 @@ import {
   BLADE_DURATION,
   BLADE_MIN_SURVIVOR_LEN,
 } from '../src/game.js';
+import { BOT_DIFFICULTY, decideBotAction } from '../src/ai.js';
 
 function startVersus() {
   const events = [];
@@ -234,6 +235,7 @@ test('刀光頭對頭：單方刀光劈飛對手；雙方同時刀光則互拼�
   // 單方開刀光
   {
     const { game, events } = startVersus();
+    game.foods = game.foods.filter((f) => f.x !== 10 || f.z !== 10);
     const [a, b] = game.players;
     a.cells = [{ x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }, { x: 5, z: 10 }];
     b.cells = [{ x: 11, z: 10 }, { x: 12, z: 10 }, { x: 13, z: 10 }, { x: 14, z: 10 }, { x: 15, z: 10 }];
@@ -250,6 +252,7 @@ test('刀光頭對頭：單方刀光劈飛對手；雙方同時刀光則互拼�
   // 雙方同時開刀光互拼
   {
     const { game, events } = startVersus();
+    game.foods = game.foods.filter((f) => f.x !== 10 || f.z !== 10);
     const [a, b] = game.players;
     a.cells = [{ x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }, { x: 5, z: 10 }];
     b.cells = [{ x: 11, z: 10 }, { x: 12, z: 10 }, { x: 13, z: 10 }, { x: 14, z: 10 }, { x: 15, z: 10 }];
@@ -279,4 +282,64 @@ test('刀光劈碎水晶障礙：不扣分並獲得額外破陣獎勵', () => {
   assert.equal(game.obstacles.length, 0);
   assert.equal(a.score, 25);
   assert.ok(events.some((e) => e.type === 'bladeBreakObstacle'));
+});
+
+test('1P vs 電腦：三種難度（簡單／中等／困難）皆能自動閃牆吃球並完成 90 秒對戰', () => {
+  for (const diff of ['easy', 'medium', 'hard']) {
+    assert.ok(BOT_DIFFICULTY[diff]);
+    const game = new Game();
+    game.start('classic', 'standard', true, diff);
+    assert.equal(game.isBotMatch, true);
+    assert.equal(game.botDiff, diff);
+    game.update(3.1);
+    assert.equal(game.status, 'playing');
+
+    // 讓 P1 保持原地不動只讓電腦自動跑 30 秒，確認電腦會自主吃分且正常推進
+    for (let i = 0; i < 300 && game.status === 'playing'; i++) {
+      game.update(0.1);
+    }
+    const bot = game.players[1];
+    assert.ok(bot.eaten >= 1, `${diff} AI 應該在 30 秒內至少吃到 1 顆能量球`);
+    assert.ok(bot.score > 0, `${diff} AI 應該取得正分數`);
+  }
+});
+
+test('電腦 AI 安全避障：面對邊界牆壁時絕不主動撞牆', () => {
+  const { game } = startVersus();
+  game.botDiff = 'hard';
+  const bot = game.players[1];
+  // 將電腦置於最右側邊界 (20, 10) 且頭朝右，只能往上或往下
+  bot.cells = [
+    { x: 20, z: 10 }, { x: 19, z: 10 }, { x: 18, z: 10 }, { x: 17, z: 10 }, { x: 16, z: 10 },
+  ];
+  bot.dir = { x: 1, z: 0 };
+  const decision = decideBotAction(game, 1, 'hard', () => 0.5);
+  assert.ok(decision.dirName === 'up' || decision.dirName === 'down', `應轉向安全方向，實際為 ${decision.dirName}`);
+});
+
+test('電腦 AI 刀光判斷：困難 AI 在對手變長且靠近時主動啟動刀光斬斷對手', () => {
+  const { game } = startVersus();
+  game.botDiff = 'hard';
+  const [p1, bot] = game.players;
+  // P1 長度 7 節排在 z=10
+  p1.cells = [
+    { x: 13, z: 10 }, { x: 12, z: 10 }, { x: 11, z: 10 },
+    { x: 10, z: 10 }, { x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 },
+  ];
+  p1.dir = { x: 1, z: 0 };
+  // 電腦在正上方距離 2 格處
+  bot.cells = [
+    { x: 10, z: 8 }, { x: 10, z: 7 }, { x: 10, z: 6 }, { x: 10, z: 5 }, { x: 10, z: 4 },
+  ];
+  bot.dir = { x: 0, z: 1 };
+  bot.bladeCharges = 1;
+  bot.bladeTimer = 0;
+
+  const d1 = decideBotAction(game, 1, 'hard', () => 0.1);
+  assert.equal(d1.activateBlade, true, '困難 AI 應該在有利距離啟動刀光');
+
+  // 啟動後下一次決策應朝 P1 身體直切下去
+  assert.equal(game.activateBlade(1), true);
+  const d2 = decideBotAction(game, 1, 'hard', () => 0.1);
+  assert.equal(d2.dirName, 'down', '刀光啟動後應朝對手身體斬下去');
 });

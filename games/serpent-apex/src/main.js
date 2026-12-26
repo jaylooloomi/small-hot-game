@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CELL, FOOD_TYPES, GRID, PALETTE, QUALITY } from './config.js';
+import { BOT_DIFFICULTY } from './ai.js';
 import { Game } from './game.js';
 import { gridToWorld } from './path.js';
 import { World } from './world.js';
@@ -51,8 +52,8 @@ function worldPos(coord) {
 
 let autoQuality = true;
 const ui = new UI({
-  onStart: (mode, diff, versus) => startRun(mode, diff, versus),
-  onRestart: () => startRun(ui.mode, ui.diff, ui.versus),
+  onStart: (mode, diff, versus, botDiff) => startRun(mode, diff, versus, botDiff),
+  onRestart: () => startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff),
   onResume: () => resumeRun(),
   onMenu: () => goMenu(),
   onPauseToggle: () => togglePause(),
@@ -62,9 +63,10 @@ const ui = new UI({
   },
   onAudioToggle: () => toggleAudio(),
   onCameraToggle: () => cycleCamera(),
-  onPlayerMode: (v) => {
+  onPlayerMode: (v, botDiff) => {
     if (game.status === 'menu') {
       game.versus = v;
+      game.botDiff = botDiff || null;
       game.reset();
       snakeViews[1].group.visible = v;
     }
@@ -78,6 +80,11 @@ const ui = new UI({
 game = new Game(onGameEvent);
 window.__APEX__ = { game, world, ui, cameraRig, snakeViews };
 
+function playerName(id) {
+  if (id === 0) return 'P1';
+  return game.isBotMatch ? '電腦' : 'P2';
+}
+
 function onGameEvent(type, data = {}) {
   const id = data.playerId ?? 0;
   const pan = game.versus ? PLAYER_PAN[id] : 0;
@@ -87,7 +94,12 @@ function onGameEvent(type, data = {}) {
       world.triggerPulse(PALETTE.cyan);
       fx.shockwave(new THREE.Vector3(0, 0, 0), PALETTE.cyan, 4.5, 0.7);
       snakeViews[1].group.visible = data.versus;
-      if (data.versus) ui.toast('雙人搶分對戰 · 90 秒決勝', 1900);
+      if (data.botDiff) {
+        const label = BOT_DIFFICULTY[data.botDiff]?.label || '中等';
+        ui.toast(`1P vs 電腦（${label}）· 90 秒搶分決勝`, 2000);
+      } else if (data.versus) {
+        ui.toast('雙人搶分對戰 · 90 秒決勝', 1900);
+      }
       break;
 
     case 'go':
@@ -118,12 +130,12 @@ function onGameEvent(type, data = {}) {
       });
       fx.emit(new THREE.Vector3(p.x, CELL * 0.35, p.z), 0xffffff, 14, { speed: 2.5, up: 2.0, size: 0.16, life: 0.45 });
       fx.shockwave(p, col, data.food.type === 'energy' ? 3.6 : 5.4, 0.62);
-      fx.popup(p, (game.versus ? `P${id + 1} +` : '+') + data.gained, '#' + col.getHexString(), data.food.type === 'energy' ? 1 : 1.28);
+      fx.popup(p, (game.versus ? `${playerName(id)} +` : '+') + data.gained, '#' + col.getHexString(), data.food.type === 'energy' ? 1 : 1.28);
       world.triggerPulse(def.color);
       world.shake = Math.min(0.6, world.shake + (data.food.type === 'energy' ? 0.12 : 0.28));
       audio.playEat(data.combo, data.food.type, pan);
       if (data.contested) ui.toast('同時搶到 · 分數均分');
-      else if (data.combo >= 3) ui.toast((game.versus ? `P${id + 1} · ` : '') + `連擊 ×${(1 + (data.combo - 1) * 0.25).toFixed(2)}`);
+      else if (data.combo >= 3) ui.toast((game.versus ? `${playerName(id)} · ` : '') + `連擊 ×${(1 + (data.combo - 1) * 0.25).toFixed(2)}`);
       else if (data.food.type === 'surge') ui.toast('能量湧動 · 能量全滿');
       else if (data.food.type === 'prism') ui.toast('稜鏡核心 · 超頻');
       break;
@@ -135,7 +147,7 @@ function onGameEvent(type, data = {}) {
 
     case 'boostStart':
       audio.playBoostStart();
-      if (game.versus) ui.toast(`P${id + 1} 超頻`, 800);
+      if (game.versus) ui.toast(`${playerName(id)} 超頻`, 800);
       else ui.toast('超頻啟動', 900);
       break;
 
@@ -149,12 +161,12 @@ function onGameEvent(type, data = {}) {
       fx.emit(new THREE.Vector3(p.x, CELL * 0.5, p.z), 0xfff0a6, 48, { speed: 5.5, up: 3.6, size: 0.28, life: 0.65 });
       world.triggerPulse(PALETTE.gold);
       audio.playBladeActivate(pan);
-      ui.toast(game.versus ? `⚔ P${id + 1} 刀光開啟！衝過去斬斷對手！` : '⚔ 刀光開啟！可劈碎水晶障礙', 1600);
+      ui.toast(game.versus ? `⚔ ${playerName(id)} 刀光開啟！衝過去斬斷對手！` : '⚔ 刀光開啟！可劈碎水晶障礙', 1600);
       break;
     }
 
     case 'bladeEnd':
-      ui.toast(game.versus ? `P${id + 1} 刀光結束` : '刀光結束', 800);
+      ui.toast(game.versus ? `${playerName(id)} 刀光結束` : '刀光結束', 800);
       break;
 
     case 'bladeSlash': {
@@ -167,7 +179,7 @@ function onGameEvent(type, data = {}) {
       fx.popup(p, `⚔ 斬斷×${data.cutCount} +${data.attackerBonus}`, '#ffe066', 1.42);
       world.triggerImpact(PALETTE.gold, 0.75);
       audio.playBladeSlash(attackerPan);
-      ui.toast(`⚔ P${data.attackerId + 1} 一刀斬斷 P${data.victimId + 1} ${data.cutCount} 節尾巴！斷尾爆成高分能量球！`, 2300);
+      ui.toast(`⚔ ${playerName(data.attackerId)} 一刀斬斷 ${playerName(data.victimId)} ${data.cutCount} 節尾巴！斷尾爆成高分能量球！`, 2300);
       break;
     }
 
@@ -180,7 +192,7 @@ function onGameEvent(type, data = {}) {
       fx.popup(p, `⚔ 正面破擊 +${data.bonus}`, '#ffe066', 1.38);
       world.triggerImpact(PALETTE.gold, 0.8);
       audio.playBladeSlash(attackerPan);
-      ui.toast(`⚔ P${data.attackerId + 1} 刀光正面擊破 P${data.victimId + 1}！+${data.bonus} 分`, 2100);
+      ui.toast(`⚔ ${playerName(data.attackerId)} 刀光正面擊破 ${playerName(data.victimId)}！+${data.bonus} 分`, 2100);
       break;
     }
 
@@ -232,7 +244,7 @@ function onGameEvent(type, data = {}) {
         headOn: '正面對撞',
         slashedHead: '遭刀光正面擊破',
       };
-      ui.toast(`P${id + 1} ${causeText[data.cause] || '碰撞'} · −${data.penalty} 分 · 2 秒後重生`, 1800);
+      ui.toast(`${playerName(id)} ${causeText[data.cause] || '碰撞'} · −${data.penalty} 分 · 2 秒後重生`, 1800);
       break;
     }
 
@@ -240,7 +252,7 @@ function onGameEvent(type, data = {}) {
       const p = worldPos(data.at);
       fx.shockwave(p, PLAYER_TINT[id], 3.2, 0.55);
       audio.playSpawn();
-      ui.toast(`P${id + 1} 重生 · 短暫無敵`, 1000);
+      ui.toast(`${playerName(id)} 重生 · 短暫無敵`, 1000);
       break;
     }
 
@@ -258,7 +270,7 @@ function onGameEvent(type, data = {}) {
   }
 }
 
-function startRun(mode, diff, versus) {
+function startRun(mode, diff, versus, botDiff = null) {
   runId++;
   audio.unlock();
   audio.startAmbient();
@@ -266,13 +278,14 @@ function startRun(mode, diff, versus) {
   for (const v of snakeViews) v.reset();
   obstacleView.clear();
   fx.clear();
-  game.start(mode, diff, versus);
+  game.start(mode, diff, versus, botDiff);
   ui.showPlaying();
 }
 
 function goMenu() {
   runId++;
   game.versus = ui.versus;
+  game.botDiff = ui.activeBotDiff;
   game.reset();
   for (const v of snakeViews) v.reset();
   obstacleView.clear();
@@ -317,6 +330,9 @@ function cycleCamera() {
 
 ui.setCamera(cameraRig.mode);
 ui.setMuted(false);
+game.versus = ui.versus;
+game.botDiff = ui.activeBotDiff;
+game.reset();
 ui.showMenu();
 snakeViews[1].group.visible = ui.versus;
 
@@ -330,10 +346,11 @@ const P1_KEYS = { KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right' };
 const P2_KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 window.addEventListener('keydown', (e) => {
+  const isTwoHuman = game.versus && !game.isBotMatch;
   if (KEY_DIR[e.code]) {
     e.preventDefault();
     audio.unlock();
-    if (game.versus) {
+    if (isTwoHuman) {
       if (P1_KEYS[e.code]) game.queueDirection(P1_KEYS[e.code], 0);
       else if (P2_KEYS[e.code]) game.queueDirection(P2_KEYS[e.code], 1);
     } else {
@@ -343,7 +360,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'Space' && (game.status === 'menu' || game.status === 'over')) {
     e.preventDefault();
-    startRun(ui.mode, ui.diff, ui.versus);
+    startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff);
   } else if (e.code === 'KeyE') {
     e.preventDefault();
     audio.unlock();
@@ -351,7 +368,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'Slash' || e.code === 'Period' || e.code === 'Numpad0') {
     e.preventDefault();
     audio.unlock();
-    game.activateBlade(game.versus ? 1 : 0);
+    game.activateBlade(isTwoHuman ? 1 : 0);
   } else if (e.code === 'ShiftLeft' || e.code === 'KeyQ') {
     e.preventDefault();
     audio.unlock();
@@ -359,7 +376,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight') {
     e.preventDefault();
     audio.unlock();
-    game.setBoost(true, game.versus ? 1 : 0);
+    game.setBoost(true, isTwoHuman ? 1 : 0);
   } else if (e.code === 'KeyP' || e.code === 'Escape') {
     e.preventDefault();
     togglePause();
@@ -369,20 +386,21 @@ window.addEventListener('keydown', (e) => {
     toggleAudio();
   } else if (e.code === 'Enter') {
     e.preventDefault();
-    if (game.status === 'menu' || game.status === 'over') startRun(ui.mode, ui.diff, ui.versus);
+    if (game.status === 'menu' || game.status === 'over') startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff);
     else if (game.status === 'paused') resumeRun();
-    else if (game.status === 'playing' && game.versus) {
+    else if (game.status === 'playing' && isTwoHuman) {
       audio.unlock();
       game.activateBlade(1);
     }
   } else if (e.code === 'KeyR' && game.status !== 'menu') {
-    startRun(ui.mode, ui.diff, ui.versus);
+    startRun(ui.mode, ui.diff, ui.versus, ui.activeBotDiff);
   }
 });
 
 window.addEventListener('keyup', (e) => {
+  const isTwoHuman = game.versus && !game.isBotMatch;
   if (e.code === 'ShiftLeft' || e.code === 'KeyQ') game.setBoost(false, 0);
-  if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight') game.setBoost(false, game.versus ? 1 : 0);
+  if (e.code === 'ShiftRight' || e.code === 'Space' || e.code === 'ControlRight') game.setBoost(false, isTwoHuman ? 1 : 0);
 });
 
 window.addEventListener('blur', () => {

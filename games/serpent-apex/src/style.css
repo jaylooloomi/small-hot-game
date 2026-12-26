@@ -323,7 +323,8 @@ button.ghost:hover { color: #fff; border-color: rgba(130, 175, 215, 0.5); }
 .final-stats div { display: flex; flex-direction: column; gap: 5px; }
 .final-stats b { font-family: var(--mono); font-size: 14px; color: #d9f5ff; }
 
-.versus-only, .versus-result { display: none !important; }
+.versus-only, .versus-result, .bot-only { display: none !important; }
+body.bot-match .bot-only { display: block !important; }
 body.versus .solo-only, body.versus .solo-result, body.versus .record-badge { display: none !important; }
 body.versus .versus-only.hud-center { display: flex !important; }
 body.versus .versus-only.energy-block,
