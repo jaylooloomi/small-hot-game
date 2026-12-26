@@ -1,22 +1,44 @@
-﻿// A height field of sugar columns. Each transfer conserves volume.
-const N = 500;
+// A height field of sugar columns. Each transfer conserves volume.
+import type { Sample } from './path';
+export const SIZE = 500;
+const N = SIZE;
 export class Sand {
   height = new Float32Array(N * N);
-  clear() {
-    this.height.fill(0);
+  // Loose sugar carried against the short edge, measured in grid-column volume.
+  load = 0;
+  refill(stroke: Sample[]) {
+    this.load = stroke.reduce((sum, p) => sum + p.r * p.r, 0) * 1.22 + 400;
   }
-  pour(x: number, y: number, r: number) {
-    const h = this.height;
-    const cx = Math.round(x),
-      cy = Math.round(y),
-      reach = Math.ceil(r + 3);
-    for (let j = -reach; j <= reach; j++)
-      for (let i = -reach; i <= reach; i++) {
-        const k = (cy + j) * N + cx + i;
-        const depth = r - Math.sqrt(i * i + j * j);
-        if (depth > 0) h[k] = Math.max(h[k], depth + Math.random() * 0.85);
-        else if (Math.random() < 0.006) h[k] += 0.55;
-      }
+  get mound() {
+    return Math.cbrt(this.load * 0.37);
+  }
+  drag(p: Sample, previous: Sample) {
+    const dx = p.x - previous.x,
+      dy = p.y - previous.y;
+    const step = Math.hypot(dx, dy);
+    if (!step || !this.load) return;
+    const nx = -dy / step,
+      ny = dx / step;
+    // Transfer a triangular section perpendicular to travel. Surplus at
+    // overlapping strokes stays on the moving blade.
+    for (let u = -Math.ceil(p.r); u <= p.r; u++) {
+      const offset = u + (Math.random() < 0.008 ? Math.sign(u) * Math.random() * 5 : 0);
+      const x = Math.round(p.x + nx * offset),
+        y = Math.round(p.y + ny * offset);
+      if (x < 0 || x >= N || y < 0 || y >= N) continue;
+      const k = y * N + x;
+      const dose = Math.min(
+        this.load,
+        Math.max(0, p.r - Math.abs(u)) * step * (0.94 + Math.random() * 0.12),
+        Math.max(0, p.r + 1 - this.height[k]),
+      );
+      this.height[k] += dose;
+      this.load -= dose;
+    }
+  }
+  clear() {
+    this.load = 0;
+    this.height.fill(0);
   }
   relax() {
     const h = this.height;

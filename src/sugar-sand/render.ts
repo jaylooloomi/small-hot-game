@@ -1,3 +1,4 @@
+import { SIZE } from './sand';
 import * as T from 'three';
 
 function ruler() {
@@ -27,23 +28,30 @@ function ruler() {
   return new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map }));
 }
 
-export function studio(host: HTMLElement) {
+export function studio(host: HTMLElement, onResize: () => void) {
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(0, 500, 500, 0, 0.1, 100);
+    camera = new T.OrthographicCamera(0, SIZE, SIZE, 0, 0.1, 100);
   camera.position.z = 50;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   host.prepend(renderer.domElement);
   const geo = new T.BufferGeometry();
-  const xyz = new Float32Array(500 * 500 * 3);
-  const slope = new T.BufferAttribute(new Float32Array(500 * 500), 1).setUsage(T.DynamicDrawUsage);
+  const xyz = new Float32Array(SIZE * SIZE * 3);
+  const slope = new T.BufferAttribute(new Float32Array(SIZE * SIZE), 1).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('slope', slope);
   const attr = new T.BufferAttribute(xyz, 3).setUsage(T.DynamicDrawUsage);
   geo.setAttribute('position', attr);
-  const uniforms = { scale: { value: 1 }, base: { value: new T.Color() }, seed: { value: 0 } };
+  const uniforms = {
+    scale: { value: 1 },
+    base: { value: new T.Color() },
+    seed: { value: 0 },
+    accent: { value: new T.Color() },
+    fleck: { value: 0.95 },
+  };
   new ResizeObserver(() => {
     const s = Math.min(1800, Math.ceil(host.clientWidth * devicePixelRatio));
     renderer.setSize(s, s, false);
-    uniforms.scale.value = s / 500;
+    onResize();
+    uniforms.scale.value = s / SIZE;
   }).observe(host);
   for (const shadow of [true, false]) {
     const material = new T.ShaderMaterial({
@@ -67,7 +75,7 @@ export function studio(host: HTMLElement) {
  gl_PointSize=scale*${shadow ? '(3.+h*.68)' : '(1.65+grain*.64)'};
  }`,
       fragmentShader: `
- uniform vec3 base;
+ uniform vec3 base,accent; uniform float fleck;
  varying float grain,light;
  void main(){
  vec2 p=gl_PointCoord*2.-1.;
@@ -78,7 +86,7 @@ export function studio(host: HTMLElement) {
      ? 'gl_FragColor=vec4(.11,.039,.009,.084*(1.-d));'
      : `
  float shine=max(0.,1.-3.*length(p+vec2(.32)));
- vec3 color=base*(.52+grain*.75)*(.72+.42*smoothstep(0.,9.,light))*(1.-.22*(p.y+p.x));
+ vec3 color=mix(base,accent,smoothstep(fleck,1.,grain))*(.52+grain*.75)*(.72+.42*smoothstep(0.,9.,light))*(1.-.22*(p.y+p.x));
  gl_FragColor=vec4(color+vec3(shine*shine*.76),1.);
  #include <colorspace_fragment>
  `
@@ -101,7 +109,9 @@ export function studio(host: HTMLElement) {
   scene.add(tool, shade);
   return {
     canvas: renderer.domElement,
-    flavor(color: string) {
+    flavor(color: string, accent: string, fleck: number) {
+      uniforms.accent.value.set(accent);
+      uniforms.fleck.value = fleck;
       uniforms.base.value.set(color);
       uniforms.seed.value = Math.random();
     },
@@ -111,8 +121,8 @@ export function studio(host: HTMLElement) {
       const c = Math.cos(angle),
         s = Math.sin(angle);
       for (let i = 0; i < h.length; i++) {
-        const a = i % 500,
-          b = (i / 500) | 0;
+        const a = i % SIZE,
+          b = (i / SIZE) | 0;
         let z = h[i];
         if (r && Math.abs(a - x) < 55 && Math.abs(b - y) < 55) {
           const u = (a - x) * c + (b - y) * s,
@@ -121,9 +131,9 @@ export function studio(host: HTMLElement) {
         }
         if (z <= 0.12) continue;
         slope.array[n / 3] =
-          ((h[i + 1] || 0) + (h[i + 500] || 0) - (h[i - 1] || 0) - (h[i - 500] || 0)) * 0.5;
+          ((h[i + 1] || 0) + (h[i + SIZE] || 0) - (h[i - 1] || 0) - (h[i - SIZE] || 0)) * 0.5;
         xyz[n++] = a;
-        xyz[n++] = 500 - b;
+        xyz[n++] = SIZE - b;
         xyz[n++] = Math.min(z, 18);
       }
       slope.clearUpdateRanges();
@@ -136,7 +146,7 @@ export function studio(host: HTMLElement) {
       tool.visible = shade.visible = visible;
       tool.scale.set(sweep ? 530 : 248, sweep ? 40 : 33, 1);
       tool.rotation.z = sweep ? 0 : -angle;
-      tool.position.set(sweep ? 250 : x + c * 124, 500 - (sweep ? y - 20 : y + s * 124), 3);
+      tool.position.set(sweep ? 250 : x + c * 124, SIZE - (sweep ? y - 20 : y + s * 124), 3);
       shade.scale.copy(tool.scale);
       shade.rotation.copy(tool.rotation);
       shade.position.set(tool.position.x + 3, tool.position.y - 5, 2);
