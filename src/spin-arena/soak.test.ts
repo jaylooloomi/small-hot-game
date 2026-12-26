@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARENA_IDS, ARENA_R, ARENAS, bumperPositions } from './arenas';
 import { autoDuel } from './autoplay';
 import { DT, Duel, HARD_LIMIT, NO_INPUT, TopInput } from './duel';
+import { ITEM_IDS } from './items';
 import { Rng } from './rng';
 import { TOPS, TOP_IDS } from './specs';
 
@@ -13,6 +14,7 @@ describe('robustness', () => {
 
   it('survives random button mashing: no NaN, no escapes, no overlap, always a verdict by 60 s', () => {
     const rng = new Rng(99);
+    const eaten = new Set<string>();
     for (let n = 0; n < 240; n++) {
       const arena = ARENA_IDS[n % 3];
       const d = new Duel(ARENAS[arena], [TOPS[rng.pick(TOP_IDS)], TOPS[rng.pick(TOP_IDS)]], n);
@@ -23,22 +25,24 @@ describe('robustness', () => {
       while (d.winner < 0) {
         for (const i of inp) { if (rng.next() < 0.06) { i.x = rng.range(-1, 1); i.z = rng.range(-1, 1); } i.dash = rng.next() < 0.05; i.special = rng.next() < 0.05; }
         d.step(inp);
+        for (const e of d.drainEvents()) if (e.type === 'item') eaten.add(e.item);
         const [a, b] = d.tops;
         const bad = d.tops.some((t) => {
           const r = Math.hypot(t.x, t.z);
           return ![t.x, t.y, t.z, t.vx, t.vy, t.vz, t.spin, t.armor, t.leanX, t.leanZ].every(Number.isFinite)
             || t.spin < 0 || t.spin > 1.05 || (!t.falling && (r > ARENA_R + 0.06 || t.y < ARENAS[arena].height(r) - 1e-6))
-            || (ARENAS[arena].gaps.length === 0 && r > ARENA_R - t.spec.radius + 1e-6 && r > ARENA_R) || t.y > 7;
+            || (ARENAS[arena].gaps.length === 0 && r > ARENA_R) || t.y > 7;
         });
         if (bad) throw new Error(`bad state arena=${arena} n=${n} tick=${d.tick} ${JSON.stringify(d.tops.map((t) => ({ ...t, spec: t.spec.id })))}`);
         // The solver may be mid-correction for a tick against a wall or drum, never stuck inside.
-        const gap = Math.hypot(a.x - b.x, a.z - b.z) - a.spec.radius - b.spec.radius;
+        const gap = Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r;
         overlapped = gap < -0.12 && Math.abs(a.y - b.y) < 0.5 && !a.falling && !b.falling ? overlapped + 1 : 0;
         if (overlapped > 30) throw new Error(`stuck overlap n=${n} tick=${d.tick}`);
         if (d.time > HARD_LIMIT + DT * 2) throw new Error('no verdict');
       }
       expect(d.reason).not.toBeNull();
     }
+    expect([...eaten].sort()).toEqual([...ITEM_IDS].sort());
   }, 40_000);
 
   it('keeps settling calmly after the verdict', () => {

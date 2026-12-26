@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARENA_IDS, ARENA_R, ARENAS } from './arenas';
 import { DT, Duel, NO_INPUT, PERFECT_PULL, TopInput, WINDUP, pullQuality } from './duel';
+import { BUN_SCALE, BUN_TIME, FIRE_DPS, FIRE_TIME, ItemId } from './items';
 import { COPY, LOCALES } from './i18n';
 import { TOPS, TOP_IDS, TopId } from './specs';
 
@@ -127,6 +128,55 @@ describe('specials', () => {
     const missed = run(true);
     expect(missed.tops[1].armor).toBe(TOPS.heart.armor);
     expect(missed.tops[0].spin).toBeLessThan(run(false).tops[0].spin);
+  });
+});
+
+describe('items', () => {
+  const feed = (id: ItemId, gap = 5) => {
+    const d = make('heart', 'heart', 'gates');
+    still(d, gap);
+    d.items.push({ id, key: 1, x: d.tops[0].x, z: 0, left: 5 });
+    d.step([NO_INPUT, NO_INPUT]);
+    expect(d.events.some((e) => e.type === 'item' && e.item === id && e.who === 0)).toBe(true);
+    expect(d.items).toHaveLength(0);
+    return d;
+  };
+  const run = (d: Duel, sec: number) => { for (let i = 0; i < sec / DT; i++) d.step([NO_INPUT, NO_INPUT]); };
+  it('fire burns both tops steadily for three seconds, and never finishes anyone', () => {
+    const d = feed('fire');
+    d.tops[1].armor = 5;
+    run(d, 1.5);
+    const mid = TOPS.heart.armor - d.tops[0].armor;
+    run(d, 1.6);
+    const total = TOPS.heart.armor - d.tops[0].armor;
+    expect(mid).toBeCloseTo(FIRE_DPS * 1.5, 0);
+    expect(total).toBeCloseTo(FIRE_DPS * FIRE_TIME, 0);
+    expect(d.tops[1].armor).toBeCloseTo(1);
+    expect(d.winner).toBe(-1);
+    run(d, 1);
+    expect(TOPS.heart.armor - d.tops[0].armor).toBeCloseTo(total);
+  });
+  it('spark ring makes the same clash hurt more', () => {
+    const clash = (spark: boolean) => { const d = make('heart', 'heart', 'gates'); still(d, 2); if (spark) d.tops[0].sparkT = 5; d.tops[0].vx = 7; run(d, 0.3); return TOPS.heart.armor - d.tops[1].armor; };
+    expect(clash(true)).toBeGreaterThan(clash(false) * 1.3);
+  });
+  it('charm swallows exactly one hit', () => {
+    const d = make('heart', 'heart', 'gates'); still(d, 2); d.tops[1].charmT = 5; d.tops[0].vx = 7; run(d, 0.25);
+    expect(d.tops[1].armor).toBe(TOPS.heart.armor);
+    expect(d.tops[1].charmT).toBe(0);
+  });
+  it('tea restores spin, bun grows then wears off, swap trades places, firecracker blasts nearby tops', () => {
+    const t = feed('tea'); expect(t.tops[0].spin).toBeGreaterThanOrEqual(1.03);
+    const b = feed('bun'); run(b, 1); expect(b.tops[0].r).toBeCloseTo(TOPS.heart.radius * BUN_SCALE); run(b, BUN_TIME); expect(b.tops[0].r).toBe(TOPS.heart.radius);
+    const s = feed('swap'); expect(s.tops[0].x).toBeGreaterThan(2); expect(s.tops[1].x).toBeLessThan(-2);
+    const c = feed('bang'); run(c, 1.7); expect(c.tops[0].armor).toBeLessThan(TOPS.heart.armor); expect(c.tops[1].armor).toBe(TOPS.heart.armor);
+    const i = feed('ice'); expect(i.iceT).toBeGreaterThan(3);
+  });
+  it('can be switched off', () => {
+    const d = new Duel(ARENAS.bowl, [TOPS.wok, TOPS.wok], 3, false);
+    d.launch(0, { pull: 1, aim: 0 }); d.launch(1, { pull: 1, aim: 0 });
+    run(d, 12);
+    expect(d.events.some((e) => e.type === 'itemSpawn')).toBe(false);
   });
 });
 

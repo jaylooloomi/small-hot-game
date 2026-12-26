@@ -38,9 +38,9 @@ export function autoDuel(
   tops: readonly [TopId, TopId],
   skills: readonly [Difficulty | 'novice', Difficulty | 'novice'],
   seed: number,
-  opts: { holdSpecial?: readonly [boolean, boolean]; onStep?: (d: Duel) => void } = {}
+  opts: { items?: boolean; holdSpecial?: readonly [boolean, boolean]; onStep?: (d: Duel) => void } = {}
 ): Duel {
-  const duel = new Duel(ARENAS[arena], [TOPS[tops[0]], TOPS[tops[1]]], seed);
+  const duel = new Duel(ARENAS[arena], [TOPS[tops[0]], TOPS[tops[1]]], seed, opts.items);
   const ai = [0, 1].map((i) => {
     const s = skills[i];
     const own = seed * 7919 + i * 104729;

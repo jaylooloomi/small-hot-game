@@ -1,4 +1,8 @@
 import { ARENA_R, ArenaSpec, START_R, bumperPositions, inGap } from './arenas';
+import {
+  BOMB_FUSE, BOMB_RADIUS, BUN_MASS, BUN_SCALE, BUN_TIME, Bomb, CHARM_TIME, FIRE_DPS, FIRE_TIME, ICE_TIME, ITEM_FIRST, ITEM_GAP, ITEM_IDS,
+  ITEM_LIFE, ITEM_MAX, ITEM_RADIUS, ItemDrop, ItemId, SPARK_BONUS, SPARK_TIME, TEA_SPIN,
+} from './items';
 import { Rng } from './rng';
 import { TopSpec } from './specs';
 
@@ -60,6 +64,12 @@ export interface TopState {
   down: EndReason | null;
   hits: number;
   bestHit: number;
+  /** Current contact radius and mass; the spec values except while a bun is active. */
+  r: number;
+  m: number;
+  sparkT: number;
+  bunT: number;
+  charmT: number;
 }
 
 export type DuelEvent =
@@ -76,6 +86,10 @@ export type DuelEvent =
   | { type: 'wobble'; who: number }
   | { type: 'overtime' }
   | { type: 'gates' }
+  | { type: 'itemSpawn'; item: ItemId; key: number; x: number; z: number }
+  | { type: 'item'; who: number; item: ItemId; key: number; x: number; z: number }
+  | { type: 'charm'; who: number }
+  | { type: 'bomb'; x: number; z: number }
   | { type: 'end'; loser: number; reason: EndReason };
 
 export function pullQuality(pull: number): number {
@@ -94,11 +108,21 @@ export class Duel {
   reason: EndReason | null = null;
   private rng: Rng;
   private launched = [false, false];
+  readonly items: ItemDrop[] = [];
+  readonly bombs: Bomb[] = [];
+  fireT = 0;
+  iceT = 0;
+  /** Separate stream, so turning items off does not change anything else in a replay. */
+  private itemRng: Rng;
+  private nextItem = ITEM_FIRST;
+  private itemKey = 0;
+  private bag: ItemId[] = [];
   private contact = false;
   private wobbling = [false, false];
 
-  constructor(readonly arena: ArenaSpec, specs: readonly [TopSpec, TopSpec], seed: number) {
+  constructor(readonly arena: ArenaSpec, specs: readonly [TopSpec, TopSpec], seed: number, private withItems = true) {
     this.rng = new Rng(seed);
+    this.itemRng = new Rng(seed ^ 0x1b873593);
     this.tops = [this.make(specs[0], -START_R), this.make(specs[1], START_R)];
   }
 
@@ -108,6 +132,7 @@ export class Duel {
       spin: 1, armor: spec.armor, leanX: 0, leanZ: 0, gauge: 0, dashCd: 0.6, dashT: 0,
       phase: 'none', phaseT: 0, dirX: 0, dirZ: 0, specialHit: false, stun: 0,
       airborne: false, falling: false, down: null, hits: 0, bestHit: 0,
+      r: spec.radius, m: spec.mass, sparkT: 0, bunT: 0, charmT: 0,
     };
   }
 
@@ -149,6 +174,7 @@ export class Duel {
     this.control(0, inputs[0]);
     this.control(1, inputs[1]);
     this.fields();
+    if (this.withItems) this.pickups();
     this.move(0);
     this.move(1);
     this.collide();
@@ -175,8 +201,9 @@ export class Duel {
     if (t.phase === 'windup') control *= 0.3;
     if (t.phase === 'active' && s.special === 'rush') control = 0;
     if (t.phase === 'active' && s.special === 'riposte') control *= 0.6;
-    t.vx += ix * s.steer * grip * control * DT;
-    t.vz += iz * s.steer * grip * control * DT;
+    const bite = this.iceT > 0 ? 0.55 : 1;
+    t.vx += ix * s.steer * grip * control * bite * DT;
+    t.vz += iz * s.steer * grip * control * bite * DT;
     t.leanX += ix * 0.32 * control * DT;
     t.leanZ += iz * 0.32 * control * DT;
 
@@ -243,7 +270,7 @@ export class Duel {
         break;
       case 'quake': {
         t.phaseT = 0.35;
-        const reach = QUAKE_RADIUS + o.spec.radius;
+        const reach = QUAKE_RADIUS + o.r;
         if (d < reach && !o.airborne) {
           const f = 0.55 + 0.45 * (1 - d / reach);
           this.shove(1 - who, (dx / d) * 11 * f, (dz / d) * 11 * f);
@@ -251,7 +278,7 @@ export class Duel {
           o.vy = 2.6;
           o.stun = 0.35;
           t.specialHit = true;
-          this.events.push({ type: 'hit', x: o.x - (dx / d) * o.spec.radius, y: o.y + 0.4, z: o.z - (dz / d) * o.spec.radius, nx: dx / d, nz: dz / d, power: 9 * f, by: who });
+          this.events.push({ type: 'hit', x: o.x - (dx / d) * o.r, y: o.y + 0.4, z: o.z - (dz / d) * o.r, nx: dx / d, nz: dz / d, power: 9 * f, by: who });
         }
         break;
       }
@@ -287,11 +314,11 @@ export class Duel {
         const dx = t.x - o.x;
         const dz = t.z - o.z;
         const d = Math.hypot(dx, dz);
-        const reach = SIPHON_RADIUS + o.spec.radius;
+        const reach = SIPHON_RADIUS + o.r;
         if (d < reach && d > 0.01) {
           const pull = 7.5 * (1 - d / reach) + 2.5;
-          o.vx += (dx / d) * pull * DT / o.spec.mass;
-          o.vz += (dz / d) * pull * DT / o.spec.mass;
+          o.vx += (dx / d) * pull * DT / o.m;
+          o.vz += (dz / d) * pull * DT / o.m;
           const drain = Math.min(o.spin, 0.075 * DT);
           o.spin -= drain;
           t.spin = Math.min(1.04, t.spin + drain * 0.75);
@@ -303,7 +330,7 @@ export class Duel {
 
   private shove(who: number, dvx: number, dvz: number): void {
     const t = this.tops[who];
-    const inv = 1 / Math.sqrt(t.spec.mass);
+    const inv = 1 / Math.sqrt(t.m);
     t.vx += dvx * inv;
     t.vz += dvz * inv;
   }
@@ -329,7 +356,7 @@ export class Duel {
         t.vz = t.vx * n + t.vz * c;
         t.vx = vx;
       }
-      const drag = Math.exp(-s.drag * DT);
+      const drag = Math.exp(-s.drag * (this.iceT > 0 ? 0.15 : 1) * DT);
       t.vx *= drag; t.vz *= drag;
       t.vx += -t.leanZ * 2.4 * DT;
       t.vz += t.leanX * 2.4 * DT;
@@ -341,7 +368,7 @@ export class Duel {
     t.z += t.vz * DT;
     r = Math.hypot(t.x, t.z);
 
-    if (!t.falling && r + s.radius > ARENA_R) this.wall(who, r);
+    if (!t.falling && r + t.r > ARENA_R) this.wall(who, r);
     r = Math.hypot(t.x, t.z);
     if (r > ARENA_R + 0.05) t.falling = true;
 
@@ -398,7 +425,7 @@ export class Duel {
     if (this.gatesOpen && inGap(this.arena, Math.atan2(nz, nx))) return;
     // The wall is a rail: if the hub is already beyond it, the top has left through a gate.
     if (r > ARENA_R) return;
-    const lim = ARENA_R - t.spec.radius;
+    const lim = ARENA_R - t.r;
     t.x = nx * lim;
     t.z = nz * lim;
     const vn = t.vx * nx + t.vz * nz;
@@ -416,13 +443,14 @@ export class Duel {
 
   private drums(who: number): void {
     const b = this.arena.bumpers;
-    if (!b) return;
+    // Drums duck under the floor while a giant is about: there is no lane wide enough for it.
+    if (!b || this.drumsDown) return;
     const t = this.tops[who];
     bumperPositions(this.arena, this.time).forEach((p, index) => {
       const dx = t.x - p.x;
       const dz = t.z - p.z;
       const d = Math.hypot(dx, dz) || 1e-4;
-      const min = b.radius + t.spec.radius;
+      const min = b.radius + t.r;
       if (d >= min) return;
       const nx = dx / d;
       const nz = dz / d;
@@ -440,11 +468,103 @@ export class Duel {
     });
   }
 
+  get drumsDown(): boolean {
+    return this.tops[0].r > this.tops[0].spec.radius || this.tops[1].r > this.tops[1].spec.radius;
+  }
+
+  private pickups(): void {
+    this.fireT = Math.max(0, this.fireT - DT);
+    this.iceT = Math.max(0, this.iceT - DT);
+    for (const t of this.tops) {
+      t.sparkT = Math.max(0, t.sparkT - DT);
+      t.bunT = Math.max(0, t.bunT - DT);
+      t.charmT = Math.max(0, t.charmT - DT);
+      // Grow and shrink over a moment so nobody is suddenly inside somebody else.
+      const grow = Math.max(0, Math.min(1, (t.r / t.spec.radius - 1) / (BUN_SCALE - 1) + (t.bunT > 0 ? 3 : -3) * DT));
+      t.r = grow < 1e-9 ? t.spec.radius : t.spec.radius * (1 + (BUN_SCALE - 1) * grow);
+      t.m = t.spec.mass * (1 + (BUN_MASS - 1) * grow);
+      // Fire wears both sides down but always leaves the finish to a real hit.
+      if (this.fireT > 0 && !t.falling) t.armor = Math.max(Math.min(1, t.armor), t.armor - FIRE_DPS * DT);
+    }
+
+    if (this.time >= this.nextItem) {
+      this.nextItem = this.time + this.itemRng.range(ITEM_GAP[0], ITEM_GAP[1]);
+      if (this.items.length < ITEM_MAX) {
+        // Shuffled bag: every kind shows up before any repeats.
+        if (!this.bag.length) this.bag = [...ITEM_IDS];
+        const id = this.bag.splice(Math.floor(this.itemRng.next() * this.bag.length), 1)[0];
+        const a = this.itemRng.range(0, Math.PI * 2);
+        const r = this.itemRng.range(0.6, 3.3);
+        const drop = { id, key: this.itemKey++, x: Math.cos(a) * r, z: Math.sin(a) * r, left: ITEM_LIFE };
+        this.items.push(drop);
+        this.events.push({ type: 'itemSpawn', item: id, key: drop.key, x: drop.x, z: drop.z });
+      }
+    }
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.left -= DT;
+      const reach = this.tops.map((t) => (t.falling ? Infinity : Math.hypot(t.x - it.x, t.z - it.z) - t.r - ITEM_RADIUS));
+      const who = reach[0] <= reach[1] ? 0 : 1;
+      // A freshly dropped item cannot be taken in the same instant it lands.
+      if (reach[who] < 0 && it.left < ITEM_LIFE - 0.35) {
+        this.items.splice(i, 1);
+        this.eat(who, it);
+      } else if (it.left <= 0) this.items.splice(i, 1);
+    }
+    for (let i = this.bombs.length - 1; i >= 0; i--) {
+      const b = this.bombs[i];
+      b.left -= DT;
+      if (b.left > 0) continue;
+      this.bombs.splice(i, 1);
+      this.events.push({ type: 'bomb', x: b.x, z: b.z });
+      this.tops.forEach((t, who) => {
+        const dx = t.x - b.x;
+        const dz = t.z - b.z;
+        const d = Math.hypot(dx, dz) || 0.01;
+        const reach = BOMB_RADIUS + t.r;
+        if (d > reach || t.falling) return;
+        const f = 0.5 + 0.5 * (1 - d / reach);
+        this.shove(who, (dx / d) * 9 * f, (dz / d) * 9 * f);
+        t.vy = Math.max(t.vy, 2.4);
+        t.stun = Math.max(t.stun, 0.25);
+        this.hurt(1 - who, who, 8 * f);
+      });
+    }
+  }
+
+  private eat(who: number, it: ItemDrop): void {
+    const t = this.tops[who];
+    const o = this.tops[1 - who];
+    switch (it.id) {
+      case 'spark': t.sparkT = SPARK_TIME; break;
+      case 'fire': this.fireT = FIRE_TIME; break;
+      case 'tea': t.spin = Math.min(1.04, t.spin + TEA_SPIN); break;
+      case 'bun': t.bunT = BUN_TIME; break;
+      case 'ice': this.iceT = ICE_TIME; break;
+      case 'charm': t.charmT = CHARM_TIME; break;
+      case 'bang': this.bombs.push({ key: it.key, by: who, x: it.x, z: it.z, left: BOMB_FUSE }); break;
+      case 'swap':
+        if (!o.falling) {
+          // Trade places but keep your own momentum: whoever was being chased is now the chaser.
+          for (const k of ['x', 'y', 'z'] as const) { const v = t[k]; t[k] = o[k]; o[k] = v; }
+          for (const q of this.tops) { const r = Math.hypot(q.x, q.z); const lim = ARENA_R - q.r; if (r > lim) { q.x *= lim / r; q.z *= lim / r; } }
+          this.contact = false;
+        }
+        break;
+    }
+    this.events.push({ type: 'item', who, item: it.id, key: it.key, x: it.x, z: it.z });
+  }
+
   /** Damage dealt to `to`; returns nothing because all effects land on the state. */
   private hurt(from: number, to: number, power: number): void {
     const a = this.tops[from];
     const d = this.tops[to];
-    const dmg = (power * a.spec.attack) / d.spec.defense;
+    if (d.charmT > 0) {
+      d.charmT = 0;
+      this.events.push({ type: 'charm', who: to });
+      return;
+    }
+    const dmg = (power * a.spec.attack * (a.sparkT > 0 ? SPARK_BONUS : 1)) / d.spec.defense;
     d.spin = Math.max(0, d.spin - dmg * 0.0016);
     d.armor = Math.max(0, d.armor - Math.max(0, dmg - 1.6) * 0.72);
     this.addGauge(to, dmg * 0.008);
@@ -457,7 +577,7 @@ export class Duel {
     const [a, b] = this.tops;
     const dx = b.x - a.x;
     const dz = b.z - a.z;
-    const min = a.spec.radius + b.spec.radius;
+    const min = a.r + b.r;
     const d = Math.hypot(dx, dz) || 1e-4;
     if (d >= min || Math.abs(a.y - b.y) > 0.75 || a.falling || b.falling) {
       if (d > min + 0.04) this.contact = false;
@@ -465,8 +585,8 @@ export class Duel {
     }
     const nx = dx / d;
     const nz = dz / d;
-    const ma = a.spec.mass;
-    const mb = b.spec.mass;
+    const ma = a.m;
+    const mb = b.m;
     const mt = ma + mb;
     const pen = min - d;
     a.x -= nx * pen * (mb / mt); a.z -= nz * pen * (mb / mt);
@@ -549,7 +669,7 @@ export class Duel {
       (mods[1] > mods[0] ? b : a).vy += Math.min(2.4, power * 0.14);
     }
     this.events.push({
-      type: 'hit', x: a.x + nx * a.spec.radius, y: (a.y + b.y) / 2 + 0.42, z: a.z + nz * a.spec.radius,
+      type: 'hit', x: a.x + nx * a.r, y: (a.y + b.y) / 2 + 0.42, z: a.z + nz * a.r,
       nx, nz, power, by: mods[1] >= mods[0] ? 0 : 1,
     });
   }
@@ -593,7 +713,7 @@ export class Duel {
     const drag = Math.exp(-(t.down ? 2.2 : 1.4) * DT);
     t.vx *= drag; t.vz *= drag;
     t.x += t.vx * DT; t.z += t.vz * DT;
-    const lim = ARENA_R - t.spec.radius;
+    const lim = ARENA_R - t.r;
     if (r > lim) { t.x *= lim / r; t.z *= lim / r; t.vx *= -0.4; t.vz *= -0.4; }
     const floor = this.arena.height(Math.min(r, lim));
     t.vy -= GRAVITY * DT;

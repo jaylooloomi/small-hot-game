@@ -1,5 +1,6 @@
 import { ARENA_R, angleDiff, bumperPositions } from './arenas';
 import { Duel, LaunchPlan, PERFECT_PULL, QUAKE_RADIUS, SIPHON_RADIUS, TopInput } from './duel';
+import { BOMB_RADIUS, ITEM_LIFE } from './items';
 import { Rng } from './rng';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -147,6 +148,25 @@ export class DuelAi {
       special = good ? this.rng.next() < patience : this.rng.next() < 0.03 * (1 - sk.read);
     }
 
+    // Pickups worth the detour. Fire is only attractive to whoever is ahead on armour.
+    if (foe.phase === 'none' && me.phase === 'none') {
+      let best: { x: number; z: number } | null = null;
+      let bestD = 3.4 * sk.effort;
+      for (const it of duel.items) {
+        if (it.left > ITEM_LIFE - sk.delay / 120) continue;
+        const foeArmor = duel.tops[1 - this.who].armor;
+        if ((it.id === 'fire' && me.armor < foeArmor) || (it.id === 'swap' && r < 2.5 && sk.read > 0.5)) continue;
+        const d = Math.hypot(it.x - me.x, it.z - me.z);
+        if (d < bestD) { bestD = d; best = it; }
+      }
+      if (best && (dist > 1.9 || bestD < dist)) { wx = (best.x - me.x) / (bestD || 1); wz = (best.z - me.z) / (bestD || 1); dash = dash && dist < 1.8; }
+      // Get clear of a lit firecracker, or of a giant.
+      for (const b of duel.bombs) {
+        const d = Math.hypot(b.x - me.x, b.z - me.z);
+        if (d < BOMB_RADIUS + me.r + 0.3 && this.rng.next() < sk.read) { wx = (me.x - b.x) / (d || 1); wz = (me.z - b.z) / (d || 1); dash = b.left < 0.6; }
+      }
+    }
+
     const err = this.rng.gauss() * sk.aimError;
     let x = wx * Math.cos(err) - wz * Math.sin(err);
     let z = wx * Math.sin(err) + wz * Math.cos(err);
@@ -166,7 +186,7 @@ export class DuelAi {
         x = -me.x / r; z = -me.z / r; dash = true;
       }
     }
-    for (const p of bumperPositions(duel.arena, duel.time + 0.25)) {
+    if (!duel.drumsDown) for (const p of bumperPositions(duel.arena, duel.time + 0.25)) {
       const bx = me.x - p.x;
       const bz = me.z - p.z;
       const bd = Math.hypot(bx, bz) || 1;
