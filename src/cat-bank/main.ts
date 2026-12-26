@@ -1,16 +1,19 @@
 import './catBank.css';
-import { generateSeed } from '../engine/prng';
+import { generateSeed, SeededRng } from '../engine/prng';
 import { BankSound } from './audio';
+import { HouseDesign, parseStyle, parseTheme, pickDesign } from './designs';
 import { CatBankScene } from './scene3d';
 import { CatBankSimulation } from './simulation';
 
 const TOTAL_KEY = 'catbank_total';
+const HOUSE_KEY = 'catbank_house';
 const params = new URLSearchParams(location.search);
 /** ?clean=1：OBS 直播用，隱藏所有介面、只留循環畫面 */
 const clean = params.get('clean') === '1';
 /** ?seed=數字：重現同一串演出 */
 const seedParam = Number(params.get('seed'));
-const seed = Number.isFinite(seedParam) && seedParam > 0 ? Math.floor(seedParam) : generateSeed();
+const fixedSeed = Number.isFinite(seedParam) && seedParam > 0;
+const seed = fixedSeed ? Math.floor(seedParam) : generateSeed();
 
 function readTotal(): number {
   try {
@@ -27,6 +30,34 @@ function writeTotal(n: number): void {
     // 無痕模式或 OBS 可能禁用儲存，不影響遊玩
   }
 }
+
+function lastHouse(): HouseDesign | null {
+  try {
+    const [s, t] = (localStorage.getItem(HOUSE_KEY) ?? '').split('/');
+    const style = parseStyle(s);
+    const theme = parseTheme(t);
+    return style && theme ? { style, theme } : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberHouse(d: HouseDesign): void {
+  try {
+    localStorage.setItem(HOUSE_KEY, `${d.style}/${d.theme}`);
+  } catch {
+    // 不能儲存時仍會隨機，只是無法保證跟上次不同
+  }
+}
+
+const designRng = new SeededRng(seed ^ 0x5bd1e995);
+/** 每次進場都換一棟；指定 seed 時只看 seed，才能重現同一個畫面。?house= 與 ?color= 可固定造型或顏色 */
+let design = pickDesign(designRng, fixedSeed ? null : lastHouse());
+design = {
+  style: parseStyle(params.get('house')) ?? design.style,
+  theme: parseTheme(params.get('color')) ?? design.theme,
+};
+rememberHouse(design);
 
 const stage = document.getElementById('bank-stage')!;
 const ui = document.getElementById('bank-ui')!;
@@ -47,6 +78,7 @@ ui.innerHTML = `
     <button class="cb-btn cb-auto" id="cb-auto" type="button" aria-pressed="true"></button>
     <button class="cb-btn" id="cb-one" type="button">投 1 枚</button>
     <button class="cb-btn" id="cb-two" type="button">不小心投 2 枚</button>
+    <button class="cb-btn" id="cb-house" type="button">換房子</button>
     <button class="cb-btn cb-push" id="cb-push" type="button">👉 伸手推進去</button>
   </footer>`;
 
@@ -96,13 +128,18 @@ function act(coins?: 1 | 2): void {
 }
 
 async function boot(): Promise<void> {
-  const scene = new CatBankScene(stage);
+  const scene = new CatBankScene(stage, design);
   await scene.load();
 
   stage.addEventListener('pointerdown', () => act());
   oneBtn.addEventListener('click', () => act(1));
   twoBtn.addEventListener('click', () => act(2));
   pushBtn.addEventListener('click', () => act());
+  $('cb-house').addEventListener('click', () => {
+    design = pickDesign(designRng, design);
+    rememberHouse(design);
+    scene.setHouse(design);
+  });
   autoBtn.addEventListener('click', () => {
     sound.unlock();
     sim.auto = !sim.auto;

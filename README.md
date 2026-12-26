@@ -35,7 +35,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **遊戲大廳首頁**：打開 `/`（約 18 KB gzip，秒開不載入 Three.js）
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
-- **試玩貓貓存錢屋**：打開 `/games/cat-bank/`（預設無限自動循環；`?clean=1` 隱藏介面給 OBS 用、`?seed=數字` 重現同一串演出）
+- **試玩貓貓存錢屋**：打開 `/games/cat-bank/`（預設無限自動循環；`?clean=1` 隱藏介面給 OBS 用、`?seed=數字` 重現同一串演出；每次進場隨機換房子，可用 `?house=cottage|castle|mushroom|cat`、`?color=lime|pink|sky|grape|tangerine|cherry|mint|midnight` 固定）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
 
 ## 程式與資產結構

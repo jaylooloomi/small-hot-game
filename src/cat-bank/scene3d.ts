@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RealisticAssetLoader } from '../skins/cat/assetLoader';
 import { CatActor, HandActor } from './actors';
 import type { CoinKind } from './choreography';
+import { HOUSE_THEMES, HouseDesign } from './designs';
 import { buildHouse, HouseParts } from './house';
 import { COIN_H, COIN_R, DECK_Y, PILE_CAPACITY } from './layout';
 import type { CatBankSimulation } from './simulation';
@@ -59,7 +60,9 @@ export class CatBankScene {
   private camTarget = new THREE.Vector3();
   private readonly dummy = new THREE.Object3D();
 
-  constructor(private stage: HTMLElement) {
+  private readonly backdrop = new THREE.MeshStandardMaterial({ color: 0xe9c988, roughness: 1 });
+
+  constructor(private stage: HTMLElement, design: HouseDesign) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
@@ -75,7 +78,8 @@ export class CatBankScene {
     this.scene.background = new THREE.Color(0xe6c98f);
 
     this.buildRoom();
-    this.house = buildHouse();
+    this.house = buildHouse(design);
+    this.tintRoom(design);
     this.scene.add(this.house.root);
 
     const geo = new THREE.CylinderGeometry(COIN_R, COIN_R, COIN_H, 44);
@@ -111,7 +115,7 @@ export class CatBankScene {
     this.scene.add(table);
     const wall = new THREE.Mesh(
       new THREE.PlaneGeometry(50, 24),
-      new THREE.MeshStandardMaterial({ color: 0xe9c988, roughness: 1 })
+      this.backdrop
     );
     wall.position.set(0, 11, -6);
     this.scene.add(wall);
@@ -132,6 +136,24 @@ export class CatBankScene {
     sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 5;
     this.scene.add(sun, sun.target);
+  }
+
+  private tintRoom(design: HouseDesign): void {
+    const color = HOUSE_THEMES[design.theme].backdrop;
+    this.backdrop.color.setHex(color);
+    (this.scene.background as THREE.Color).setHex(color);
+  }
+
+  /** 換一棟房子；演出不中斷，貓、手、硬幣都留在原位。 */
+  setHouse(design: HouseDesign): void {
+    const old = this.house;
+    this.house = buildHouse(design);
+    this.house.drawSign(this.lastSign);
+    if (this.cat) this.house.root.add(this.cat.root);
+    this.scene.add(this.house.root);
+    this.scene.remove(old.root);
+    old.dispose();
+    this.tintRoom(design);
   }
 
   async load(): Promise<void> {
@@ -156,7 +178,7 @@ export class CatBankScene {
     // 直式聚焦投幣台與錢堆，橫式看得到整棟屋子
     const portrait = THREE.MathUtils.clamp((1.35 - w / h) / 0.8, 0, 1);
     this.camTarget.set(THREE.MathUtils.lerp(0.15, 0, portrait), THREE.MathUtils.lerp(1.55, 1.3, portrait), 0.6);
-    const needW = THREE.MathUtils.lerp(7.0, 5.5, portrait);
+    const needW = THREE.MathUtils.lerp(7.0, 5.8, portrait);
     const needH = THREE.MathUtils.lerp(6.1, 6.3, portrait);
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const dist = Math.max(needH / 2 / tan, needW / 2 / tan / this.camera.aspect);
