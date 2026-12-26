@@ -1,3 +1,11 @@
+import {
+  climb,
+  smooth,
+  stunt,
+  chooseTrick,
+  tricks,
+  type Trick,
+} from "./motion";
 import "./game.css";
 import { Summit, rounds, gap } from "./summit";
 let challenge: Summit | undefined;
@@ -173,13 +181,14 @@ function penguin(i: number) {
   oval(body, navy, 0, 0.42, 0, 0.31, 0.38, 0.29);
   oval(body, white, 0, 0.4, 0.097, 0.278, 0.32, 0.23);
   oval(body, navy, 0, 0.77, 0, 0.335, 0.31, 0.31);
-  const wings = [];
+  const wings = [],
+    feet = [];
   for (const s of [-1, 1]) {
     oval(body, white, s * 0.109, 0.765, 0.186, 0.174, 0.19, 0.126);
     oval(body, 0x111726, s * 0.128, 0.798, 0.298, 0.039, 0.052, 0.031);
     oval(body, white, s * 0.12, 0.818, 0.323, 0.013, 0.014, 0.01);
     oval(body, 0xff977d, s * 0.202, 0.73, 0.285, 0.05, 0.025, 0.012);
-    oval(body, gold, s * 0.132, 0.067, 0.093, 0.119, 0.07, 0.195);
+    feet.push(oval(body, gold, s * 0.132, 0.07, 0.093, 0.119, 0.07, 0.195));
     wings.push(oval(body, navy, s * 0.316, 0.454, 0, 0.077, 0.213, 0.105));
   }
   oval(body, gold, 0, 0.71, 0.326, 0.092, 0.048, 0.072);
@@ -187,7 +196,18 @@ function penguin(i: number) {
   oval(body, c, 0, 0.986, 0, 0.285, 0.162, 0.274);
   oval(body, c, 0, 0.966, 0, 0.316, 0.06, 0.312);
   oval(body, white, 0, 1.154, 0, 0.092, 0.092, 0.092);
-  return { root, body, wings, phase: i * 1.5, seed: Math.random() * 6 };
+  return {
+    id: i,
+    queued: undefined as Trick | undefined,
+    performing: undefined as Trick | undefined,
+    root,
+    body,
+    feet,
+    wings,
+    lastTime: 0,
+    phase: i * 1.5,
+    seed: Math.random() * 6,
+  };
 }
 const birds = Array.from({ length: 15 }, (_, i) => penguin(i));
 
@@ -228,7 +248,9 @@ function layout(n: number) {
   count = T.MathUtils.clamp(n, 1, birds.length);
   birds.forEach((b, i) => {
     b.root.visible = i < count;
+    b.performing = undefined;
     b.phase = (birds[0].phase + (i * 20) / count) % 20;
+    b.lastTime = b.phase;
   });
   el("count").textContent = count + " 隻";
 }
@@ -248,7 +270,11 @@ if (new URLSearchParams(location.search).get("clean") === "1") hide();
 onkeydown = (e) => {
   if (e.key.toLowerCase() === "h") hide();
 };
-renderer.domElement.ondblclick = hide;
+const lastPoint = new T.Vector2();
+let lastTap = -Infinity;
+renderer.domElement.ondblclick = () => {
+  if (performance.now() - lastTap > 600) hide();
+};
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -451,6 +477,123 @@ addEventListener("keydown", (e) => {
   }
 });
 
+const names = [
+  "辣椒",
+  "薄荷",
+  "芋圓",
+  "布丁",
+  "蜜桃",
+  "海鹽",
+  "青豆",
+  "番茄",
+  "抹茶",
+  "葡萄",
+  "芒果",
+  "莓果",
+  "藍莓",
+  "奇異果",
+  "櫻桃",
+];
+type Bird = (typeof birds)[number];
+let featured: Bird | undefined;
+const previousTarget = new V(),
+  previousPosition = new V();
+const desired = new V(),
+  focus = new V();
+const forward = new V(1, 0, 0);
+function showTrick() {
+  if (!featured) return;
+  const b = featured;
+  el("name").textContent = names[b.id];
+  el("action").textContent =
+    b.queued !== undefined
+      ? "已預約 " + tricks[b.queued]
+      : b.performing !== undefined
+        ? "表演中 " + tricks[b.performing]
+        : "選擇滑道特技";
+}
+function follow(b?: Bird) {
+  if (!featured && b) {
+    if (paused) el("pause").click();
+    previousTarget.copy(controls.target);
+    previousPosition.copy(camera.position);
+  }
+  if (featured && !b) {
+    camera.position.copy(previousPosition);
+    controls.target.copy(previousTarget);
+    controls.update();
+  }
+  featured = b;
+  controls.enabled = !b;
+  document.body.classList.toggle("following", !!b);
+  showTrick();
+}
+function film(b: Bird, seconds: number) {
+  const tall = camera.aspect < 0.8;
+  focus.copy(b.root.position);
+  focus.y += 0.54;
+  desired
+    .set(
+      3.4 -
+        7.4 * smooth((b.phase - 9.25) / 3.25) * smooth((20 - b.phase) / 2.5),
+      2.5,
+      5.5,
+    )
+    .multiplyScalar(tall ? 1.36 : 1)
+    .add(focus);
+  const alpha = 1 - Math.exp(-seconds * 8);
+  camera.position.lerp(desired, alpha);
+  controls.target.lerp(focus, alpha);
+  camera.lookAt(controls.target);
+}
+el("follow").onclick = () => follow(birds[0]);
+el("next").onclick = () => follow(birds[((featured?.id ?? 0) + 1) % count]);
+el("back").onclick = () => follow();
+tricks.forEach((name, i) => {
+  const button = el("trick" + i);
+  button.textContent = name;
+  button.onclick = () => {
+    if (!featured) return;
+    featured.queued = i as Trick;
+    showTrick();
+  };
+});
+const pointer = new T.Vector2();
+const raycaster = new T.Raycaster();
+const canvas = renderer.domElement;
+let startPoint: T.Vector2 | undefined;
+canvas.addEventListener("pointerdown", (e) => {
+  startPoint = e.isPrimary ? new T.Vector2(e.clientX, e.clientY) : undefined;
+});
+canvas.addEventListener("pointerup", (e) => {
+  if (!startPoint || challenge) return;
+  pointer.set(e.clientX, e.clientY);
+  if (pointer.distanceTo(startPoint) > 6) return;
+  if (e.pointerType === "touch") {
+    const now = performance.now();
+    const double = now - lastTap < 350 && pointer.distanceTo(lastPoint) < 32;
+    lastPoint.copy(pointer);
+    lastTap = now;
+    if (double) {
+      hide();
+      return;
+    }
+  }
+  if (document.body.classList.contains("clean")) return;
+  pointer.set(
+    (2 * e.clientX) / innerWidth - 1,
+    1 - (2 * e.clientY) / innerHeight,
+  );
+  raycaster.setFromCamera(pointer, camera);
+  flock.computeBoundingSphere();
+  const hit = raycaster.intersectObject(flock, false)[0];
+  if (hit?.instanceId !== undefined)
+    follow(birds[Math.floor(hit.instanceId / birds[0].body.children.length)]);
+});
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && featured) follow();
+});
+
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const seconds = Math.min(clock.getDelta(), 0.1);
@@ -465,28 +608,45 @@ renderer.setAnimationLoop(() => {
     const old = b.phase;
     b.phase = (old + dt) % 20;
     if (b.phase < old) b.seed = Math.random() * 6;
+    const t =
+      b.phase +
+      0.14 * r * Math.sin(b.seed) * Math.sin((Math.PI * b.phase) / 10);
+    if (b.lastTime < 12 && t >= 12 && !s) {
+      b.performing = b.queued;
+      b.queued = undefined;
+      if (b === featured) showTrick();
+    }
+    if (b.lastTime < 15.6 && t >= 15.6) {
+      b.performing = undefined;
+      if (b === featured) showTrick();
+    }
+    b.lastTime = t;
     if (old < 10 && b.phase >= 10)
       el("laps").textContent = String(++laps).padStart(3, "0");
-    const t =
-        b.phase +
-        0.14 * r * Math.sin(b.seed) * Math.sin((Math.PI * b.phase) / 10),
-      f = t % 1,
-      i = Math.floor(t),
-      wave = Math.sin(f * Math.PI),
-      wobble = Math.sin(t * Math.PI);
-    const { root, body, wings, seed } = b;
+
+    const { root, body, wings, feet, seed } = b;
+    let spread = 0.45;
+    let stride = 0;
+    body.scale.setScalar(1);
     if (t < 10) {
-      const jump = wave * (0.29 + r * 0.084 * Math.sin(seed + i));
-      root.position.set(
-        -4 + 0.8 * (i + f * f * (3 - 2 * f)),
-        0.32 * t + jump,
-        -1.5 + r * 0.079 * wobble * Math.cos(seed + i),
+      const p = climb(t, seed, r);
+      root.position.set(p.x, p.y, p.z);
+      root.rotation.y = Math.PI / 2 + 0.13 * p.side * p.swing;
+      body.scale.set(
+        1 + 0.055 * p.squash,
+        1 - 0.095 * p.squash,
+        1 + 0.055 * p.squash,
       );
-      root.rotation.y = Math.PI / 2 + 0.13 * wobble;
-      body.rotation.set(0.17 * Math.sin(2 * Math.PI * f), 0, 0.16 * wobble);
+      body.rotation.set(
+        0.13 * Math.sin(2 * Math.PI * p.flight),
+        0,
+        0.105 * p.side * p.swing,
+      );
+      stride = p.swing * p.side;
+      spread += p.swing * (0.86 + r * 0.24 * Math.cos(seed + 7 * t));
     } else {
-      const a = (t - 10) / 10,
-        envelope = Math.sin(Math.PI * a);
+      const a = (t - 10) / 10;
+      const envelope = Math.sin(Math.PI * a);
       const u =
         a -
         0.055 * Math.sin(2 * Math.PI * a) +
@@ -495,33 +655,31 @@ renderer.setAnimationLoop(() => {
         track(u, r * 0.09 * envelope * Math.sin(seed + 13 * u)),
       );
       const d = path.getTangentAt(u);
+      const blend = smooth(Math.min(a, 1 - a) * 16);
+      d.lerp(forward, 1 - blend).normalize();
       root.rotation.y = Math.atan2(d.x, d.z);
+      const ahead = path.getTangentAt(Math.min(1, u + 0.025));
+      const bank =
+        T.MathUtils.clamp(d.z * ahead.x - d.x * ahead.z, -0.38, 0.38) * blend;
+      const trick = b.performing ?? chooseTrick(b.id, seed);
+      const power =
+        b.performing !== undefined ? 1 : seed < r * 3.5 ? 0.65 + 0.35 * r : 0;
+      const pose = stunt(t, trick, power);
+      root.position.y += pose.lift;
       body.rotation.set(
-        envelope * (0.39 - d.y),
-        0,
-        envelope * 0.33 * Math.sin(12 * u + seed * r),
+        -Math.asin(d.y) + pose.pitch,
+        pose.yaw,
+        -bank + pose.roll,
       );
+      spread += blend * (0.86 + r * 0.18 * Math.cos(seed + 7 * t) + pose.flap);
     }
-    // A different celebration on the long downhill stretch each lap.
-    if (t > 12 && t < 16) {
-      const progress = (t - 12) / 4;
-      const lift = Math.sin(Math.PI * progress) ** 2;
-      const trick = Math.floor(seed * 2);
-      if (trick < 7 && r > 0) {
-        root.position.y += lift * r * (trick < 3 ? 0.85 : 0.38);
-        if (trick < 3)
-          body.rotation.y += r * lift * 1.4 * (trick === 0 ? -1 : 1);
-        else
-          body.rotation.z += r * lift * 0.45 * Math.sin(progress * 4 * Math.PI);
-      }
+    for (let j = 0; j < 2; j++) {
+      const sign = j ? 1 : -1;
+      wings[j].rotation.z = sign * spread;
+      feet[j].position.z = 0.093 + 0.09 * sign * stride;
+      feet[j].position.y = 0.07 + 0.035 * Math.abs(stride);
+      feet[j].rotation.x = -0.24 * stride * sign;
     }
-    wings.forEach(
-      (w, j) =>
-        (w.rotation.z =
-          (j ? 1 : -1) *
-          (0.45 +
-            (t < 10 ? wave : 1) * (0.86 + r * 0.24 * Math.cos(seed + 7 * t)))),
-    );
   }
   if (s && !s.finished) {
     judge(false);
@@ -529,6 +687,7 @@ renderer.setAnimationLoop(() => {
       T.MathUtils.clamp(50 - s.distance * 50, 0, 100) + "%";
     halo.scale.setScalar(1 + Math.max(0, 1 - Math.abs(s.distance)) * 0.38);
   }
+  if (featured) film(featured, seconds);
   syncFlock();
   effects(seconds);
   renderer.render(scene, camera);

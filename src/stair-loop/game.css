@@ -126,3 +126,53 @@ body:not(.playing) #game,
     font-size: 14px;
   }
 }
+#director {
+  display: none;
+  position: fixed;
+  bottom: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #10394df5;
+  border-radius: 24px;
+  padding: 14px;
+  text-align: center;
+  white-space: nowrap;
+  color: white;
+}
+.following:not(.clean) #director {
+  display: grid;
+  gap: 8px;
+}
+.following :is(nav, aside) {
+  display: none;
+}
+#director strong {
+  color: #ffcf56;
+  font-size: 19px;
+}
+#director button {
+  color: #10394d;
+  margin: 0 2px;
+  padding: 10px 13px;
+}
+#director button[id^="trick"] {
+  background: #ffcf56;
+}
+#director button:hover {
+  background: #ffae39;
+}
+@media (max-height: 500px) {
+  #director {
+    bottom: 6px;
+    padding: 8px;
+    gap: 4px;
+  }
+  #director button {
+    padding: 6px;
+  }
+}
+@media (min-width: 601px) and (max-width: 760px) {
+  aside {
+    flex-direction: column;
+  }
+}
