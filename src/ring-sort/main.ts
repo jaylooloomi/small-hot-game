@@ -210,7 +210,8 @@ class RingSortApp {
       store(KEY_LEVEL, String(this.playerLevel));
     }
     this.wonTotal = this.wonTimer = this.driver === 'ai' ? 3.4 : 8;
-    if (this.stage === 'game' && this.driver === 'human') this.showWin();
+    // AI 過關也要填好內容：玩家可能在慶祝途中換手，面板會立刻出現
+    this.showWin();
     this.syncUI();
   }
 
@@ -304,8 +305,9 @@ class RingSortApp {
   }
 
   private undo(): void {
+    if (this.flow !== 'playing') return;
     const m = this.history.pop();
-    if (!m || this.flow !== 'playing') return;
+    if (!m) return;
     if (isPegComplete(this.board[m.to], this.level.spec.capacity)) this.scene.setPegDone(m.to, false);
     const back = { from: m.to, to: m.from, count: m.count };
     applyMove(this.board, back);
@@ -404,7 +406,7 @@ class RingSortApp {
           this.undo();
           this.aiWait = 0.15;
         } else {
-          this.clearThen(() => this.newLevel('ai'));
+          this.clearThen(() => this.newLevel(this.driver));
         }
         return;
       }
