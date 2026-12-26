@@ -1,3 +1,4 @@
+import { Audience } from './audience';
 import './editor.css';
 import { Playlist } from './playlist';
 import { setupEditor } from './editor';
@@ -70,6 +71,13 @@ camera.position.set(0, -18, 70);
 camera.lookAt(0, 0, 0);
 let settling = false;
 let needsRender = true;
+const audienceWindow = new Audience(
+  document.getElementById('project')!,
+  () => {
+    needsRender = true;
+  },
+  drawFrame,
+);
 function resize() {
   needsRender = true;
   if (!interrupted) {
@@ -114,6 +122,12 @@ function resize() {
     innerHeight,
   );
   camera.updateProjectionMatrix();
+  audienceWindow.fit({
+    width: innerWidth,
+    height: innerHeight,
+    centerY: (innerHeight + top - bottom) / 2,
+    unitsPerPixel: scale,
+  });
 }
 onresize = resize;
 resize();
@@ -823,7 +837,10 @@ document.addEventListener('visibilitychange', () => {
   else needsRender = true;
 });
 renderer.setAnimationLoop(() => {
-  if (interrupted || document.hidden) return;
+  if (!document.hidden) drawFrame();
+});
+function drawFrame() {
+  if (interrupted) return;
   const dt = Math.min(0.1, clock.getDelta());
   if (!manual && !paused) advance(playing ? dt : dt * parseFloat(speed.value));
   const moving =
@@ -858,4 +875,20 @@ renderer.setAnimationLoop(() => {
   beads.count = count;
   if (count) beads.instanceMatrix.needsUpdate = true;
   renderer.render(scene, camera);
-});
+  if (audienceWindow.open) {
+    audienceWindow.paint(
+      canvas,
+      live
+        ? {
+            message: $('message').textContent ?? '',
+            labels: buttons.map((b) => b.textContent ?? ''),
+            progress: progress.value,
+            correct:
+              hostStage === 'answer'
+                ? questions[round].choices.indexOf(questions[round].answer)
+                : -1,
+          }
+        : undefined,
+    );
+  }
+}

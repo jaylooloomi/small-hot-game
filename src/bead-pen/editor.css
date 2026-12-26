@@ -220,3 +220,32 @@
     padding: 6px;
   }
 }
+
+@media (max-width: 560px) {
+  header strong {
+    font-size: 0;
+    display: none;
+  }
+  header {
+    justify-content: center;
+  }
+  header strong b {
+    font-size: 20px;
+  }
+  header span {
+    display: flex;
+    gap: 4px;
+  }
+  header button {
+    padding: 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  header button {
+    padding: 7px 5px;
+  }
+  header span {
+    gap: 3px;
+  }
+}

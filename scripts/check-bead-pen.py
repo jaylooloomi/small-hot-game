@@ -58,8 +58,18 @@ def verify(origin):
         assert page.evaluate("window.lastShare") == drawing
 
         page.click("#play")
+        with page.expect_popup() as opened:
+            page.click("#project")
+        screen = opened.value
+        screen.on("pageerror", lambda error: errors.append(str(error)))
+        screen.set_viewport_size({"width": 840, "height": 472})
         page.click("#schedule")
         page.fill("#entries", "73,2027")
+        assert "73,2027" not in screen.content()
+        assert not screen.locator("button, input, textarea").count()
+        snapshot = screen.screenshot()
+        page.wait_for_timeout(700)
+        assert screen.screenshot() != snapshot
         page.click("#add")
         page.locator("#motifs button").first.click()
         page.click("#playNow")
@@ -75,12 +85,18 @@ def verify(origin):
         page.click("#stopList")
         assert not page.locator("#schedule.active").count()
 
-        page.goto(base + "?live=1")
+        page.click("#live")
+        screen.wait_for_selector("#options span")
+        assert screen.locator("#options span").all_text_contents() == page.locator("#answers button").all_text_contents()
         page.wait_for_function("document.querySelector('progress')?.value >= .55")
         page.wait_for_timeout(500)
         assert page.locator("progress").evaluate("p => p.value") == .55
         page.keyboard.press("Space")
         page.wait_for_selector(".right")
+        screen.wait_for_selector(".correct")
+        assert screen.locator(".correct").inner_text() == page.locator(".right").inner_text()
+        screen.close()
+        page.wait_for_selector("#project:not(.active)")
         page.click("#host")
         assert page.locator("progress").evaluate("p => p.value") < .2
         # Lose the GPU context in the middle of a live question. A stalled
