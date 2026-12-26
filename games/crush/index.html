@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-TW">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><link rel="icon" href="data:," /><title>賽博壓縮機 • CRUSH LAB</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #101318;
+      color: #eef2f4;
+      font: 15px system-ui;
+      --y: #ffd337;
+    }
+    main {
+      height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+    header,
+    footer,
+    nav,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    footer {
+      padding: 18px 4vw;
+      background: #14181d;
+      border: 1px solid #30353a;
+      justify-content: space-between;
+    }
+    strong {
+      letter-spacing: 2px;
+      font: 900 21px Arial;
+    }
+    i {
+      display: inline-block;
+      width: 35px;
+      height: 16px;
+      transform: skew(-25deg);
+      background: repeating-linear-gradient(
+        90deg,
+        var(--y) 0 8px,
+        transparent 8px 12px
+      );
+      margin-right: 10px;
+    }
+    button,
+    select,
+    label {
+      background: #262c32;
+      color: inherit;
+      font: 700 15px system-ui;
+      border: 1px solid #40454b;
+      border-radius: 7px;
+      padding: 12px 17px;
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover,
+    label:hover {
+      border-color: var(--y);
+    }
+    button.active,
+    #go {
+      background: var(--y);
+      color: #131619;
+      border-color: transparent;
+    }
+    #go {
+      min-width: 155px;
+    }
+    article {
+      position: relative;
+      min-height: 0;
+      background: radial-gradient(ellipse at 50% 42%, #37424b, #0b0e12 75%);
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+    }
+    aside,
+    small {
+      position: absolute;
+      left: 4vw;
+      pointer-events: none;
+    }
+    aside {
+      top: 6%;
+      max-width: 55%;
+      overflow-wrap: anywhere;
+    }
+    small {
+      bottom: 5%;
+      color: #9daab6;
+    }
+    b {
+      font: bold 12px monospace;
+      color: var(--y);
+      letter-spacing: 2px;
+    }
+    h1 {
+      margin: 6px 0;
+      font-size: clamp(20px, 3vw, 42px);
+    }
+    #fileName {
+      color: #c1ced9;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    nav {
+      gap: 5px;
+    }
+    #status {
+      color: var(--y);
+    }
+    @media (max-width: 800px) {
+      header,
+      footer {
+        flex-wrap: wrap;
+        padding: 10px;
+        gap: 8px;
+      }
+      button,
+      label,
+      select {
+        font-size: 13px;
+        padding: 10px;
+      }
+      section {
+        width: 100%;
+        gap: 6px;
+        justify-content: center;
+      }
+      strong {
+        font-size: 14px;
+      }
+      i {
+        width: 22px;
+      }
+      aside {
+        top: 3%;
+        font-size: 12px;
+      }
+      small {
+        bottom: 2%;
+      }
+      #go {
+        flex: 1;
+        min-width: 90px;
+      }
+      h1 {
+        font-size: 18px;
+      }
+      footer section > * {
+        min-width: 0;
+      }
+    }
+
+    #meter {
+      position: absolute;
+      top: 7%;
+      right: 4vw;
+      text-align: right;
+      pointer-events: none;
+    }
+    output {
+      display: block;
+      font: bold 36px monospace;
+    }
+    progress {
+      accent-color: var(--y);
+      width: 130px;
+      height: 10px;
+    }
+    #round {
+      font: 14px system-ui;
+      color: #ccd4df;
+      margin-top: 8px;
+    }
+    #fileName {
+      font-weight: bold;
+      font-size: 19px;
+    }
+    @media (max-width: 1130px) {
+      footer {
+        flex-wrap: wrap;
+        justify-content: center;
+        padding: 9px;
+      }
+      section {
+        justify-content: center;
+      }
+      button,
+      select,
+      label {
+        padding: 10px;
+        font-size: 14px;
+      }
+    }
+    @media (max-width: 700px) {
+      #meter {
+        top: 3%;
+      }
+      output {
+        font-size: 22px;
+      }
+      progress {
+        width: 80px;
+      }
+      #fileName {
+        font-size: 14px;
+      }
+      small {
+        font-size: 10px;
+      }
+      button,
+      select,
+      label {
+        padding: 9px 6px;
+        font-size: 12px;
+      }
+      #sample {
+        max-width: 28vw;
+      }
+      strong {
+        font-size: 12px;
+        letter-spacing: 0;
+      }
+      header {
+        padding: 7px;
+      }
+      i {
+        display: none;
+      }
+      aside h1 {
+        margin: 2px 0;
+      }
+      aside p {
+        margin: 4px 0;
+      }
+    }
+
+    @media (max-width: 430px) {
+      header strong {
+        font-size: 10px;
+      }
+      header button {
+        padding: 9px 5px;
+      }
+      nav {
+        gap: 3px;
+      }
+      #speed {
+        max-width: 29vw;
+      }
+    }
+    @media (max-width: 360px) {
+      header a {
+        display: none;
+      }
+      header {
+        justify-content: center;
+      }
+      footer {
+        padding: 6px 2px;
+      }
+      section {
+        gap: 3px;
+      }
+    }
+    aside, #meter, small {
+      background: #101318d9;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+    @media(max-width: 700px) {
+      aside, #meter, small {padding: 5px 7px}
+      aside {max-width: 51%}
+    }
+  </style>
+  <main>
+    <header>
+      <a href="../../"
+        ><strong><i></i>CRUSH LAB</strong></a
+      >
+      <nav>
+        <button class="active" id="press">液壓機</button
+        ><button id="mill">雙軸絞碎機</button> <button id="focus">特寫</button
+        ><button id="sound">音效 開</button>
+      </nav>
+    </header>
+    <article>
+      <aside>
+        <b>SANDBOX / 50</b>
+        <h1>液壓實驗室</h1>
+        <div id="fileName"></div>
+        <p id="status" role="status">初始化中…</p>
+      </aside>
+      <div id="meter">
+        <b>模擬負載</b><output>0%</output
+        ><progress max="100" value="0"></progress>
+        <div id="round"></div>
+      </div>
+      <small>拖曳旋轉 · 滾輪縮放 · 拖入 STEP / IGES / BREP / STL / OBJ</small>
+    </article>
+    <footer>
+      <section>
+        <select id="sample" aria-label="測試物件"></select
+        ><button id="random">隨機</button
+        ><label
+          >＋ 匯入 CAD<input
+            type="file"
+            hidden
+            accept=".stp,.step,.iges,.igs,.brep,.stl,.obj" /></label
+        ><select id="loop" aria-label="循環模式">
+          <option value="off">單次</option>
+          <option value="repeat">連壓同款</option>
+          <option value="mix">隨機連壓</option>
+        </select>
+      </section>
+      <section>
+        <select id="speed" aria-label="速度">
+          <option value="auto">精彩慢動作</option>
+          <option value=".25">0.25×</option>
+          <option selected value="1">1×</option>
+          <option value="2">2×</option></select
+        ><button id="reset">↺ 重置</button
+        ><button id="go" disabled>▶ 啟動</button>
+      </section>
+    </footer>
+  </main>
+  <script type="module" src="/src/crush/main.ts"></script>
+</html>

@@ -53,6 +53,59 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
+    "id": "crush",
+    "status": "playable",
+    "size": "quarter",
+    "route": "games/crush/",
+    "coverImage": "portal/crush.png",
+    "copy": {
+      "zh-TW": {
+        "title": "賽博壓縮機",
+        "description": "西瓜會先裂，還是汽水罐先扁？任選 50 種道具連壓，或匯入自己的 CAD 模型。",
+        "playLabel": "開始破壞",
+        "howToLabel": "玩法",
+        "howToSteps": [
+          "選擇機台與測試物件，或匯入模型。",
+          "啟動機台，拖曳旋轉視角。"
+        ],
+        "tip": "試試「特寫」搭配「精彩慢動作」，看清破裂瞬間。"
+      },
+      "en": {
+        "title": "Crush Lab",
+        "description": "Crush or shred your own CAD models.",
+        "playLabel": "Play",
+        "howToLabel": "How to play",
+        "howToSteps": [
+          "Choose a machine and a sample or import a model.",
+          "Start the machine and drag to orbit."
+        ],
+        "tip": "Use 0.25× for slow motion."
+      },
+      "ja": {
+        "title": "圧縮ラボ",
+        "description": "自分の CAD モデルをプレス機や粉砕機で壊そう。",
+        "playLabel": "遊ぶ",
+        "howToLabel": "遊び方",
+        "howToSteps": [
+          "機械を選び、モデルを読み込む。",
+          "起動してドラッグで視点を回す。"
+        ],
+        "tip": "0.25× でスロー再生。"
+      },
+      "ko": {
+        "title": "압축 실험실",
+        "description": "내 CAD 모델을 압축하거나 분쇄하세요.",
+        "playLabel": "시작",
+        "howToLabel": "게임 방법",
+        "howToSteps": [
+          "기계와 모델을 선택하세요.",
+          "기계를 작동하고 드래그로 회전하세요."
+        ],
+        "tip": "0.25×로 천천히 보세요."
+      }
+    }
+  },
+  {
     id: 'bubble-rush',
     status: 'playable',
     size: 'half',
