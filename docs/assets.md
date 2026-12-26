@@ -10,6 +10,7 @@
 |---|---|---|---|---|---|
 | `public/assets/models/cat_orange.glb` | 前景主角橘貓（55 根骨骼、5 組動畫） | [Grab3D — Maine Coon Cat (Rigged)](https://grab3d.com/models/animals/maine-coon-cat/) | **CC0 1.0**（可商用、免署名） | 2,853 KB / 64,230 tris | 減面（300k→64k）、Meshopt 壓縮、1K WebP、色域校準為暖橘白虎斑 |
 | `public/assets/models/owner_olive.glb` | 背景工作主人（24 根骨骼） | [Grab3D — Man in T-Shirt (Rigged)](https://grab3d.com/models/characters/man-in-t-shirt/) | **CC0 1.0**（可商用、免署名） | 608 KB / 27,000 tris | 減面（300k→27k）、Meshopt 壓縮、1K WebP、上衣校準橄欖綠＋深黑髮 |
+| `public/assets/models/owner_woman.glb` | 女生房間專屬女主人（54 根骨骼含五指） | [Grab3D — Casual Woman (Rigged)](https://grab3d.com/models/characters/woman/) | **CC0 1.0**（可商用、免署名） | 2,175 KB / 67,727 tris | 減面（242k→68k 保留臉部柔順度）、Meshopt 壓縮、保留 2K 質感與完整五指骨架，於女生房間按需懶載入 |
 | `public/assets/models/office_chair_dark.glb` | 主人黑色辦公椅 | [Grab3D — Office Chair](https://grab3d.com/models/furniture/office-chair/) | **CC0 1.0**（可商用、免署名） | 179 KB / 10,838 tris | Meshopt 壓縮、512px WebP、色調校準為深炭黑 |
 | `public/assets/models/bookshelf_teal.glb` | 右側深青色書櫃（含植栽） | [Grab3D — Bookshelf](https://grab3d.com/models/furniture/bookshelf/) | **CC0 1.0**（可商用、免署名） | 420 KB / 13,533 tris | Meshopt 壓縮、512px WebP、木作色調校準深青綠（保留綠葉原色） |
 | `public/assets/models/houseplant_opt.glb` | 左側窗邊盆栽組 | [Grab3D — Houseplant Set](https://grab3d.com/models/furniture/houseplant-set/) | **CC0 1.0**（可商用、免署名） | 226 KB / 10,986 tris | Meshopt 壓縮、512px WebP |

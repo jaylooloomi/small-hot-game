@@ -38,8 +38,15 @@ export class RealisticOwnerController {
   private time = 0;
   private turnAmount = 0;
   private stretchAmount = 0;
+  private preserveNaturalColors: boolean;
+  private palmAxisMinusZ: boolean;
 
-  constructor(gltf: GLTF) {
+  constructor(
+    gltf: GLTF,
+    opts?: { heightMeters?: number; preserveNaturalColors?: boolean; palmAxisMinusZ?: boolean }
+  ) {
+    this.preserveNaturalColors = Boolean(opts?.preserveNaturalColors);
+    this.palmAxisMinusZ = Boolean(opts?.palmAxisMinusZ);
     this.model = gltf.scene;
     this.model.traverse((obj) => {
       if (obj instanceof THREE.SkinnedMesh || obj instanceof THREE.Mesh) {
@@ -53,12 +60,12 @@ export class RealisticOwnerController {
             map: mat.map,
             normalMap: mat.normalMap,
             roughnessMap: mat.roughnessMap,
-            roughness: Math.max(0.86, mat.roughness),
+            roughness: Math.max(0.76, mat.roughness),
             metalness: 0.0,
             sheen: 0.28,
-            sheenRoughness: 0.88,
-            sheenColor: new THREE.Color('#c8d4b0'),
-            envMapIntensity: 0.4,
+            sheenRoughness: 0.86,
+            sheenColor: new THREE.Color(this.preserveNaturalColors ? '#ffe6dc' : '#c8d4b0'),
+            envMapIntensity: 0.42,
             side: mat.side,
           });
           this.bodyMaterials.push(phys);
@@ -71,8 +78,10 @@ export class RealisticOwnerController {
       }
     });
 
-    this.root = normalizeModelToHeight(this.model, 1.74);
-    this.root.name = 'RealisticOwnerCharacter';
+    this.root = normalizeModelToHeight(this.model, opts?.heightMeters ?? 1.74);
+    this.root.name = this.preserveNaturalColors
+      ? 'RealisticFemaleOwnerCharacter'
+      : 'RealisticOwnerCharacter';
   }
 
   /** Returns world position next to owner's turning left ear for Scene 03 glowing amber `<<` chevrons! */
@@ -229,13 +238,19 @@ export class RealisticOwnerController {
     if (rawPalm.lengthSq() < 1e-6) return;
     rawPalm.normalize();
 
-    // LeftHand: local +X is palm normal; RightHand: local -X is palm normal
-    const xAxis = handName === 'LeftHand' ? rawPalm : rawPalm.negate();
-    const zAxis = TMP_V3.crossVectors(xAxis, yAxis).normalize();
-    // Re-orthogonalize xAxis just in case
-    xAxis.crossVectors(yAxis, zAxis).normalize();
-
-    TMP_M4.makeBasis(xAxis, yAxis, zAxis);
+    if (this.palmAxisMinusZ) {
+      // Grab3D Casual Woman (54-bone rig): local +Y = fingertips, local -Z = palm normal (thumbs naturally UP!)
+      const zAxis = rawPalm.clone().negate();
+      const xAxis = TMP_V3.crossVectors(yAxis, zAxis).normalize();
+      zAxis.crossVectors(xAxis, yAxis).normalize();
+      TMP_M4.makeBasis(xAxis, yAxis, zAxis);
+    } else {
+      // Grab3D Man in T-Shirt (24-bone rig): LeftHand local +X = palm normal, RightHand local -X = palm normal
+      const xAxis = handName === 'LeftHand' ? rawPalm : rawPalm.negate();
+      const zAxis = TMP_V3.crossVectors(xAxis, yAxis).normalize();
+      xAxis.crossVectors(yAxis, zAxis).normalize();
+      TMP_M4.makeBasis(xAxis, yAxis, zAxis);
+    }
     const targetWorldQ = TMP_Q1.setFromRotationMatrix(TMP_M4);
 
     const parentWorldQ = hand.parent.getWorldQuaternion(TMP_Q2);
@@ -251,6 +266,14 @@ export class RealisticOwnerController {
   }
 
   setThemeTint(hexColor: string, sheenHex = '#c8d4b0'): void {
+    if (this.preserveNaturalColors) {
+      const sheen = new THREE.Color('#ffe6dc');
+      for (const m of this.bodyMaterials) {
+        m.color.set('#ffffff');
+        m.sheenColor.copy(sheen);
+      }
+      return;
+    }
     const col = new THREE.Color(hexColor);
     const sheen = new THREE.Color(sheenHex);
     for (const m of this.bodyMaterials) {
@@ -401,21 +424,24 @@ export class RealisticOwnerController {
         // Palms cup cat's left & right cheeks symmetrically from outside, squeezing inward like plush mochi!
         const squeeze = (0.5 + 0.5 * s1) * 0.014 * rubAmp;
         const rubY = c1 * 0.012 * rubAmp;
-        const headCenter = new THREE.Vector3(cat.x, cat.y + 0.195, cat.z - 0.01);
+        const yAdj = this.palmAxisMinusZ ? -0.042 : 0;
+        const zAdj = this.palmAxisMinusZ ? -0.025 : 0;
+        const headCenter = new THREE.Vector3(cat.x, cat.y + 0.195 + yAdj, cat.z - 0.01 + zAdj);
         leftTarget.set(headCenter.x + 0.105 - squeeze, headCenter.y + rubY, headCenter.z - 0.075);
         rightTarget.set(headCenter.x - 0.105 + squeeze, headCenter.y - rubY, headCenter.z - 0.075);
 
-        leftFinger.set(-0.22, -0.22, 0.95);
-        leftPalm.set(-0.96, -0.16, -0.2);
-        rightFinger.set(0.22, -0.22, 0.95);
-        rightPalm.set(0.96, -0.16, -0.2);
+        leftFinger.set(-0.22, this.palmAxisMinusZ ? -0.08 : -0.22, 0.95);
+        leftPalm.set(-0.96, -0.1, -0.2);
+        rightFinger.set(0.22, this.palmAxisMinusZ ? -0.08 : -0.22, 0.95);
+        rightPalm.set(0.96, -0.1, -0.2);
       } else if (petStyle === 'back_ruffle') {
         // Both palms rest flush above cat's back/shoulders, ruffling rapidly back-and-forth!
         const strokeL = s1 * 0.032 * rubAmp;
         const strokeR = -s1 * 0.032 * rubAmp;
         const pressL = Math.abs(c1) * 0.012 * rubAmp;
         const pressR = Math.abs(s1) * 0.012 * rubAmp;
-        const backCenter = new THREE.Vector3(cat.x, cat.y + 0.195, cat.z - 0.045);
+        const yAdj = this.palmAxisMinusZ ? -0.02 : 0;
+        const backCenter = new THREE.Vector3(cat.x, cat.y + 0.195 + yAdj, cat.z - 0.045);
         leftTarget.set(backCenter.x + 0.088, backCenter.y - pressL, backCenter.z - 0.055 + strokeL);
         rightTarget.set(backCenter.x - 0.088, backCenter.y - pressR, backCenter.z - 0.055 + strokeR);
 
@@ -428,8 +454,11 @@ export class RealisticOwnerController {
         // Wrists placed cleanly beside cat's ribcage so palms hug flush on her OUTER sides, leaving face & chest 100% OPEN!
         const swayX = s1 * 0.012 * rubAmp;
         const swayY = c1 * 0.009 * rubAmp;
-        leftTarget.set(cat.x + 0.104 + swayX, cat.y + 0.132 + swayY, cat.z - 0.088);
-        rightTarget.set(cat.x - 0.104 + swayX, cat.y + 0.132 - swayY, cat.z - 0.088);
+        const xSpread = this.palmAxisMinusZ ? 0.092 : 0.104;
+        const yAdj = this.palmAxisMinusZ ? -0.015 : 0;
+        const zAdj = this.palmAxisMinusZ ? -0.022 : 0;
+        leftTarget.set(cat.x + xSpread + swayX, cat.y + 0.132 + yAdj + swayY, cat.z - 0.088 + zAdj);
+        rightTarget.set(cat.x - xSpread + swayX, cat.y + 0.132 + yAdj - swayY, cat.z - 0.088 + zAdj);
         leftPole.set(ownerPos.x + 0.56, ownerPos.y + 0.78, ownerPos.z + 0.04);
         rightPole.set(ownerPos.x - 0.56, ownerPos.y + 0.78, ownerPos.z + 0.04);
 

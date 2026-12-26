@@ -83,10 +83,16 @@ export class CatGameScene implements GameSceneAdapter {
 
   // Loaded 3D actors & preloaded photogrammetry item templates
   private cat: RealisticCatController | null = null;
-  private owner: RealisticOwnerController | null = null;
+  private maleOwner: RealisticOwnerController | null = null;
+  private femaleOwner: RealisticOwnerController | null = null;
+  private femaleOwnerLoading = false;
   private preloadedItems: PreloadedItemModels = {};
   private catBasePos = new THREE.Vector3(-0.12, TABLE_Y + 0.002, 0.195);
   private ownerBasePos = new THREE.Vector3(0.08, -0.2, -1.34);
+
+  private get activeOwner(): RealisticOwnerController | null {
+    return this.currentRoom === 'girls' && this.femaleOwner ? this.femaleOwner : this.maleOwner;
+  }
 
   // Dynamic lights & volumetric atmosphere
   private hemiLight!: THREE.HemisphereLight;
@@ -1186,7 +1192,47 @@ export class CatGameScene implements GameSceneAdapter {
     });
 
     this.cat?.setLightingTint(preset.furSunTint, preset.furRimTint);
-    this.owner?.setThemeTint(palette.ownerShirtTint, isGirls ? '#f0c4cf' : '#c8d4b0');
+    this.maleOwner?.setThemeTint(palette.ownerShirtTint, isGirls ? '#f0c4cf' : '#c8d4b0');
+    this.femaleOwner?.setThemeTint('#ffffff', '#ffe6dc');
+    if (isGirls) {
+      void this.ensureFemaleOwnerLoaded();
+    }
+    this.syncActiveOwnerVisibility();
+  }
+
+  private syncActiveOwnerVisibility(): void {
+    const useFemale = this.currentRoom === 'girls' && Boolean(this.femaleOwner);
+    if (this.maleOwner) {
+      this.maleOwner.root.visible = !useFemale;
+    }
+    if (this.femaleOwner) {
+      this.femaleOwner.root.visible = useFemale;
+    }
+  }
+
+  /** Lazily loads the CC0 Casual Woman rigged GLB when entering Girls' Room (zero overhead for Studio Room!) */
+  private async ensureFemaleOwnerLoaded(): Promise<void> {
+    if (this.femaleOwner || this.femaleOwnerLoading || this.disposed) return;
+    this.femaleOwnerLoading = true;
+    try {
+      await this.loader.init();
+      const womanGltf = await this.loader.loadGLB('/assets/models/owner_woman.glb');
+      if (this.disposed) return;
+      const female = new RealisticOwnerController(womanGltf, {
+        heightMeters: 1.68,
+        preserveNaturalColors: true,
+        palmAxisMinusZ: true,
+      });
+      female.root.position.set(this.ownerBasePos.x, this.ownerBasePos.y - 0.045, this.ownerBasePos.z);
+      female.root.rotation.y = Math.PI;
+      this.femaleOwner = female;
+      this.scene.add(female.root);
+      this.syncActiveOwnerVisibility();
+    } catch (err) {
+      console.error('[CatGameScene] Failed to load female owner model:', err);
+    } finally {
+      this.femaleOwnerLoading = false;
+    }
   }
 
   /**
@@ -1477,11 +1523,12 @@ export class CatGameScene implements GameSceneAdapter {
       this.cat.root.rotation.y = 1.5;
       this.scene.add(this.cat.root);
 
-      // 2. Rigged Adult Male Owner seated in front of ultrawide dual-pane monitor
-      this.owner = new RealisticOwnerController(ownerGltf);
-      this.owner.root.position.copy(this.ownerBasePos);
-      this.owner.root.rotation.y = Math.PI;
-      this.scene.add(this.owner.root);
+      // 2. Rigged Adult Male Owner seated in front of ultrawide dual-pane monitor (Studio Room)
+      this.maleOwner = new RealisticOwnerController(ownerGltf, { heightMeters: 1.74 });
+      this.maleOwner.root.position.copy(this.ownerBasePos);
+      this.maleOwner.root.rotation.y = Math.PI;
+      this.scene.add(this.maleOwner.root);
+      this.syncActiveOwnerVisibility();
 
       // 3. Dark Ergonomic Office Chair behind Owner (naturally framing lower back)
       const chair = normalizeModelToHeight(chairGltf.scene, 1.04);
@@ -2088,35 +2135,39 @@ export class CatGameScene implements GameSceneAdapter {
       );
     }
 
-    if (this.owner) {
-      const turnAmt = this.owner.getTurnAmount();
-      // During over-shoulder LOOK, swivel chair + owner root smoothly so he glares DEAD-ON at the cat (04-lick-paw.png)!
+    const owner = this.activeOwner;
+    if (owner) {
+      const turnAmt = owner.getTurnAmount();
+      // During over-shoulder LOOK, swivel chair + owner root smoothly so they glare DEAD-ON at the cat (04-lick-paw.png)!
       const chairGlareSwivel = isCaught ? 0 : -turnAmt * 0.92;
+      const isFemale = owner === this.femaleOwner;
+      const seatLiftY = isFemale ? -0.045 : 0;
+      const standY = isFemale ? -0.17 : -0.22;
 
       let targetOx = this.ownerBasePos.x;
-      let targetOy = this.ownerBasePos.y;
+      let targetOy = this.ownerBasePos.y + seatLiftY;
       let targetOz = this.ownerBasePos.z;
       let targetOrot = Math.PI + chairGlareSwivel;
 
       if (isCaught) {
         if (this.pettingStyle === 'belly_huff') {
           targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.06, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y + seatLiftY, standY, approach);
           targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.54, approach);
           targetOrot = THREE.MathUtils.lerp(Math.PI, 0.06, approach);
         } else {
           targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y + seatLiftY, standY, approach);
           targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.5, approach);
           targetOrot = THREE.MathUtils.lerp(Math.PI, 0, approach);
         }
       }
 
       const k = Math.min(1, dt * 8.5);
-      this.owner.root.position.x += (targetOx - this.owner.root.position.x) * k;
-      this.owner.root.position.y += (targetOy - this.owner.root.position.y) * k;
-      this.owner.root.position.z += (targetOz - this.owner.root.position.z) * k;
-      this.owner.root.rotation.y += (targetOrot - this.owner.root.rotation.y) * k;
+      owner.root.position.x += (targetOx - owner.root.position.x) * k;
+      owner.root.position.y += (targetOy - owner.root.position.y) * k;
+      owner.root.position.z += (targetOz - owner.root.position.z) * k;
+      owner.root.rotation.y += (targetOrot - owner.root.rotation.y) * k;
 
       // Smoothly swivel chair with owner during glare, and roll chair cleanly aside when owner stands up (ZERO clipping!)
       if (this.chairGroup) {
@@ -2131,7 +2182,7 @@ export class CatGameScene implements GameSceneAdapter {
       }
 
       // Update owner bones AFTER root position/rotation are updated so 2-bone IK has zero 1-frame lag!
-      this.owner.update(dt, snap, {
+      owner.update(dt, snap, {
         active: petActive,
         approach,
         style: this.pettingStyle,
@@ -2398,8 +2449,9 @@ export class CatGameScene implements GameSceneAdapter {
       snap.status === 'playing' &&
       (snap.watcherState === 'tell' || snap.watcherState === 'turning');
     this.warnChevronGroup.visible = showWarnChevrons;
-    if (showWarnChevrons && this.owner) {
-      this.owner.getWarningEarWorldPos(this.warnEarTmp);
+    const warnOwner = this.activeOwner;
+    if (showWarnChevrons && warnOwner) {
+      warnOwner.getWarningEarWorldPos(this.warnEarTmp);
       this.warnChevronGroup.position.copy(this.warnEarTmp);
       this.warnChevronGroup.lookAt(this.camera.position);
       const pulse = 0.68 + Math.sin(this.time * 22) * 0.32;
