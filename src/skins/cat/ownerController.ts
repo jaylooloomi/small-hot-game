@@ -10,6 +10,8 @@ export interface OwnerPettingInput {
   style: PettingStyle;
   intensity: number;
   phase: number;
+  /** World-space position of the cat's root (so analytical 2-bone IK places hands accurately!) */
+  catWorldPos: THREE.Vector3;
 }
 
 /**
@@ -122,6 +124,91 @@ export class RealisticOwnerController {
     bone.quaternion.copy(localDelta).multiply(base);
   }
 
+  /**
+   * Exact analytical 2-bone world-space IK solver for human arms (Arm -> ForeArm -> Hand).
+   * Ensures both palms land directly on the cat's cheeks / back / sides with natural outward elbows
+   * and ZERO arm crossing or floating in empty air!
+   */
+  private solveTwoBoneIK(
+    upperName: string,
+    lowerName: string,
+    endName: string,
+    targetWorld: THREE.Vector3,
+    poleWorld: THREE.Vector3,
+    blend: number
+  ): void {
+    if (blend <= 0.001) return;
+    const upper = this.bones.get(upperName);
+    const lower = this.bones.get(lowerName);
+    const end = this.bones.get(endName);
+    if (!upper || !lower || !end || !upper.parent || !lower.parent) return;
+
+    const startUpperQ = upper.quaternion.clone();
+    const startLowerQ = lower.quaternion.clone();
+
+    this.root.updateMatrixWorld(true);
+    const A = upper.getWorldPosition(new THREE.Vector3());
+    const B = lower.getWorldPosition(new THREE.Vector3());
+    const C = end.getWorldPosition(new THREE.Vector3());
+
+    const L1 = A.distanceTo(B);
+    const L2 = B.distanceTo(C);
+    if (L1 < 0.001 || L2 < 0.001) return;
+
+    const toTarget = targetWorld.clone().sub(A);
+    const minDist = Math.abs(L1 - L2) + 0.015;
+    const maxDist = L1 + L2 - 0.01;
+    const dist = THREE.MathUtils.clamp(toTarget.length(), minDist, maxDist);
+    const dir = toTarget.lengthSq() > 1e-8 ? toTarget.normalize() : new THREE.Vector3(0, 0, 1);
+
+    // Pole vector perpendicular to shoulder->target axis keeps elbow pointing outward & downward naturally
+    const toPole = poleWorld.clone().sub(A);
+    toPole.addScaledVector(dir, -toPole.dot(dir));
+    const bendDir = toPole.lengthSq() > 1e-6 ? toPole.normalize() : new THREE.Vector3(0, -1, 0);
+
+    const cosAlpha = THREE.MathUtils.clamp(
+      (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist),
+      -1,
+      1
+    );
+    const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
+    const desiredB = A.clone()
+      .addScaledVector(dir, L1 * cosAlpha)
+      .addScaledVector(bendDir, L1 * sinAlpha);
+
+    // Step 1: Rotate upper arm so (B - A) -> (desiredB - A)
+    const curUpperDir = B.clone().sub(A).normalize();
+    const desUpperDir = desiredB.clone().sub(A).normalize();
+    const worldDelta1 = new THREE.Quaternion().setFromUnitVectors(curUpperDir, desUpperDir);
+    const upperParentWQ = upper.parent.getWorldQuaternion(new THREE.Quaternion());
+    const upperWQ = upper.getWorldQuaternion(new THREE.Quaternion());
+    const solvedUpperQ = upperParentWQ
+      .clone()
+      .invert()
+      .multiply(worldDelta1)
+      .multiply(upperWQ);
+    upper.quaternion.copy(solvedUpperQ);
+    upper.updateMatrixWorld(true);
+
+    // Step 2: Rotate forearm so (C - B) -> (target - B)
+    const B2 = lower.getWorldPosition(new THREE.Vector3());
+    const C2 = end.getWorldPosition(new THREE.Vector3());
+    const curLowerDir = C2.clone().sub(B2).normalize();
+    const desLowerDir = targetWorld.clone().sub(B2).normalize();
+    const worldDelta2 = new THREE.Quaternion().setFromUnitVectors(curLowerDir, desLowerDir);
+    const lowerParentWQ = lower.parent.getWorldQuaternion(new THREE.Quaternion());
+    const lowerWQ = lower.getWorldQuaternion(new THREE.Quaternion());
+    const solvedLowerQ = lowerParentWQ
+      .clone()
+      .invert()
+      .multiply(worldDelta2)
+      .multiply(lowerWQ);
+
+    upper.quaternion.copy(startUpperQ).slerp(solvedUpperQ, blend);
+    lower.quaternion.copy(startLowerQ).slerp(solvedLowerQ, blend);
+    upper.updateMatrixWorld(true);
+  }
+
   setThemeTint(hexColor: string, sheenHex = '#c8d4b0'): void {
     const col = new THREE.Color(hexColor);
     const sheen = new THREE.Color(sheenHex);
@@ -180,22 +267,18 @@ export class RealisticOwnerController {
     const neckYaw = -this.turnAmount * 0.55;
     const headYaw = -this.turnAmount * 0.72 + headDrift;
 
-    // Petting punishment choreography (3 hilarious styles!)
+    // Petting punishment choreography: torso/head pose + exact 2-bone IK hands locked onto cat!
     const s1 = Math.sin(petPhase);
     const c1 = Math.cos(petPhase);
-    const rubAmp = petActive ? Math.min(1.85, 0.85 + petIntensity * 0.45) : 0;
+    const rubAmp = petActive ? Math.min(1.6, 0.8 + petIntensity * 0.4) : 0;
 
     let spineLean = 0;
-    let lArmX = -0.42 - this.stretchAmount * 0.85;
-    let rArmX = -0.42 - this.stretchAmount * 0.85;
-    let lArmY = -0.18;
-    let rArmY = 0.18;
-    let lArmZ = -1.12 + this.stretchAmount * 1.15;
-    let rArmZ = 1.12 - this.stretchAmount * 1.15;
-    let lForeX = -0.78 + typingL;
-    let rForeX = -0.78 + typingR;
-    let lForeY = 0.28;
-    let rForeY = -0.28;
+    const lArmX = -0.42 - this.stretchAmount * 0.85;
+    const rArmX = -0.42 - this.stretchAmount * 0.85;
+    const lArmZ = -1.12 + this.stretchAmount * 1.15;
+    const rArmZ = 1.12 - this.stretchAmount * 1.15;
+    const lForeX = -0.78 + typingL;
+    const rForeX = -0.78 + typingR;
     let lHandZ = 0;
     let rHandZ = 0;
     let petHeadPitch = 0;
@@ -203,107 +286,42 @@ export class RealisticOwnerController {
     let petHeadRoll = 0;
 
     if (approach > 0.01) {
-      // Note on root-space Y rotation for forward-reaching arms (+Z):
-      // Negative Y swings LeftArm/LeftForeArm INWARD toward center (-X);
-      // Positive Y swings RightArm/RightForeArm INWARD toward center (+X)!
       if (petStyle === 'mochi_cheeks') {
-        // Lean right over desk & aggressively squish/knead cat's cheeks from both sides!
         spineLean = 0.24 * approach;
-        const tLArmX = -0.82 + s1 * 0.11 * rubAmp;
-        const tRArmX = -0.82 - s1 * 0.11 * rubAmp;
-        const tLArmY = -0.22 + c1 * 0.1 * rubAmp;
-        const tRArmY = 0.22 - c1 * 0.1 * rubAmp;
-        const tLArmZ = -1.04 + c1 * 0.09 * rubAmp;
-        const tRArmZ = 1.04 - c1 * 0.09 * rubAmp;
-        const tLForeX = -0.52 - c1 * 0.18 * rubAmp;
-        const tRForeX = -0.52 + c1 * 0.18 * rubAmp;
-        const tLForeY = -0.54 - s1 * 0.16 * rubAmp;
-        const tRForeY = 0.54 - s1 * 0.16 * rubAmp;
-
-        lArmX = THREE.MathUtils.lerp(lArmX, tLArmX, approach);
-        rArmX = THREE.MathUtils.lerp(rArmX, tRArmX, approach);
-        lArmY = THREE.MathUtils.lerp(lArmY, tLArmY, approach);
-        rArmY = THREE.MathUtils.lerp(rArmY, tRArmY, approach);
-        lArmZ = THREE.MathUtils.lerp(lArmZ, tLArmZ, approach);
-        rArmZ = THREE.MathUtils.lerp(rArmZ, tRArmZ, approach);
-        lForeX = THREE.MathUtils.lerp(lForeX, tLForeX, approach);
-        rForeX = THREE.MathUtils.lerp(rForeX, tRForeX, approach);
-        lForeY = THREE.MathUtils.lerp(lForeY, tLForeY, approach);
-        rForeY = THREE.MathUtils.lerp(rForeY, tRForeY, approach);
-        lHandZ = s1 * 0.28 * rubAmp;
-        rHandZ = -s1 * 0.28 * rubAmp;
-        petHeadPitch = 0.28 * approach + Math.abs(s1) * 0.06 * rubAmp;
-        petHeadRoll = s1 * 0.08 * rubAmp;
+        lHandZ = s1 * 0.22 * rubAmp;
+        rHandZ = -s1 * 0.22 * rubAmp;
+        petHeadPitch = 0.26 * approach + Math.abs(s1) * 0.05 * rubAmp;
+        petHeadRoll = s1 * 0.06 * rubAmp;
       } else if (petStyle === 'back_ruffle') {
-        // Lean deeper & vigorously ruffle cat's back fur with alternating rapid scrubs!
-        spineLean = 0.32 * approach;
-        const tLArmX = -0.74 + s1 * 0.22 * rubAmp;
-        const tRArmX = -0.74 - s1 * 0.22 * rubAmp;
-        const tLArmZ = -1.02 + Math.abs(c1) * 0.07 * rubAmp;
-        const tRArmZ = 1.02 - Math.abs(c1) * 0.07 * rubAmp;
-        const tLForeX = -0.44 - c1 * 0.26 * rubAmp;
-        const tRForeX = -0.44 + c1 * 0.26 * rubAmp;
-        const tLForeY = -0.46;
-        const tRForeY = 0.46;
-
-        lArmX = THREE.MathUtils.lerp(lArmX, tLArmX, approach);
-        rArmX = THREE.MathUtils.lerp(rArmX, tRArmX, approach);
-        lArmY = THREE.MathUtils.lerp(lArmY, -0.2, approach);
-        rArmY = THREE.MathUtils.lerp(rArmY, 0.2, approach);
-        lArmZ = THREE.MathUtils.lerp(lArmZ, tLArmZ, approach);
-        rArmZ = THREE.MathUtils.lerp(rArmZ, tRArmZ, approach);
-        lForeX = THREE.MathUtils.lerp(lForeX, tLForeX, approach);
-        rForeX = THREE.MathUtils.lerp(rForeX, tRForeX, approach);
-        lForeY = THREE.MathUtils.lerp(lForeY, tLForeY, approach);
-        rForeY = THREE.MathUtils.lerp(rForeY, tRForeY, approach);
-        lHandZ = c1 * 0.32 * rubAmp;
-        rHandZ = -c1 * 0.32 * rubAmp;
-        petHeadPitch = 0.36 * approach + Math.sin(petPhase * 0.5) * 0.07 * rubAmp;
-        petHeadRoll = c1 * 0.09 * rubAmp;
+        spineLean = 0.3 * approach;
+        lHandZ = c1 * 0.24 * rubAmp;
+        rHandZ = -c1 * 0.24 * rubAmp;
+        petHeadPitch = 0.34 * approach + Math.sin(petPhase * 0.5) * 0.05 * rubAmp;
+        petHeadRoll = c1 * 0.06 * rubAmp;
       } else {
-        // 'belly_huff': Both hands curl UP to cradle cat at chest/chin height while face buries into fluffy belly!
-        spineLean = 0.16 * approach;
-        const tLArmX = -0.56 + c1 * 0.06 * rubAmp;
-        const tRArmX = -0.56 - c1 * 0.06 * rubAmp;
-        const tLArmZ = -1.06 + s1 * 0.07 * rubAmp;
-        const tRArmZ = 1.06 + s1 * 0.07 * rubAmp;
-        const tLForeX = -1.62 + s1 * 0.1 * rubAmp;
-        const tRForeX = -1.62 - s1 * 0.1 * rubAmp;
-        const tLForeY = -0.34;
-        const tRForeY = 0.34;
-
-        lArmX = THREE.MathUtils.lerp(lArmX, tLArmX, approach);
-        rArmX = THREE.MathUtils.lerp(rArmX, tRArmX, approach);
-        lArmY = THREE.MathUtils.lerp(lArmY, -0.18, approach);
-        rArmY = THREE.MathUtils.lerp(rArmY, 0.18, approach);
-        lArmZ = THREE.MathUtils.lerp(lArmZ, tLArmZ, approach);
-        rArmZ = THREE.MathUtils.lerp(rArmZ, tRArmZ, approach);
-        lForeX = THREE.MathUtils.lerp(lForeX, tLForeX, approach);
-        rForeX = THREE.MathUtils.lerp(rForeX, tRForeX, approach);
-        lForeY = THREE.MathUtils.lerp(lForeY, tLForeY, approach);
-        rForeY = THREE.MathUtils.lerp(rForeY, tRForeY, approach);
-        // Enthusiastic face-in-belly nuzzling!
-        petHeadPitch = 0.42 * approach + Math.abs(c1) * 0.08 * rubAmp;
-        petHeadYaw = s1 * 0.24 * rubAmp;
-        petHeadRoll = c1 * 0.14 * rubAmp;
+        spineLean = 0.14 * approach;
+        petHeadPitch = 0.42 * approach + Math.abs(c1) * 0.07 * rubAmp;
+        petHeadYaw = s1 * 0.2 * rubAmp;
+        petHeadRoll = c1 * 0.1 * rubAmp;
       }
     }
 
-    this.poseBoneInRootSpace('Spine', 0.05 + spineLean * 0.45 + breath * 0.01, spineYaw * 0.35, 0);
+    // Note: Bone hierarchy is Hips -> Spine02 -> Spine01 -> Spine -> (Shoulders, neck -> Head)
+    this.poseBoneInRootSpace('Spine02', 0.04 + spineLean * 0.45 + breath * 0.01, spineYaw * 0.35, 0);
     this.poseBoneInRootSpace('Spine01', 0.05 + spineLean * 0.35 + breath * 0.01, spineYaw * 0.45, 0);
-    this.poseBoneInRootSpace('Spine02', 0.04 + spineLean * 0.2, spineYaw * 0.55, sneezeShake + petHeadRoll * 0.25);
+    this.poseBoneInRootSpace('Spine', 0.05 + spineLean * 0.2, spineYaw * 0.55, sneezeShake + petHeadRoll * 0.2);
 
     this.poseBoneInRootSpace('LeftShoulder', 0, 0, -0.05 + breath * 0.01);
     this.poseBoneInRootSpace('RightShoulder', 0, 0, 0.05 - breath * 0.01);
-    this.poseBoneInRootSpace('LeftArm', lArmX, lArmY, lArmZ);
-    this.poseBoneInRootSpace('RightArm', rArmX, rArmY, rArmZ);
-    this.poseBoneInRootSpace('LeftForeArm', lForeX, lForeY, 0);
-    this.poseBoneInRootSpace('RightForeArm', rForeX, rForeY, 0);
+    this.poseBoneInRootSpace('LeftArm', lArmX, -0.18, lArmZ);
+    this.poseBoneInRootSpace('RightArm', rArmX, 0.18, rArmZ);
+    this.poseBoneInRootSpace('LeftForeArm', lForeX, 0.28, 0);
+    this.poseBoneInRootSpace('RightForeArm', rForeX, -0.28, 0);
     this.poseBoneInRootSpace('LeftHand', 0, 0, lHandZ);
     this.poseBoneInRootSpace('RightHand', 0, 0, rHandZ);
 
     // Seated legs -> stand up smoothly as owner rushes forward to pet the cat!
-    const sitFactor = isCaught ? THREE.MathUtils.lerp(1.0, 0.12, approach) : 1.0;
+    const sitFactor = isCaught ? THREE.MathUtils.lerp(1.0, 0.1, approach) : 1.0;
     this.poseBoneInRootSpace('LeftUpLeg', -1.42 * sitFactor, 0.06, 0);
     this.poseBoneInRootSpace('RightUpLeg', -1.42 * sitFactor, -0.06, 0);
     this.poseBoneInRootSpace('LeftLeg', 1.38 * sitFactor, 0, 0);
@@ -322,6 +340,49 @@ export class RealisticOwnerController {
       headYaw + petHeadYaw * 0.65,
       sneezeShake + petHeadRoll * 0.6
     );
+
+    // Solve exact world-space 2-bone IK so both hands lock directly onto the cat (NEVER cross or float!)
+    if (approach > 0.02 && petting?.catWorldPos) {
+      this.root.updateMatrixWorld(true);
+      const ownerPos = this.root.position;
+      const cat = petting.catWorldPos;
+
+      // Remember: when owner faces +Z (toward camera/desk):
+      // Owner's LEFT arm is on +X side (viewer's right); Owner's RIGHT arm is on -X side (viewer's left)!
+      const leftTarget = new THREE.Vector3();
+      const rightTarget = new THREE.Vector3();
+      const leftPole = new THREE.Vector3(ownerPos.x + 0.55, ownerPos.y + 1.05, ownerPos.z - 0.15);
+      const rightPole = new THREE.Vector3(ownerPos.x - 0.55, ownerPos.y + 1.05, ownerPos.z - 0.15);
+
+      if (petStyle === 'mochi_cheeks') {
+        // Palms cup cat's left & right cheeks cleanly from outside and squish inward in unison!
+        const squeeze = (0.5 + 0.5 * s1) * 0.018 * rubAmp;
+        const rubY = c1 * 0.014 * rubAmp;
+        const headCenter = new THREE.Vector3(cat.x, cat.y + 0.215, cat.z + 0.02);
+        leftTarget.set(headCenter.x + 0.11 - squeeze, headCenter.y + rubY, headCenter.z - 0.06);
+        rightTarget.set(headCenter.x - 0.11 + squeeze, headCenter.y - rubY, headCenter.z - 0.06);
+      } else if (petStyle === 'back_ruffle') {
+        // Both hands rest clearly separated on left & right of cat's back/head, stroking alternating back-and-forth!
+        const strokeL = s1 * 0.042 * rubAmp;
+        const strokeR = -s1 * 0.042 * rubAmp;
+        const pressL = Math.abs(c1) * 0.016 * rubAmp;
+        const pressR = Math.abs(s1) * 0.016 * rubAmp;
+        const backCenter = new THREE.Vector3(cat.x, cat.y + 0.24, cat.z - 0.02);
+        leftTarget.set(backCenter.x + 0.115, backCenter.y - pressL, backCenter.z - 0.05 + strokeL);
+        rightTarget.set(backCenter.x - 0.115, backCenter.y - pressR, backCenter.z - 0.05 + strokeR);
+      } else {
+        // 'belly_huff': Both hands symmetrically cradle under cat's ribcage/armpits at chest height!
+        const swayX = s1 * 0.018 * rubAmp;
+        const swayY = c1 * 0.012 * rubAmp;
+        leftTarget.set(cat.x + 0.11 + swayX, cat.y + 0.065 + swayY, cat.z - 0.05);
+        rightTarget.set(cat.x - 0.11 + swayX, cat.y + 0.065 - swayY, cat.z - 0.05);
+        leftPole.set(ownerPos.x + 0.55, ownerPos.y + 0.82, ownerPos.z - 0.18);
+        rightPole.set(ownerPos.x - 0.55, ownerPos.y + 0.82, ownerPos.z - 0.18);
+      }
+
+      this.solveTwoBoneIK('LeftArm', 'LeftForeArm', 'LeftHand', leftTarget, leftPole, approach);
+      this.solveTwoBoneIK('RightArm', 'RightForeArm', 'RightHand', rightTarget, rightPole, approach);
+    }
 
     // Glowing golden `((` warning arcs beside head during tell / turning
     const showArcs = isTell || isTurning;

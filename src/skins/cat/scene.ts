@@ -47,6 +47,21 @@ interface Particle3D {
 
 const PETTING_STYLES: readonly PettingStyle[] = ['mochi_cheeks', 'back_ruffle', 'belly_huff'];
 
+/** Approximate left-side half-width (meters) & heaviness (0..1) of each desktop item for exact paw contact & push physics */
+const ITEM_CONTACT_META: Record<string, { halfW: number; heaviness: number }> = {
+  eraser: { halfW: 0.024, heaviness: 0.1 },
+  pen: { halfW: 0.024, heaviness: 0.12 },
+  mug: { halfW: 0.048, heaviness: 0.35 },
+  succulent: { halfW: 0.055, heaviness: 0.45 },
+  remote: { halfW: 0.036, heaviness: 0.25 },
+  gamepad: { halfW: 0.064, heaviness: 0.42 },
+  vase: { halfW: 0.056, heaviness: 0.65 },
+  glasses: { halfW: 0.046, heaviness: 0.22 },
+  phone: { halfW: 0.042, heaviness: 0.55 },
+  laptop: { halfW: 0.082, heaviness: 0.95 },
+  figure: { halfW: 0.054, heaviness: 0.72 },
+};
+
 const TABLE_Y = 0.74;
 const DESK_RIGHT_EDGE = 0.215;
 const ITEM_START_X = 0.088;
@@ -179,6 +194,10 @@ export class CatGameScene implements GameSceneAdapter {
   private struggleCount = 0;
   private struggleBoost = 0;
   private furSpawnTimer = 0;
+  private pushStrokePhase = 0;
+  private currentStrokeContact = 0;
+  private peekOverEdgeTimer = 0;
+  private itemRockImpulse = 0;
   private camPosCurrent = new THREE.Vector3(0.035, 0.965, 0.82);
   private camTargetCurrent = new THREE.Vector3(0.015, 0.985, -1.35);
   private camInitialized = false;
@@ -1351,6 +1370,8 @@ export class CatGameScene implements GameSceneAdapter {
     if (itemId === 'mug') {
       this.spawnCoffeeSplash(new THREE.Vector3(ITEM_EDGE_X + 0.03, TABLE_Y + 0.09, ITEM_Z));
     }
+    // Real-cat behavior: curiously peek downward over the right edge right after knocking an item off!
+    this.peekOverEdgeTimer = 0.58;
   }
 
   private spawnCoffeeSplash(origin: THREE.Vector3): void {
@@ -1566,6 +1587,10 @@ export class CatGameScene implements GameSceneAdapter {
     this.struggleBoost = 0;
     this.furSpawnTimer = 0;
     this.reaction3DTimer = 0;
+    this.pushStrokePhase = 0;
+    this.currentStrokeContact = 0;
+    this.peekOverEdgeTimer = 0;
+    this.itemRockImpulse = 0;
     for (const f of this.fallingItems) this.scene.remove(f.mesh);
     this.fallingItems = [];
     for (const p of this.particles) {
@@ -1648,12 +1673,47 @@ export class CatGameScene implements GameSceneAdapter {
     const approach = rawApproach * rawApproach * (3 - 2 * rawApproach); // smoothstep
     const petActive = isCaught && this.caughtElapsed >= 0.72;
 
+    // Realistic cat push stroke cycle (wind-up curl -> crisp paw press/shove -> soft lift)
+    const itemMeta = ITEM_CONTACT_META[snap.currentItem.id] ?? { halfW: 0.048, heaviness: 0.35 };
+    if (this.peekOverEdgeTimer > 0) {
+      this.peekOverEdgeTimer = Math.max(0, this.peekOverEdgeTimer - dt);
+    }
+
+    let strokeContact = 0;
+    let strokeWindup = 0;
+    if (isPushing) {
+      // Light items get brisk cheeky taps (~3.0 Hz); heavy laptop/vase gets deliberate forceful shoves (~1.85 Hz)
+      const cadenceHz = THREE.MathUtils.lerp(3.05, 1.85, itemMeta.heaviness);
+      this.pushStrokePhase = (this.pushStrokePhase + dt * cadenceHz) % 1.0;
+      const c = this.pushStrokePhase;
+      if (c < 0.28) {
+        // Wind-up: elbow curls paw back softly before batting
+        strokeWindup = Math.sin((c / 0.28) * Math.PI);
+        strokeContact = 0;
+      } else if (c < 0.74) {
+        // Active press & shove against the left side of the item!
+        const u = (c - 0.28) / 0.46;
+        strokeContact = Math.sin(u * Math.PI);
+        if (u > 0.15 && u < 0.55) {
+          this.itemRockImpulse = Math.max(this.itemRockImpulse, strokeContact * (0.65 + itemMeta.heaviness * 0.45));
+        }
+      } else {
+        // Soft follow-through release
+        strokeContact = 0;
+        strokeWindup = 0;
+      }
+    } else {
+      this.pushStrokePhase = 0.26; // Start next press immediately on a crisp push stroke!
+    }
+    this.currentStrokeContact = strokeContact;
+    this.itemRockImpulse = Math.max(0, this.itemRockImpulse - dt * 3.8);
+
     if (petActive) {
-      const freq = 21 + (this.petIntensity - 1) * 13;
+      const freq = 17 + (this.petIntensity - 1) * 11;
       this.petPhase += dt * freq;
       this.struggleBoost = Math.max(0, this.struggleBoost - dt * 1.45);
       this.furSpawnTimer += dt;
-      const furInterval = Math.max(0.055, 0.16 / this.petIntensity);
+      const furInterval = Math.max(0.06, 0.17 / this.petIntensity);
       if (this.furSpawnTimer >= furInterval && this.cat) {
         this.furSpawnTimer = 0;
         const origin = this.cat.root.position.clone().add(new THREE.Vector3(0, 0.2, 0));
@@ -1670,42 +1730,41 @@ export class CatGameScene implements GameSceneAdapter {
       this.struggleBoost = 0;
     }
 
-    if (this.cat) {
-      this.cat.update(dt, catMode, snap.itemProgress, {
-        active: petActive,
-        style: this.pettingStyle,
-        intensity: this.petIntensity,
-        phase: this.petPhase,
-        struggleKick: this.struggleBoost,
-      });
+    // Compute exact current item left-face X so the cat steps organically and her white paw makes FLUSH contact!
+    const itemCenterX = ITEM_START_X + (ITEM_EDGE_X - ITEM_START_X) * snap.itemProgress;
+    const itemLeftFaceX = itemCenterX - itemMeta.halfW;
 
-      let targetX = this.catBasePos.x + (isPushing ? snap.itemProgress * 0.055 : 0);
+    if (this.cat) {
+      let targetX = this.catBasePos.x;
       let targetY = this.catBasePos.y;
       let targetZ = this.catBasePos.z;
-      let targetRotY = isPushing ? 1.94 : 1.72;
+      let targetRotY = 1.72;
 
       if (isCaught) {
         if (this.pettingStyle === 'belly_huff') {
-          // Owner scoops cat right up into both cupped hands at chest/chin level & huffs her fluffy belly!
-          const jiggleX = petActive ? Math.sin(this.petPhase) * 0.024 * Math.min(this.petIntensity, 2) : 0;
-          const jiggleY = petActive ? Math.cos(this.petPhase * 1.2) * 0.016 * Math.min(this.petIntensity, 2) : 0;
-          targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.02, approach) + jiggleX;
+          const jiggleX = petActive ? Math.sin(this.petPhase) * 0.018 * Math.min(this.petIntensity, 1.9) : 0;
+          const jiggleY = petActive ? Math.cos(this.petPhase * 1.1) * 0.012 * Math.min(this.petIntensity, 1.9) : 0;
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.0, approach) + jiggleX;
           targetY = THREE.MathUtils.lerp(this.catBasePos.y, 1.07, approach) + jiggleY;
-          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, -0.14, approach);
-          targetRotY = THREE.MathUtils.lerp(1.72, 0.35, approach);
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, -0.18, approach);
+          targetRotY = THREE.MathUtils.lerp(1.72, 0.42, approach);
         } else if (this.pettingStyle === 'back_ruffle') {
-          // Cat pinned on walnut desk getting her back vigorously ruffled!
-          targetX = THREE.MathUtils.lerp(this.catBasePos.x, -0.02, approach);
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.0, approach);
           targetY = this.catBasePos.y;
-          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.06, approach);
-          targetRotY = THREE.MathUtils.lerp(1.72, 1.25, approach);
+          targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.04, approach);
+          targetRotY = THREE.MathUtils.lerp(1.72, 1.18, approach);
         } else {
-          // 'mochi_cheeks': Front-3/4 desk close-up so mochi cheeks & airplane ears shine!
-          targetX = THREE.MathUtils.lerp(this.catBasePos.x, -0.02, approach);
+          // 'mochi_cheeks': Centered nicely facing 3/4 toward camera so both palms cup cheeks cleanly!
+          targetX = THREE.MathUtils.lerp(this.catBasePos.x, 0.0, approach);
           targetY = this.catBasePos.y;
           targetZ = THREE.MathUtils.lerp(this.catBasePos.z, 0.06, approach);
-          targetRotY = THREE.MathUtils.lerp(1.72, 0.72, approach);
+          targetRotY = THREE.MathUtils.lerp(1.72, 0.62, approach);
         }
+      } else if (isPushing) {
+        // Cat steps organically closer as item slides right so her paw stays flush against the item's left wall!
+        const desiredCatX = THREE.MathUtils.clamp(itemLeftFaceX - 0.165, -0.145, -0.025);
+        targetX = desiredCatX + strokeContact * 0.012;
+        targetRotY = 1.96;
       }
 
       const k = Math.min(1, dt * 10);
@@ -1713,17 +1772,33 @@ export class CatGameScene implements GameSceneAdapter {
       this.cat.root.position.y += (targetY - this.cat.root.position.y) * k;
       this.cat.root.position.z += (targetZ - this.cat.root.position.z) * k;
       this.cat.root.rotation.y += (targetRotY - this.cat.root.rotation.y) * k;
+
+      // Exact paw reach gap from cat root to item's left surface (converted to raw model space)
+      const worldGap = Math.max(0.01, itemLeftFaceX - (this.cat.root.position.x + 0.142));
+      const reachTarget = THREE.MathUtils.clamp(worldGap * 1.45, 0.015, 0.09);
+
+      this.cat.update(
+        dt,
+        catMode,
+        {
+          itemProgress: snap.itemProgress,
+          strokeContact,
+          strokeWindup,
+          reachTarget,
+          peekOverEdge: Math.min(1, this.peekOverEdgeTimer / 0.35),
+          itemHeaviness: itemMeta.heaviness,
+        },
+        {
+          active: petActive,
+          style: this.pettingStyle,
+          intensity: this.petIntensity,
+          phase: this.petPhase,
+          struggleKick: this.struggleBoost,
+        }
+      );
     }
 
     if (this.owner) {
-      this.owner.update(dt, snap, {
-        active: petActive,
-        approach,
-        style: this.pettingStyle,
-        intensity: this.petIntensity,
-        phase: this.petPhase,
-      });
-
       let targetOx = this.ownerBasePos.x;
       let targetOy = this.ownerBasePos.y;
       let targetOz = this.ownerBasePos.z;
@@ -1732,16 +1807,16 @@ export class CatGameScene implements GameSceneAdapter {
       if (isCaught) {
         if (this.pettingStyle === 'belly_huff') {
           targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.18, approach);
-          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.45, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.5, approach);
         } else if (this.pettingStyle === 'back_ruffle') {
-          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, -0.02, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.15, approach);
-          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.47, approach);
+          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.46, approach);
         } else {
-          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, -0.02, approach);
-          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.12, approach);
-          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.48, approach);
+          targetOx = THREE.MathUtils.lerp(this.ownerBasePos.x, 0.0, approach);
+          targetOy = THREE.MathUtils.lerp(this.ownerBasePos.y, -0.22, approach);
+          targetOz = THREE.MathUtils.lerp(this.ownerBasePos.z, -0.45, approach);
         }
         targetOrot = THREE.MathUtils.lerp(Math.PI, 0, approach);
       }
@@ -1751,6 +1826,16 @@ export class CatGameScene implements GameSceneAdapter {
       this.owner.root.position.y += (targetOy - this.owner.root.position.y) * k;
       this.owner.root.position.z += (targetOz - this.owner.root.position.z) * k;
       this.owner.root.rotation.y += (targetOrot - this.owner.root.rotation.y) * k;
+
+      // Update owner bones AFTER root position/rotation are updated so 2-bone IK has zero 1-frame lag!
+      this.owner.update(dt, snap, {
+        active: petActive,
+        approach,
+        style: this.pettingStyle,
+        intensity: this.petIntensity,
+        phase: this.petPhase,
+        catWorldPos: this.cat ? this.cat.root.position.clone() : this.catBasePos.clone(),
+      });
     }
   }
 
@@ -1762,22 +1847,37 @@ export class CatGameScene implements GameSceneAdapter {
     const easeOutBack = t < 1 ? 1 + 1.5 * Math.pow(t - 1, 3) + 0.5 * Math.pow(t - 1, 2) : 1;
     this.currentItemMesh.scale.setScalar(Math.max(0.01, easeOutBack));
 
+    // Synchronized visual contact surge + wood-friction micro-shudder so item visibly reacts to each paw shove!
     const p = snap.itemProgress;
-    const x = ITEM_START_X + (ITEM_EDGE_X - ITEM_START_X) * p;
+    const contactSurge =
+      snap.acting && snap.status === 'playing' && p > 0.02 && p < 0.96
+        ? (this.currentStrokeContact - 0.35) * 0.008
+        : 0;
+    const x = ITEM_START_X + (ITEM_EDGE_X - ITEM_START_X) * p + contactSurge;
     const dropY = (1 - t) * 0.085;
-    this.currentItemMesh.position.set(x, TABLE_Y + dropY, ITEM_Z);
+    const microLift = this.itemRockImpulse * 0.004;
+    this.currentItemMesh.position.set(x, TABLE_Y + dropY + microLift, ITEM_Z);
 
-    // Dramatic teetering tilt over the right walnut edge (matches 02-push-cup.png & 04-lick-paw.png!)
+    // Dramatic teetering tilt over the right walnut edge + crisp contact impulse rock away from paw!
     const teeterStart = 0.54;
+    const pushRockZ = -this.itemRockImpulse * 0.095;
+    const pushTwistY =
+      snap.acting && snap.status === 'playing'
+        ? Math.sin(this.pushStrokePhase * Math.PI * 2) * 0.045 * this.currentStrokeContact
+        : 0;
     if (p > teeterStart) {
       const k = (p - teeterStart) / (1 - teeterStart);
-      const wobble = Math.sin(this.time * (18 + k * 22)) * (0.045 + k * 0.11);
-      this.currentItemMesh.rotation.z = -k * 0.38 + (snap.acting ? wobble : wobble * 0.35);
+      const wobble = Math.sin(this.time * (16 + k * 20)) * (0.04 + k * 0.1);
+      this.currentItemMesh.rotation.z =
+        -k * 0.38 + pushRockZ * 0.65 + (snap.acting ? wobble : wobble * 0.32);
+      this.currentItemMesh.rotation.y += (pushTwistY - this.currentItemMesh.rotation.y) * Math.min(1, dt * 12);
       this.currentItemMesh.position.y += Math.abs(wobble) * 0.015;
     } else if (snap.acting && snap.status === 'playing') {
-      this.currentItemMesh.rotation.z = Math.sin(this.time * 24) * 0.032;
+      this.currentItemMesh.rotation.z += (pushRockZ - this.currentItemMesh.rotation.z) * Math.min(1, dt * 18);
+      this.currentItemMesh.rotation.y += (pushTwistY - this.currentItemMesh.rotation.y) * Math.min(1, dt * 14);
     } else {
       this.currentItemMesh.rotation.z *= Math.max(0, 1 - dt * 12);
+      this.currentItemMesh.rotation.y *= Math.max(0, 1 - dt * 10);
     }
 
     const isValuable = snap.currentItem.tier === 'rare' || snap.currentItem.tier === 'jackpot';
@@ -1879,12 +1979,13 @@ export class CatGameScene implements GameSceneAdapter {
 
     if (isCaught && approach > 0.001) {
       const isBelly = this.pettingStyle === 'belly_huff';
-      const closeupPosX = isBelly ? 0.08 : 0.14;
-      const closeupPosY = isBelly ? 1.18 : 1.08;
-      const closeupPosZ = isBelly ? 0.64 : 0.68;
-      const closeupTgtX = isBelly ? 0.0 : -0.02;
-      const closeupTgtY = isBelly ? 1.12 : 0.96;
-      const closeupTgtZ = isBelly ? -0.18 : 0.0;
+      // Frame owner's FULL head/expression + BOTH IK hands on the cat + cat's face cleanly above bottom bar!
+      const closeupPosX = isBelly ? 0.1 : 0.11;
+      const closeupPosY = isBelly ? 1.22 : 1.11;
+      const closeupPosZ = isBelly ? 0.82 : 0.88;
+      const closeupTgtX = 0.0;
+      const closeupTgtY = isBelly ? 1.13 : 0.94;
+      const closeupTgtZ = isBelly ? -0.24 : -0.1;
 
       desiredPosX = THREE.MathUtils.lerp(desiredPosX, closeupPosX, approach);
       desiredPosY = THREE.MathUtils.lerp(desiredPosY, closeupPosY, approach);

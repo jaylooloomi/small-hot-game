@@ -5,6 +5,20 @@ import { normalizeModelToHeight } from './assetLoader';
 
 export type CatAnimMode = 'idle' | 'pushing' | 'lick_paw' | 'caught';
 
+export interface CatPushInput {
+  itemProgress: number;
+  /** 0..1 contact impulse during each paw-shove stroke */
+  strokeContact: number;
+  /** 0..1 wind-up curl before extending paw */
+  strokeWindup: number;
+  /** Extra reach offset in raw model units so paw touches exact left edge of item */
+  reachTarget: number;
+  /** 0..1 curious head peek downward over the edge right after dropping an item */
+  peekOverEdge: number;
+  /** 0..1 heaviness factor (heavier items = deeper shoulder lean) */
+  itemHeaviness: number;
+}
+
 export interface CatPettingInput {
   active: boolean;
   style: PettingStyle;
@@ -14,20 +28,20 @@ export interface CatPettingInput {
 }
 
 /**
- * Shared GLSL anatomical GPU vertex-skinning deformation for `cat_shorthair.glb`:
- * Uses measured millimeter-exact local axes of the 212k-vertex sculpted cat:
+ * Shared GLSL anatomical GPU vertex-skinning deformation for `cat_shorthair_opt.glb`:
  * - Forward unit axis: fwd = (-0.586, 0, 0.810)
  * - Right unit axis:   right = (-0.810, 0, -0.586)
- * - Front-Right Leg & White Paw cleanly separated at v > 0.05 (exact zero-vertex gap at v = [0.035..0.065]!)
- * - Shoulder pivot:    (-0.108, 0.215, 0.048)
- * - Neck/Head pivot:   (-0.088, 0.285, 0.115)
- * - Tail base pivot:   (0.085, 0.235, -0.135)
+ * - 3-stage articulated Front-Right Leg: SHOULDER -> ELBOW -> WRIST/PAW-PAD
+ * - Weight-shift torso lean, curious edge-peek head tracking, airplane ears & eye-safe mochi squish
  */
 const CAT_DEFORM_GLSL = /* glsl */ `
   uniform float uTime;
   uniform float uPawAngle;
+  uniform float uElbowBend;
+  uniform float uWristCurl;
   uniform float uPawReach;
   uniform float uPawInward;
+  uniform float uPushLean;
   uniform float uHeadPitch;
   uniform float uHeadYaw;
   uniform float uTailSway;
@@ -53,85 +67,121 @@ const CAT_DEFORM_GLSL = /* glsl */ `
     float u = dot(pos.xz, FWD.xz);
     float v = dot(pos.xz, RIGHT.xz);
 
-    // 1. Subtle organic chest breathing
+    // 1. Subtle organic chest breathing + realistic front-shoulder weight lean when pushing!
     float chestMask = smoothstep(0.08, 0.22, pos.y) * smoothstep(0.32, 0.20, pos.y) * smoothstep(-0.12, 0.05, u);
     pos += nrm * (uBreath * 0.004 * chestMask);
 
-    // 2. FRONT-RIGHT LEG & WHITE PAW: wide organic shoulder blend (ZERO dark armpit crease!)
-    float wRightSide = smoothstep(0.036, 0.066, v);
-    float wFrontHalf = smoothstep(-0.045, 0.055, u);
-    float wBelowShoulder = smoothstep(0.268, 0.115, pos.y);
-    float wPaw = wRightSide * wFrontHalf * wBelowShoulder;
-
-    if (wPaw > 0.001) {
-      const vec3 SHOULDER = vec3(-0.108, 0.215, 0.048);
-      float kickR = uStruggleKick * sin(uPetPhase * 1.4) * 0.42;
-      float angle = (uPawAngle + kickR) * wPaw;
-      vec3 rel = pos - SHOULDER;
-      rel = rodrigues(rel, RIGHT, angle);
-      // Slight inward curl when raising paw to mouth for licking or aiming toward mug center
-      rel = rodrigues(rel, UP, uPawInward * wPaw);
-      // Natural shoulder protraction / forward reach along FWD when pushing
-      rel += FWD * (uPawReach * wPaw * smoothstep(0.18, 0.04, pos.y));
-      pos = SHOULDER + rel;
-      nrm = normalize(rodrigues(rodrigues(nrm, RIGHT, angle), UP, uPawInward * wPaw));
+    if (uPushLean > 0.001) {
+      float upperTorso = smoothstep(0.11, 0.24, pos.y) * smoothstep(-0.10, 0.08, u);
+      // Subtle crouch & weight transfer onto front-left leg while right shoulder leans toward item
+      pos += (FWD * 0.022 - UP * 0.013 - RIGHT * 0.008) * uPushLean * upperTorso;
     }
 
-    // 2b. FRONT-LEFT PAW struggle paddling during aggressive petting / belly huff!
+    // 2. ARTICULATED FRONT-RIGHT LEG (Shoulder -> Elbow -> Wrist/Paw-Pad!)
+    float wRightSide = smoothstep(0.036, 0.066, v);
+    float wFrontHalf = smoothstep(-0.045, 0.055, u);
+    float wShoulder = wRightSide * wFrontHalf * smoothstep(0.268, 0.135, pos.y);
+    float wForearm = wRightSide * wFrontHalf * smoothstep(0.155, 0.095, pos.y);
+    float wWrist = wRightSide * wFrontHalf * smoothstep(0.072, 0.030, pos.y);
+
+    if (wShoulder > 0.001) {
+      const vec3 SHOULDER = vec3(-0.108, 0.215, 0.048);
+      const vec3 ELBOW_REST = vec3(-0.108, 0.132, 0.048);
+      const vec3 WRIST_REST = vec3(-0.108, 0.056, 0.048);
+
+      float kickR = uStruggleKick * sin(uPetPhase * 1.35) * 0.36;
+      float shoulderAngle = (uPawAngle + kickR) * wShoulder;
+      float inwardAngle = uPawInward * wShoulder;
+
+      // Stage 2a: Shoulder pivot rotation + shoulder protraction
+      vec3 rel = pos - SHOULDER;
+      rel = rodrigues(rel, RIGHT, shoulderAngle);
+      rel = rodrigues(rel, UP, inwardAngle);
+      vec3 protract = FWD * (uPawReach * wShoulder * smoothstep(0.21, 0.05, pos.y));
+      pos = SHOULDER + rel + protract;
+      nrm = normalize(rodrigues(rodrigues(nrm, RIGHT, shoulderAngle), UP, inwardAngle));
+
+      // Compute transformed elbow pivot for Stage 2b
+      vec3 elbowRel = rodrigues(rodrigues(ELBOW_REST - SHOULDER, RIGHT, uPawAngle + kickR), UP, uPawInward);
+      vec3 elbowPos = SHOULDER + elbowRel + FWD * (uPawReach * 0.52);
+
+      // Stage 2b: Elbow bend (curls paw back during wind-up, extends cleanly on push contact!)
+      if (wForearm > 0.001 && abs(uElbowBend) > 0.001) {
+        float eAngle = uElbowBend * wForearm;
+        vec3 fRel = pos - elbowPos;
+        fRel = rodrigues(fRel, RIGHT, eAngle);
+        pos = elbowPos + fRel;
+        nrm = normalize(rodrigues(nrm, RIGHT, eAngle));
+      }
+
+      // Stage 2c: Wrist / Paw-Pad curl (soft toe-beans face the item naturally!)
+      if (wWrist > 0.001 && abs(uWristCurl) > 0.001) {
+        vec3 wPivot = rodrigues(rodrigues(WRIST_REST - SHOULDER, RIGHT, uPawAngle + kickR), UP, uPawInward) + SHOULDER + FWD * (uPawReach * 0.88);
+        wPivot = elbowPos + rodrigues(wPivot - elbowPos, RIGHT, uElbowBend);
+        float wAngle = uWristCurl * wWrist;
+        vec3 pRel = pos - wPivot;
+        pRel = rodrigues(pRel, RIGHT, wAngle);
+        pos = wPivot + pRel;
+        nrm = normalize(rodrigues(nrm, RIGHT, wAngle));
+      }
+    }
+
+    // 2b. FRONT-LEFT PAW struggle paddling during belly huff / struggle!
     float wLeftSide = smoothstep(-0.036, -0.066, v);
-    float wLeftPaw = wLeftSide * wFrontHalf * wBelowShoulder;
+    float wLeftPaw = wLeftSide * wFrontHalf * smoothstep(0.268, 0.115, pos.y);
     if (wLeftPaw > 0.001 && uStruggleKick > 0.001) {
       const vec3 L_SHOULDER = vec3(-0.025, 0.215, 0.112);
-      float kickL = (-0.22 + sin(uPetPhase * 1.4 + 2.6) * 0.44) * uStruggleKick * wLeftPaw;
+      float kickL = (-0.18 + sin(uPetPhase * 1.35 + 2.6) * 0.36) * uStruggleKick * wLeftPaw;
       vec3 lRel = pos - L_SHOULDER;
       lRel = rodrigues(lRel, RIGHT, kickL);
       pos = L_SHOULDER + lRel;
       nrm = normalize(rodrigues(nrm, RIGHT, kickL));
     }
 
-    // 3. HEAD & NECK + AGGRESSIVE PETTING MOCHI SQUISH & AIRPLANE EARS!
+    // 3. HEAD & NECK + CUTE EYE-SAFE MOCHI CHEEK SQUISH & CRISP AIRPLANE EARS!
     float wHead = smoothstep(0.245, 0.315, pos.y) * smoothstep(0.04, 0.12, u);
     if (wHead > 0.001) {
-      // 3a. Classic Cat "Airplane Ears" (flatten both ears dramatically outward & downward!)
+      // 3a. Classic Cat "Airplane Ears" (symmetrically flatten both ears outward & down!)
       if (uAirplaneEars > 0.001) {
-        float wEar = smoothstep(0.392, 0.435, pos.y) * smoothstep(0.045, 0.105, u) * smoothstep(0.012, 0.028, abs(v));
+        float wEar = smoothstep(0.395, 0.438, pos.y) * smoothstep(0.045, 0.105, u) * smoothstep(0.013, 0.028, abs(v));
         if (wEar > 0.001) {
           float sideSign = v >= 0.0 ? 1.0 : -1.0;
-          vec3 earPivot = vec3(-0.088, 0.405, 0.118) + RIGHT * (sideSign * 0.028);
-          float earFold = sideSign * uAirplaneEars * 0.96 * wEar;
+          vec3 earPivot = vec3(-0.088, 0.408, 0.118) + RIGHT * (sideSign * 0.028);
+          float earFold = sideSign * uAirplaneEars * 0.92 * wEar;
           vec3 eRel = pos - earPivot;
           eRel = rodrigues(eRel, FWD, earFold);
-          eRel.y -= uAirplaneEars * 0.018 * wEar;
+          eRel.y -= uAirplaneEars * 0.016 * wEar;
           pos = earPivot + eRel;
           nrm = normalize(rodrigues(nrm, FWD, earFold));
         }
       }
 
-      // 3b. Mochi-cheek squishing & head wobble when owner frantically rubs head/cheeks
+      // 3b. Symmetric, eye-safe cute mochi squish (NEVER distorts eyes or nose asymmetrically!)
       if (uPetIntensity > 0.001) {
         float isMochi = 1.0 - step(0.5, uPetStyle);
         float isBack = step(0.5, uPetStyle) * (1.0 - step(1.5, uPetStyle));
         float isBelly = step(1.5, uPetStyle);
 
-        float cheekMask = smoothstep(0.30, 0.36, pos.y) * smoothstep(0.44, 0.37, pos.y) * smoothstep(0.09, 0.16, u);
-        float crownMask = smoothstep(0.37, 0.44, pos.y) * smoothstep(0.08, 0.14, u);
-        float s1 = sin(uPetPhase);
-        float s2 = sin(uPetPhase * 2.0);
+        // Protect eyes & muzzle front-center from shear; squeeze outer cheeks symmetrically!
+        float outerCheeks = smoothstep(0.022, 0.055, abs(v)) * smoothstep(0.29, 0.35, pos.y) * smoothstep(0.42, 0.36, pos.y);
+        float crownMask = smoothstep(0.37, 0.43, pos.y) * smoothstep(0.07, 0.13, u);
+        float squeeze = 0.5 + 0.5 * sin(uPetPhase);
         float sideSign = v >= 0.0 ? 1.0 : -1.0;
+        float clampedI = min(uPetIntensity, 1.85);
 
-        // Mochi cheeks: rapid cheek pinch/pull + top-of-head squash-and-stretch!
+        // Mochi cheeks: symmetric plush cheek-squeeze inward + gentle crown squash!
         vec3 mochiOffset =
-          RIGHT * (s1 * 0.018 * wHead - sideSign * (0.010 + 0.008 * s2) * cheekMask) +
-          UP * (-0.012 * crownMask * (0.55 + 0.45 * s2) + 0.006 * cheekMask * s1) +
-          FWD * (0.008 * cheekMask * cos(uPetPhase));
+          -RIGHT * (sideSign * 0.014 * squeeze * outerCheeks) +
+          UP * (-0.008 * crownMask * squeeze + 0.005 * outerCheeks * squeeze) +
+          FWD * (0.005 * outerCheeks * squeeze);
 
-        // Back ruffle: cat ducks head low & vibrates grumpily
-        vec3 backHeadOffset = UP * (-0.018 * wHead) + RIGHT * (s1 * 0.009 * wHead);
+        // Back ruffle: cat ducks head down slightly
+        vec3 backHeadOffset = UP * (-0.014 * wHead);
 
-        // Belly huff: head bobbles helplessly while held up
-        vec3 bellyHeadOffset = RIGHT * (s1 * 0.014 * wHead) + UP * (cos(uPetPhase) * 0.008 * wHead);
+        // Belly huff: subtle plush bounce
+        vec3 bellyHeadOffset = UP * (sin(uPetPhase) * 0.004 * wHead);
 
-        pos += (mochiOffset * isMochi + backHeadOffset * isBack + bellyHeadOffset * isBelly) * min(uPetIntensity, 2.2);
+        pos += (mochiOffset * isMochi + backHeadOffset * isBack + bellyHeadOffset * isBelly) * clampedI;
       }
 
       const vec3 NECK = vec3(-0.088, 0.285, 0.115);
@@ -146,24 +196,25 @@ const CAT_DEFORM_GLSL = /* glsl */ `
     if (uPetIntensity > 0.001) {
       float isBack = step(0.5, uPetStyle) * (1.0 - step(1.5, uPetStyle));
       float isBelly = step(1.5, uPetStyle);
-      float wBack = smoothstep(-0.14, -0.02, u) * smoothstep(0.14, 0.03, u) * smoothstep(0.12, 0.26, pos.y);
+      float clampedI = min(uPetIntensity, 1.85);
+      float wBack = smoothstep(-0.14, -0.02, u) * smoothstep(0.14, 0.03, u) * smoothstep(0.14, 0.27, pos.y);
       if (isBack > 0.5 && wBack > 0.001) {
-        float wave = sin(uPetPhase + u * 24.0);
-        float press = 0.55 + 0.45 * sin(uPetPhase * 1.5);
+        float wave = sin(uPetPhase + u * 20.0);
+        float press = 0.55 + 0.45 * sin(uPetPhase * 1.2);
         pos += (
-          -UP * (0.022 * press) +
-          RIGHT * (wave * 0.016) +
-          FWD * (cos(uPetPhase) * 0.012)
-        ) * wBack * min(uPetIntensity, 2.2);
+          -UP * (0.018 * press) +
+          RIGHT * (wave * 0.009) +
+          FWD * (cos(uPetPhase) * 0.008)
+        ) * wBack * clampedI;
       }
       if (isBelly > 0.5) {
-        float wTorso = smoothstep(0.06, 0.18, pos.y) * smoothstep(0.32, 0.22, pos.y) * smoothstep(-0.14, 0.12, u);
-        float jiggle = sin(uPetPhase * 1.25);
-        pos += (RIGHT * (jiggle * 0.015) + UP * (cos(uPetPhase * 1.25) * 0.012) + nrm * (0.007 * sin(uPetPhase * 2.0))) * wTorso * min(uPetIntensity, 2.2);
+        float wTorso = smoothstep(0.08, 0.18, pos.y) * smoothstep(0.32, 0.22, pos.y) * smoothstep(-0.13, 0.11, u);
+        float jiggle = sin(uPetPhase * 1.15);
+        pos += (RIGHT * (jiggle * 0.009) + UP * (cos(uPetPhase * 1.15) * 0.008)) * wTorso * clampedI;
       }
     }
 
-    // 4. FLUFFY RINGED TAIL: graceful living side-to-side swish!
+    // 4. FLUFFY RINGED TAIL: expressive living swish!
     float wTail = smoothstep(-0.09, -0.15, u) * smoothstep(0.19, 0.30, pos.y);
     if (wTail > 0.001) {
       const vec3 TAIL_BASE = vec3(0.085, 0.235, -0.135);
@@ -335,8 +386,11 @@ export class RealisticCatController {
   private sharedUniforms = {
     uTime: { value: 0 },
     uPawAngle: { value: 0 },
+    uElbowBend: { value: 0 },
+    uWristCurl: { value: 0 },
     uPawReach: { value: 0 },
     uPawInward: { value: 0 },
+    uPushLean: { value: 0 },
     uHeadPitch: { value: 0 },
     uHeadYaw: { value: 0 },
     uTailSway: { value: 0 },
@@ -411,7 +465,7 @@ export class RealisticCatController {
                 `vec3 transformed = _deformPos;`
               );
           };
-          baseMat.customProgramCacheKey = () => 'cat-gpu-skinned-base-v2';
+          baseMat.customProgramCacheKey = () => 'cat-gpu-skinned-base-v3';
           obj.material = baseMat;
 
           // Synchronized GPU-skinned shadow depth material so the walnut desk shadow ALSO lifts its paw!
@@ -430,7 +484,7 @@ export class RealisticCatController {
                 vec3 transformed = _dPos;`
               );
           };
-          depthMat.customProgramCacheKey = () => 'cat-gpu-skinned-depth-v2';
+          depthMat.customProgramCacheKey = () => 'cat-gpu-skinned-depth-v3';
           obj.customDepthMaterial = depthMat;
         }
       }
@@ -512,13 +566,13 @@ export class RealisticCatController {
   update(
     dtSec: number,
     mode: CatAnimMode,
-    itemProgress = 0,
+    push?: CatPushInput,
     petting?: CatPettingInput
   ): void {
     const dt = Math.min(dtSec, 0.05);
     this.time += dt;
 
-    const k = Math.min(1, dt * 13);
+    const k = Math.min(1, dt * 14);
     this.pushBlend += ((mode === 'pushing' ? 1 : 0) - this.pushBlend) * k;
     this.lickBlend += ((mode === 'lick_paw' ? 1 : 0) - this.lickBlend) * k;
     this.caughtBlend += ((mode === 'caught' ? 1 : 0) - this.caughtBlend) * k;
@@ -529,65 +583,89 @@ export class RealisticCatController {
       petting?.style === 'back_ruffle' ? 1 : petting?.style === 'belly_huff' ? 2 : 0;
 
     this.petBlend += (petIntensityTarget - this.petBlend) * Math.min(1, dt * 10);
-    // Keep airplane ears & slightly ruffled fur even right after petting stops (resigned "done with life" look!)
     const targetAirplane = mode === 'caught' ? (isPetting ? 1.0 : 0.72) : 0;
-    const targetFurPuff = mode === 'caught' ? (isPetting ? Math.min(1.3, 0.65 + (petting?.intensity ?? 1) * 0.28) : 0.48) : 0;
+    const targetFurPuff =
+      mode === 'caught'
+        ? isPetting
+          ? Math.min(1.25, 0.6 + (petting?.intensity ?? 1) * 0.25)
+          : 0.45
+        : 0;
     this.airplaneBlend += (targetAirplane - this.airplaneBlend) * Math.min(1, dt * 9);
     this.furPuffBlend += (targetFurPuff - this.furPuffBlend) * Math.min(1, dt * 8);
 
-    // Rhythmic cat paw-batting motion when pushing!
-    const pawBatCycle = Math.sin(this.time * 14.0);
+    // Real-cat 3-stage articulated paw-pushing choreography!
+    const contact = push?.strokeContact ?? 0;
+    const windup = push?.strokeWindup ?? 0;
+    const reachTarget = push?.reachTarget ?? 0.03;
+    const peek = push?.peekOverEdge ?? 0;
+    const heaviness = push?.itemHeaviness ?? 0.35;
+    const itemProg = push?.itemProgress ?? 0;
     const lickCycle = Math.sin(this.time * 8.5);
-    const petPhase = petting?.phase ?? this.time * 22.0;
+    const petPhase = petting?.phase ?? this.time * 18.0;
 
-    // Real front-right paw angle:
-    // - idle: 0 (resting naturally on walnut desk!)
-    // - pushing: lifts ~64 deg forward off the desk + rhythmic pushing bat onto the mug/item!
-    // - lick_paw: lifts ~82 deg right up to her chin/mouth!
-    // - caught: dangles/flails helplessly during petting!
+    // Stage 1 (Shoulder): lifts arm into ready pose, drives forward on push contact, lifts high to chin when licking!
     const targetPawAngle =
-      this.pushBlend * (1.02 + pawBatCycle * 0.14) +
-      this.lickBlend * (1.42 + lickCycle * 0.08) -
-      this.caughtBlend * (petStyleNum === 2 ? 0.35 : 0.18);
+      this.pushBlend * (0.68 + contact * 0.26 - windup * 0.16) +
+      this.lickBlend * (1.48 + lickCycle * 0.08) -
+      this.caughtBlend * (petStyleNum === 2 ? 0.28 : 0.14);
 
-    // Flush paw contact right against the left side of the mug/item (zero clipping!)
+    // Stage 2 (Elbow): curls UP/back during wind-up, extends cleanly into item on push contact, folds to mouth on lick!
+    const targetElbowBend =
+      this.pushBlend * (0.42 * windup - 0.2 * contact + 0.12) +
+      this.lickBlend * (0.46 + lickCycle * 0.12);
+
+    // Stage 3 (Wrist/Paw-pad): curves white paw softly so toe-beans press flat against the item!
+    const targetWristCurl =
+      this.pushBlend * (-0.34 - windup * 0.26 + contact * 0.16) +
+      this.lickBlend * (-0.38);
+
+    // Dynamic reach so white paw meets exact left surface of every item (eraser to laptop)
     const targetPawReach =
-      this.pushBlend * (0.025 + itemProgress * 0.032 + Math.max(0, pawBatCycle) * 0.018);
+      this.pushBlend * (reachTarget * (0.45 + 0.55 * contact) - windup * 0.018);
 
-    // Slight inward aim toward mug center (pushing) or mouth (licking)
-    const targetPawInward = this.pushBlend * 0.08 + this.lickBlend * 0.42;
+    // Slight inward aim toward item center (pushing) or mouth (licking)
+    const targetPawInward = this.pushBlend * (0.12 + contact * 0.06) + this.lickBlend * 0.56;
 
-    // Head: intently watches item when pushing, nods to lick paw, resigned/squished wobble when being aggressively petted!
-    const petHeadNod = isPetting ? Math.sin(petPhase * 1.1) * 0.14 * Math.min(petIntensityTarget, 1.8) : 0;
-    const petHeadShake = isPetting ? Math.cos(petPhase * 0.9) * 0.22 * Math.min(petIntensityTarget, 1.8) : 0;
+    // Upper-body weight transfer into the push (deeper lean on heavy laptop/vase!)
+    const targetPushLean = this.pushBlend * (0.45 + contact * (0.45 + heaviness * 0.4));
+
+    // Head: intensely tracks sliding item, peeks curiously over the right edge after dropping, nods when licking!
+    const petHeadNod = isPetting ? Math.sin(petPhase) * 0.08 * Math.min(petIntensityTarget, 1.6) : 0;
+    const petHeadYaw = isPetting ? Math.cos(petPhase * 0.85) * 0.12 * Math.min(petIntensityTarget, 1.6) : 0;
     const backDuck = isPetting && petStyleNum === 1 ? -0.22 : 0;
 
     const targetHeadPitch =
-      this.pushBlend * (-0.18 + pawBatCycle * 0.04) +
+      this.pushBlend * (-0.22 - itemProg * 0.12 + contact * 0.05) +
+      peek * (-0.42) * (1 - this.pushBlend - this.lickBlend - this.caughtBlend) +
       this.lickBlend * (-0.36 + lickCycle * 0.14) +
-      this.caughtBlend * (0.08 + backDuck + petHeadNod);
+      this.caughtBlend * (0.04 + backDuck + petHeadNod);
 
     const targetHeadYaw =
       Math.sin(this.time * 0.8) * 0.06 * (1 - this.pushBlend - this.caughtBlend) +
+      this.pushBlend * (0.06 + itemProg * 0.18) +
+      peek * 0.28 * (1 - this.pushBlend - this.lickBlend - this.caughtBlend) +
       this.lickBlend * -0.18 +
-      this.caughtBlend * (-0.32 + petHeadShake);
+      this.caughtBlend * (-0.18 + petHeadYaw);
 
-    // Fluffy ringed tail lashes furiously when being aggressively petted!
+    // Fluffy ringed tail swishes excitedly during pushing, lashes when petted!
     const tailFreq =
       isPetting
-        ? 16.0 + Math.min(petIntensityTarget, 2.2) * 5.0
+        ? 14.0 + Math.min(petIntensityTarget, 2.0) * 4.5
         : mode === 'pushing'
-          ? 5.8
+          ? 6.4
           : mode === 'caught'
-            ? 11.0
+            ? 10.0
             : 1.7;
     const tailAmp =
-      isPetting ? 0.42 : mode === 'pushing' ? 0.24 : mode === 'caught' ? 0.3 : 0.12;
+      isPetting ? 0.38 : mode === 'pushing' ? 0.28 : mode === 'caught' ? 0.26 : 0.12;
 
     this.sharedUniforms.uTime.value = this.time;
     this.sharedUniforms.uPawAngle.value = targetPawAngle;
+    this.sharedUniforms.uElbowBend.value = targetElbowBend;
+    this.sharedUniforms.uWristCurl.value = targetWristCurl;
     this.sharedUniforms.uPawReach.value = targetPawReach;
     this.sharedUniforms.uPawInward.value = targetPawInward;
+    this.sharedUniforms.uPushLean.value = targetPushLean;
     this.sharedUniforms.uHeadPitch.value = targetHeadPitch;
     this.sharedUniforms.uHeadYaw.value = targetHeadYaw;
     this.sharedUniforms.uTailSway.value = Math.sin(this.time * tailFreq) * tailAmp;
@@ -597,37 +675,39 @@ export class RealisticCatController {
     this.sharedUniforms.uPetPhase.value = petPhase;
     this.sharedUniforms.uAirplaneEars.value = this.airplaneBlend;
     this.sharedUniforms.uStruggleKick.value = isPetting
-      ? Math.min(1.4, (petStyleNum === 2 ? 0.85 : 0.25) + (petting?.struggleKick ?? 0))
+      ? Math.min(1.25, (petStyleNum === 2 ? 0.72 : 0.18) + (petting?.struggleKick ?? 0))
       : 0;
     this.sharedUniforms.uFurPuff.value = this.furPuffBlend;
 
-    // Whole-body comedic jiggle & squash when aggressively petted
+    // Whole-body comedic motion when petted (natural plush bounce — never awkward tilt!)
     if (isPetting) {
-      const amp = Math.min(petIntensityTarget, 2.2);
+      const amp = Math.min(petIntensityTarget, 1.9);
       const jiggle = Math.sin(petPhase);
       if (petStyleNum === 2) {
-        // Belly huff: held sideways/tilted up and lovingly shaken!
-        this.bodyGroup.rotation.z = 0.55 + jiggle * 0.16 * amp;
-        this.bodyGroup.rotation.x = -0.35 + Math.cos(petPhase * 1.2) * 0.08 * amp;
-        this.bodyGroup.scale.set(1.0 + jiggle * 0.03, 1.0 - jiggle * 0.03, 1.0);
+        // Belly huff: held gently upright-tilted in owner's two hands!
+        this.bodyGroup.rotation.z = 0.22 + jiggle * 0.08 * amp;
+        this.bodyGroup.rotation.x = -0.32 + Math.cos(petPhase * 1.1) * 0.05 * amp;
+        this.bodyGroup.scale.set(1.0 + jiggle * 0.025, 1.0 - jiggle * 0.025, 1.0);
       } else if (petStyleNum === 1) {
-        // Back ruffle: squashed flat onto desk!
-        this.bodyGroup.rotation.z = jiggle * 0.08 * amp;
-        this.bodyGroup.rotation.x = 0.04;
-        this.bodyGroup.scale.set(1.05 + Math.abs(jiggle) * 0.04, 0.88 - Math.abs(jiggle) * 0.05, 1.04);
+        // Back ruffle: squashed snugly onto walnut desk
+        this.bodyGroup.rotation.z = jiggle * 0.05 * amp;
+        this.bodyGroup.rotation.x = 0.03;
+        this.bodyGroup.scale.set(1.04 + Math.abs(jiggle) * 0.03, 0.90 - Math.abs(jiggle) * 0.04, 1.03);
       } else {
-        // Mochi cheeks: bouncy head-and-cheek squish!
-        this.bodyGroup.rotation.z = jiggle * 0.11 * amp;
-        this.bodyGroup.rotation.x = Math.cos(petPhase) * 0.04 * amp;
-        this.bodyGroup.scale.set(1.0 + Math.abs(jiggle) * 0.035, 0.96 - Math.abs(jiggle) * 0.03, 1.02);
+        // Mochi cheeks: cute rhythmic cheek-rub sway!
+        this.bodyGroup.rotation.z = jiggle * 0.06 * amp;
+        this.bodyGroup.rotation.x = Math.cos(petPhase) * 0.03 * amp;
+        this.bodyGroup.scale.set(1.0 + Math.abs(jiggle) * 0.025, 0.97 - Math.abs(jiggle) * 0.02, 1.02);
       }
     } else if (mode === 'caught') {
       this.bodyGroup.rotation.z *= Math.max(0, 1 - dt * 10);
       this.bodyGroup.rotation.x *= Math.max(0, 1 - dt * 10);
-      this.bodyGroup.scale.lerp(new THREE.Vector3(1.02, 0.96, 1.02), Math.min(1, dt * 8));
+      this.bodyGroup.scale.lerp(new THREE.Vector3(1.01, 0.97, 1.01), Math.min(1, dt * 8));
     } else {
-      this.bodyGroup.rotation.z = 0;
-      this.bodyGroup.rotation.x = 0;
+      // Subtle living weight lean during pushing!
+      const pushLeanRoll = this.pushBlend * (-0.045 - contact * 0.035);
+      this.bodyGroup.rotation.z += (pushLeanRoll - this.bodyGroup.rotation.z) * Math.min(1, dt * 14);
+      this.bodyGroup.rotation.x *= Math.max(0, 1 - dt * 12);
       this.bodyGroup.scale.set(1, 1, 1);
     }
 
