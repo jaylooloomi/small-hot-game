@@ -199,3 +199,181 @@ progress {
     height: 60px;
   }
 }
+body {
+  max-width: none;
+  padding: 0 2vw;
+  background: radial-gradient(ellipse at top right, #163853, #06111f 65%);
+  color: #eef6ff;
+}
+section,
+article {
+  background: #0c1c30;
+  border-color: #243e57;
+  border-radius: 16px;
+}
+button,
+select {
+  background: #142c45;
+  border-color: #2b4866;
+}
+button:hover,
+.on {
+  color: #071725;
+  background: #75e3db;
+}
+small,
+#info,
+#note,
+p,
+#score {
+  color: #afc5dc;
+}
+header strong,
+h3,
+#stats {
+  color: #77dfdf;
+}
+#feed {
+  color: #ffcb73;
+  font-weight: bold;
+  margin-top: 10px;
+}
+.sim #feed {
+  background: #ffcb73;
+  color: #13233b;
+  padding: 5px;
+}
+#stats {
+  white-space: pre-wrap;
+  font: 600 15px/1.7 monospace;
+  margin-top: 8px;
+}
+#host {
+  background:
+    repeating-linear-gradient(115deg, transparent 0 34px, #ffffff07 35px 36px),
+    radial-gradient(ellipse at bottom, #4c9fba, #173552 75%);
+}
+#host svg {
+  height: 100%;
+  animation: bob 2s ease-in-out infinite alternate;
+}
+.eyes,
+.paw,
+.mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.eyes {
+  animation: blink 4.6s infinite;
+}
+.happy .eyes {
+  stroke-width: 9;
+}
+.mouth {
+  transform: scaleY(0.05);
+}
+.talk .mouth {
+  animation: speak 0.18s infinite alternate;
+}
+.talk .paw {
+  animation: wave 1.8s ease-in-out infinite alternate;
+}
+.paused * {
+  animation-play-state: paused !important;
+}
+@keyframes blink {
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scale(1.6, 0.08);
+  }
+}
+@keyframes speak {
+  to {
+    transform: scaleY(1);
+  }
+}
+@keyframes wave {
+  to {
+    transform: translate(-14px, -31px) rotate(-27deg);
+  }
+}
+i {
+  background: #ec465c;
+  letter-spacing: 2px;
+}
+.obs button,
+.obs a,
+.obs select,
+.obs article + article {
+  display: none;
+}
+.obs #host {
+  height: 34vh;
+}
+.obs #text {
+  font-size: clamp(20px, 1.5vw, 31px);
+}
+@media (min-width: 901px) {
+  main {
+    grid-template-columns: minmax(0, 1fr) clamp(310px, 26vw, 540px);
+    min-height: calc(100dvh - 136px);
+  }
+  #host {
+    height: clamp(145px, 22vh, 290px);
+  }
+  #text,
+  h3 {
+    font-size: clamp(17px, 1.14vw, 25px);
+  }
+  #info,
+  #feed,
+  nav b {
+    font-size: clamp(15px, 1vw, 21px);
+  }
+  #quote {
+    font-size: 44px;
+  }
+  #quote em {
+    font-size: 22px;
+  }
+}
+@media (max-width: 900px) {
+  #full,
+  #network {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (max-height: 850px) {
+  header {
+    height: 52px;
+  }
+  #note {
+    padding: 6px;
+  }
+  main {
+    min-height: calc(100dvh - 84px);
+  }
+  article,
+  section {
+    padding: 12px;
+  }
+  #plot {
+    min-height: 275px;
+  }
+  #text {
+    min-height: 0;
+  }
+  #host {
+    height: 125px;
+  }
+  h3,
+  p {
+    margin: 6px 0;
+  }
+}
+.obs #sound.retry {
+  display: block;
+}
