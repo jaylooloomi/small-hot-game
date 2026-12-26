@@ -3,7 +3,7 @@ import { resolve } from 'path';
 import { describe, expect, it } from 'vitest';
 import { PORTAL_GAMES } from './gamesCatalog';
 
-const LOCALE_KEYS = ['zh-TW', 'en', 'ja'] as const;
+const LOCALE_KEYS = ['zh-TW', 'en', 'ja', 'ko'] as const;
 const PUBLIC_DIR = resolve(__dirname, '../../public');
 
 describe('Portal game catalog', () => {

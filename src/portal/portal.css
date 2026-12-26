@@ -1,22 +1,27 @@
-/* Stream Playbox portal — warm storybook look with a mixed-size game grid (inspired by kumao.app's layout rhythm, original art and copy). */
+/* Warm Storybook Indie Game Box — modeled directly after kumao.app's handcrafted proportions */
 :root {
-  --sky: #1e433e;
+  color-scheme: light;
+  --sky-top: #2b5e55;
+  --sky-mid: #1e433e;
   --sky-deep: #173531;
-  --sky-hill: #245a52;
   --paper-cream: #f5e6c8;
   --card-white: #ffffff;
   --ink: #3e2a1e;
-  --ink-soft: #6e5645;
-  --ink-cream: #f8f2e4;
-  --btn-hover: #5a3e2c;
-  --focus: #ffd166;
-  --font-round: 'Zen Maru Gothic', 'Fredoka', 'Noto Sans TC', 'Noto Sans JP', system-ui, sans-serif;
+  --ink-soft: #6a5646;
+  --ink-cream: #fff8e6;
+  --accent-brick: #b0442f;
+  --font-round: 'Zen Maru Gothic', 'Fredoka', 'Noto Sans TC', 'Noto Sans JP', 'Noto Sans KR', system-ui, sans-serif;
 }
 
 *,
 *::before,
 *::after {
   box-sizing: border-box;
+  min-width: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 html,
@@ -24,311 +29,246 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: var(--sky);
+  background: var(--sky-deep);
   color: var(--ink);
-  font-family: var(--font-round);
+  font: 500 16px/1.75 var(--font-round);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 a {
   color: inherit;
-  text-decoration: none;
 }
 
-:focus-visible {
-  outline: 3px solid var(--focus);
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--accent-brick);
   outline-offset: 3px;
+  border-radius: 10px;
 }
 
 /* ============================================================
-   1. Hero — deep teal study at night, the orange cat peeking over the cream ground
+   1. Top Storybook Header — kumao.app proportions + blinking tabby
    ============================================================ */
 .site-hero {
   position: relative;
-  background: var(--sky);
-  color: var(--ink-cream);
   overflow: hidden;
-}
-
-.hero-scene {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 1920px;
-  height: auto;
-  overflow: visible;
-  transform: translateX(-50%);
-  pointer-events: none;
+  height: 444px;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 48%, var(--sky-deep));
+  color: var(--ink-cream);
 }
 
 .hero-inner {
   position: relative;
-  z-index: 2;
-  width: min(1280px, 100%);
+  z-index: 3;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 108px 28px 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 740px);
-  align-items: end;
+  padding: 40px 24px 0;
 }
 
-.hero-copy {
-  position: relative;
-  z-index: 1;
-  padding: 0 0 104px;
+.hero-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
 }
 
 .site-title {
   margin: 0;
-  font-size: clamp(38px, 6.2vw, 66px);
+  font-size: clamp(38px, 6vw, 62px);
   font-weight: 900;
-  line-height: 1.12;
-  letter-spacing: 0.02em;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
   color: var(--ink-cream);
 }
 
 .site-bio {
-  margin: 14px 0 0;
-  font-size: clamp(14.5px, 2vw, 17px);
+  margin: 10px 0 0;
+  font-size: 17.5px;
   font-weight: 700;
-  line-height: 1.75;
-  color: rgba(248, 242, 228, 0.9);
-  max-width: 46ch;
+  line-height: 1.7;
+  color: rgba(255, 248, 230, 0.94);
 }
 
-.hero-jump {
-  margin-top: 22px;
-  background: var(--paper-cream);
-  color: var(--ink);
-  border: 2px solid var(--paper-cream);
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
-}
-
-.hero-jump:hover {
-  background: #fbf1dc;
-}
-
+/* Fixed-size language switcher: NEVER resizes or jitters when cycling zh-TW / EN / 日本語 / 한국어 */
 .lang-pill {
-  position: absolute;
-  z-index: 3;
-  top: 26px;
-  right: 28px;
   appearance: none;
-  border: 1.5px solid rgba(248, 242, 228, 0.34);
-  background: #34564f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  min-width: 84px;
+  max-width: 84px;
+  height: 36px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 248, 230, 0.38);
+  background: rgba(255, 248, 230, 0.12);
   color: var(--ink-cream);
   font-family: var(--font-round);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
-  padding: 7px 14px;
+  line-height: 1;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background-color 0.15s ease, transform 0.1s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
 .lang-pill:hover {
-  background: #496a62;
+  background: rgba(255, 248, 230, 0.22);
+  border-color: rgba(255, 248, 230, 0.6);
 }
 
 .lang-pill:active {
   transform: scale(0.96);
 }
 
-/* Scales by width only: never set a max-height or slice here, that is what used to cut off the ears. */
-.hero-cat {
+/* Peeking Cat + Crooked Wooden Sign anchored directly into the cream belly below */
+.hero-art-wrap {
+  position: absolute;
+  inset: auto 0 -1px 0;
+  z-index: 2;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.hero-art-svg {
   display: block;
   width: 100%;
-  height: auto;
-  margin-bottom: -1px;
-  overflow: visible;
+  height: 278px;
+}
+
+.cat-eyes {
+  transform-origin: 715px 176px;
+  transform-box: view-box;
+  animation: cat-blink 5s infinite;
+}
+
+@keyframes cat-blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  97.5% {
+    transform: scaleY(0.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-eyes {
+    animation: none;
+  }
 }
 
 /* ============================================================
-   2. Game grid — 12-column bento rhythm with mixed card sizes
+   2. Main Warm Cream Belly + kumao.app 6-Column Poster Card Grid
    ============================================================ */
 .games-stage {
   position: relative;
   background: var(--paper-cream);
   color: var(--ink);
-  padding: 18px 0 44px;
+  border-radius: 0 0 50% 50% / 0 0 116px 116px;
+  padding: 34px 24px 142px;
 }
 
 .stage-inner {
-  width: min(1280px, 100%);
+  max-width: 1120px;
   margin: 0 auto;
-  padding: 0 28px;
+}
+
+.stage-section + .stage-section {
+  margin-top: 52px;
 }
 
 .section-heading {
   margin: 0;
-  font-size: clamp(24px, 3.6vw, 32px);
+  font-size: 28px;
   font-weight: 900;
+  line-height: 1.3;
   color: var(--ink);
-  letter-spacing: 0.01em;
 }
 
 .section-lead {
-  margin: 6px 0 0;
-  font-size: 15px;
+  margin: 4px 0 22px;
+  font-size: 16px;
   font-weight: 500;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
-.section-note {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #9a6236;
-}
-
+/* kumao.app 6-column poster grid for playable games:
+   - 3 games: 3 crisp equal columns (span 2 each, zero empty gaps)
+   - 4+ games (.has-featured-pair): first 2 span 3 (2-col top row) + rest span 2 (3-col rows) */
 .games-list {
   list-style: none;
-  margin: 26px 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 22px;
-}
-
-.game-item {
-  display: flex;
-  min-width: 0;
-}
-
-.game-item > .game-card {
-  flex: 1 1 auto;
-}
-
-/* Desktop spans: feature 7×2 + half 5 + half 5 | third 4×3 | quarter 3×4 | wide 6×2 — every row is full. */
-.game-item[data-size='feature'] {
-  grid-column: span 7;
-  grid-row: span 2;
-}
-.game-item[data-size='half'] {
-  grid-column: span 5;
-}
-.game-item[data-size='third'] {
-  grid-column: span 4;
-}
-.game-item[data-size='quarter'] {
-  grid-column: span 3;
-}
-.game-item[data-size='wide'] {
-  grid-column: span 6;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 24px;
 }
 
 .game-card {
+  grid-column: span 2;
   display: flex;
   flex-direction: column;
   background: var(--card-white);
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 5px 0 rgba(62, 42, 30, 0.09);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition: transform 0.16s ease;
 }
 
-.game-card.is-playable:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 9px 0 rgba(62, 42, 30, 0.11);
+.games-list.has-featured-pair .game-card:nth-child(-n + 2) {
+  grid-column: span 3;
 }
 
-/* Cover boxes */
-.card-cover-link,
-.card-cover-wrap {
-  position: relative;
+.game-card:hover {
+  transform: translateY(-2px);
+}
+
+.card-main-link {
   display: block;
+  text-decoration: none;
+  flex: 1;
+}
+
+.card-cover-wrap {
   overflow: hidden;
   background: #231b16;
-  aspect-ratio: 16 / 10;
-  flex-shrink: 0;
 }
 
 .card-cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   display: block;
-  transition: transform 0.28s ease;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 630;
+  object-fit: cover;
+  background: #ead9b7;
+  transition: transform 0.25s ease;
 }
 
-.game-card.is-playable:hover .card-cover {
-  transform: scale(1.03);
+.game-card:hover .card-cover {
+  transform: scale(1.025);
 }
 
-.game-item[data-size='feature'] .card-cover-link {
-  aspect-ratio: auto;
-  flex: 1 1 auto;
-  /* Close to the photo's own 16:10, so neither the owner's head nor the mug is cropped. */
-  min-height: 430px;
-}
-
-/* Desktop horizontal cards: half and wide */
-.game-item[data-size='half'] .game-card,
-.game-item[data-size='wide'] .game-card {
-  flex-direction: row;
-}
-.game-item[data-size='half'] .card-cover-link {
-  width: 44%;
-  aspect-ratio: auto;
-}
-.game-item[data-size='wide'] .card-cover-wrap {
-  width: 50%;
-  min-height: 100%;
-}
-.game-item[data-size='wide'] .card-body {
-  justify-content: center;
-}
-.game-item[data-size='wide'] .card-text {
-  flex: 0 0 auto;
-}
-
-.card-body {
+.card-title-row {
   display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 12px;
-  padding: 20px 22px 22px;
-  min-width: 0;
-}
-
-.game-item[data-size='feature'] .card-body {
-  padding: 26px 28px 28px;
-}
-
-.card-meta {
-  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
-  min-height: 24px;
+  margin: 16px 20px 0;
 }
 
-.status-tag {
-  display: inline-flex;
-  align-items: center;
-  font-size: 12px;
+.card-title {
+  margin: 0;
+  font-size: 21px;
   font-weight: 900;
-  letter-spacing: 0.02em;
-  line-height: 1;
-  padding: 6px 11px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-
-.status-playable {
-  background: #2f7d70;
-  color: #fffaf0;
-}
-
-.status-soon {
-  color: var(--ink-soft);
-  background: #fbf4e6;
-  border: 1.5px dashed rgba(62, 42, 30, 0.45);
+  line-height: 1.35;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
 .card-best {
@@ -336,32 +276,16 @@ a {
   font-weight: 700;
   color: #a15822;
   background: #fdf3df;
-  padding: 5px 10px;
+  padding: 2px 10px;
   border-radius: 999px;
 }
 
-.card-text {
-  flex: 1 1 auto;
-}
-
-.card-title {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 900;
-  color: var(--ink);
-  line-height: 1.25;
-}
-
-.game-item[data-size='feature'] .card-title {
-  font-size: 28px;
-}
-
 .card-desc {
-  margin: 8px 0 0;
-  font-size: 14.5px;
+  margin: 6px 20px 0;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.72;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 
 .card-actions {
@@ -369,12 +293,7 @@ a {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: auto;
-}
-
-/* Coming-soon cards are display-only: no hover lift, default cursor, no focus stop. */
-.game-card.is-soon {
-  cursor: default;
+  padding: 16px 20px 20px;
 }
 
 .btn-pill {
@@ -382,118 +301,181 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 9px 20px;
-  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 99px;
   font-family: var(--font-round);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 900;
+  text-decoration: none;
   cursor: pointer;
-  transition: transform 0.1s ease, background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
 .btn-pill:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .btn-play {
   border: 2px solid var(--ink);
   background: var(--ink);
-  color: #fffaf0;
-}
-
-.btn-play:hover {
-  background: var(--btn-hover);
-  border-color: var(--btn-hover);
+  color: var(--ink-cream);
 }
 
 .btn-howto {
-  border: 1.5px solid rgba(62, 42, 30, 0.42);
-  background: #ffffff;
+  border: 2px solid var(--ink);
+  background: none;
   color: var(--ink);
+  padding: 0 18px;
+  font-weight: 700;
 }
 
+.btn-play:hover,
 .btn-howto:hover {
-  background: #fbf4e6;
-  border-color: var(--ink);
+  background: var(--accent-brick);
+  border-color: var(--accent-brick);
+  color: #ffffff;
 }
 
 /* ============================================================
-   3. Footer — cat feet under the stage, then back to deep teal
+   2b. Coming-Soon Ideas Shelf (echoing kumao.app's clean secondary shelf)
    ============================================================ */
-.paws-bottom-wrap {
-  background: var(--sky);
-  overflow: hidden;
-  line-height: 0;
+.soon-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
 }
 
-.paws-bottom-svg {
-  display: block;
-  width: 360px;
-  max-width: 100%;
-  height: auto;
-  margin: 0 auto;
-  overflow: visible;
+.soon-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  background: rgba(255, 255, 255, 0.88);
+  border-radius: 20px;
+  padding: 14px 16px;
 }
 
+.soon-thumb {
+  width: 82px;
+  height: 82px;
+  border-radius: 16px;
+  object-fit: cover;
+  flex: none;
+  background: #ead9b7;
+}
+
+.soon-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.soon-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.soon-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.soon-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: var(--paper-cream);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.soon-desc {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+/* ============================================================
+   3. Overlapping Peeking Cat Feet + Quiet Human Footer
+   ============================================================ */
 .site-footer {
-  background: var(--sky);
+  position: relative;
   color: var(--ink-cream);
-  padding: 30px 28px 56px;
+  padding: 0 24px 52px;
+}
+
+.paws-feet-svg {
+  display: block;
+  width: min(520px, 84vw);
+  margin: -68px auto 26px;
+  position: relative;
+  z-index: 3;
 }
 
 .footer-inner {
-  width: min(1224px, 100%);
+  max-width: 680px;
   margin: 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 24px;
 }
 
 .footer-title {
   margin: 0;
-  font-size: 20px;
+  font-size: 24px;
   font-weight: 900;
 }
 
 .footer-desc {
-  margin: 10px 0 18px;
-  font-size: 14px;
+  margin: 8px 0 0;
+  font-size: 15.5px;
   line-height: 1.75;
-  color: rgba(248, 242, 228, 0.84);
-  max-width: 54ch;
+  color: rgba(255, 248, 230, 0.9);
 }
 
 .footer-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 14px 20px;
+  margin-top: 18px;
 }
 
 .footer-btn {
   display: inline-flex;
   align-items: center;
-  padding: 8px 16px;
-  border-radius: 999px;
-  background: rgba(248, 242, 228, 0.14);
-  border: 1.5px solid rgba(248, 242, 228, 0.3);
-  color: var(--ink-cream);
-  font-size: 13px;
-  font-weight: 700;
-  transition: background-color 0.15s ease;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 99px;
+  background: var(--paper-cream);
+  border: 2px solid var(--paper-cream);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 900;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .footer-btn:hover {
-  background: rgba(248, 242, 228, 0.24);
+  background: var(--accent-brick);
+  border-color: var(--accent-brick);
+  color: #ffffff;
 }
 
 .footer-note {
-  font-size: 12px;
-  color: rgba(248, 242, 228, 0.62);
+  font-size: 13px;
+  color: rgba(255, 248, 230, 0.68);
 }
 
 /* ============================================================
-   4. How-to-play modal
+   4. Clean Storybook How-To-Play Modal Dialog
    ============================================================ */
 .howto-backdrop {
   position: fixed;
@@ -511,7 +493,7 @@ a {
 }
 
 .howto-card {
-  width: min(480px, 100%);
+  width: min(490px, 100%);
   background: #fffcf5;
   color: var(--ink);
   border-radius: 24px;
@@ -530,14 +512,14 @@ a {
 
 .howto-title {
   margin: 0;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 900;
 }
 
 .howto-close {
   appearance: none;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1.5px solid rgba(62, 42, 30, 0.25);
   background: #f5e6c8;
@@ -548,6 +530,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .howto-steps {
@@ -556,17 +539,17 @@ a {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.65;
   color: var(--ink);
 }
 
 .howto-tip {
   margin: 16px 0 20px;
-  padding: 11px 14px;
+  padding: 12px 14px;
   border-radius: 14px;
   background: var(--paper-cream);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--ink-soft);
   line-height: 1.55;
@@ -579,172 +562,48 @@ a {
 }
 
 /* ============================================================
-   5. Tablet: two columns, feature spans the top row, last card fills the gap
+   Responsive Breakpoints (matching kumao.app's 860px & 700px)
    ============================================================ */
-@media (min-width: 781px) and (max-width: 1179px) {
-  .games-list {
+@media (max-width: 960px) {
+  .game-card,
+  .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .soon-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
   }
-  .game-item,
-  .game-item[data-size='feature'],
-  .game-item[data-size='half'],
-  .game-item[data-size='third'],
-  .game-item[data-size='quarter'],
-  .game-item[data-size='wide'] {
-    grid-column: span 1;
-    grid-row: auto;
+}
+
+@media (max-width: 700px) {
+  .site-hero {
+    height: 412px;
   }
-  .game-item[data-size='feature'] {
-    grid-column: 1 / -1;
+  .hero-inner {
+    padding: 26px 20px 0;
   }
-  .game-item:last-child {
-    grid-column: 1 / -1;
+  .site-bio {
+    font-size: 15.5px;
   }
-  .game-item .game-card,
-  .game-item[data-size='half'] .game-card,
-  .game-item[data-size='wide'] .game-card {
-    flex-direction: column;
+  .hero-art-svg {
+    height: 236px;
   }
-  .game-item .card-cover-link,
-  .game-item .card-cover-wrap,
-  .game-item[data-size='feature'] .card-cover-link,
-  .game-item[data-size='half'] .card-cover-link,
-  .game-item[data-size='wide'] .card-cover-wrap {
-    width: auto;
-    aspect-ratio: 16 / 10;
-    min-height: 0;
-    flex: 0 0 auto;
+  .games-stage {
+    padding: 26px 16px 110px;
+    border-radius: 0 0 50% 50% / 0 0 68px 68px;
   }
-  .game-item[data-size='feature'] .card-cover-link {
-    aspect-ratio: 16 / 9;
-  }
-  .game-item[data-size]:last-child .game-card {
-    flex-direction: row;
-  }
-  .game-item[data-size]:last-child .card-cover-wrap {
-    width: 50%;
-  }
-  .game-item[data-size='feature'] .card-title {
+  .section-heading {
     font-size: 25px;
   }
-  .hero-inner {
-    grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
-  }
-  .hero-scene {
-    display: none;
-  }
-  .site-title {
-    font-size: 42px;
-  }
-  .hero-copy {
-    padding-bottom: 76px;
-  }
-}
-
-/* ============================================================
-   6. Mobile: single column; fake games become compact side-by-side cards
-   ============================================================ */
-@media (max-width: 780px) {
-  .hero-inner {
+  .games-list,
+  .soon-list {
     grid-template-columns: minmax(0, 1fr);
-    padding: 64px 18px 0;
+    gap: 16px;
   }
-  .lang-pill {
-    top: 18px;
-    right: 18px;
+  .game-card,
+  .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
+    grid-column: auto;
   }
-  .hero-copy {
-    padding: 0;
-  }
-  .site-title {
-    font-size: clamp(36px, 11.5vw, 52px);
-  }
-  .hero-scene {
-    display: none;
-  }
-  .hero-cat {
-    width: calc(100% + 36px);
-    margin: 14px -18px -1px;
-  }
-  .stage-inner {
-    padding-left: 18px;
-    padding-right: 18px;
-  }
-  .site-footer {
-    padding-left: 18px;
-    padding-right: 18px;
-  }
-  .games-list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
-  .game-item,
-  .game-item[data-size] {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-  .game-item .card-cover-link,
-  .game-item[data-size='feature'] .card-cover-link {
-    aspect-ratio: 16 / 10;
-    flex: 0 0 auto;
-    min-height: 0;
-  }
-  .game-item[data-size='feature'] .card-title {
-    font-size: 24px;
-  }
-  .game-item[data-size='feature'] .card-body {
-    padding: 18px 20px 20px;
-  }
-  .game-item .game-card,
-  .game-item[data-size='half'] .game-card,
-  .game-item[data-size='wide'] .game-card {
-    flex-direction: column;
-  }
-  .game-item[data-size='half'] .card-cover-link,
-  .game-item[data-size='wide'] .card-cover-wrap {
-    width: auto;
-    aspect-ratio: 16 / 10;
-  }
-  /* Coming-soon cards become compact tiles: a square thumbnail showing the covers' central safe area. */
-  .game-item .game-card.is-soon {
-    flex-direction: row;
-    align-items: center;
-    padding: 12px;
-  }
-  .game-item[data-size] .game-card.is-soon .card-cover-wrap {
-    width: 138px;
-    min-height: 0;
-    aspect-ratio: 1;
-    border-radius: 14px;
-  }
-  .game-item .game-card.is-soon .card-body {
-    padding: 4px 4px 4px 16px;
-    gap: 8px;
-  }
-  .game-item .game-card.is-soon .card-title {
-    font-size: 17px;
-  }
-  .game-item .game-card.is-soon .card-desc {
-    margin-top: 4px;
-    font-size: 13px;
-    line-height: 1.55;
-  }
-  .game-item .game-card.is-soon .status-tag {
-    font-size: 11px;
-    padding: 5px 9px;
-  }
-}
-
-/* ============================================================
-   7. Reduced motion: no bobbing, hover lifts, or cover zoom
-   ============================================================ */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
+  .paws-feet-svg {
+    margin-top: -54px;
   }
 }

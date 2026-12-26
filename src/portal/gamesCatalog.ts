@@ -1,8 +1,9 @@
-import { Locale } from '../i18n/locales';
+export type PortalLocale = 'zh-TW' | 'en' | 'ja' | 'ko';
 
 /**
- * Card sizing on the portal grid. Desktop uses a 12-column grid, tablet a 2-column grid,
- * and mobile a single column. Every size is chosen so that rows always fill up.
+ * Card sizing metadata retained for catalog compatibility.
+ * Playable showcase renders in kumao.app's clean 6-column poster grid;
+ * coming-soon showcase renders in a neat 3-column shelf underneath.
  */
 export type PortalGameSize = 'feature' | 'half' | 'third' | 'quarter' | 'wide';
 
@@ -11,20 +12,20 @@ interface PortalGameBase {
   size: PortalGameSize;
   /** Relative path from site root, resolved with import.meta.env.BASE_URL */
   coverImage: string;
-  copy: Record<Locale, { title: string; description: string }>;
+  copy: Record<PortalLocale, { title: string; description: string }>;
 }
 
 export interface PortalPlayableGame extends PortalGameBase {
   status: 'playable';
   /** Relative path from site root, resolved with import.meta.env.BASE_URL */
   route: string;
-  /** Portrait artwork for the desktop side-by-side card, where the 16:10 cover would leave empty bands */
+  /** Optional portrait artwork */
   coverImageTall?: string;
   /** Optional localStorage personal best key */
   bestStorageKey?: string;
   scoreUnit?: 'twd' | 'bites';
   copy: Record<
-    Locale,
+    PortalLocale,
     {
       title: string;
       description: string;
@@ -48,7 +49,7 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
 
 /**
  * Handcrafted indie game catalog for 直播小遊戲 (Stream Playbox).
- * Keep copy warm, concrete, and genuinely funny — zero AI hype or tech buzzwords!
+ * Modeled after kumao.app: concrete, warm, funny copy — zero AI hype!
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
@@ -56,14 +57,14 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     status: 'playable',
     size: 'feature',
     route: 'games/pawty-crasher/',
-    coverImage: 'portal/pawty-cover.jpg',
+    coverImage: 'portal/thumb-pawty.jpg',
     bestStorageKey: 'pawty_best_cat',
     scoreUnit: 'twd',
     copy: {
       'zh-TW': {
         title: '喵的破壞王',
         description:
-          '趁主人專心盯著螢幕，把桌上的馬克杯、筆電跟限定公仔一個個推下去。主人耳邊出現預兆時立刻放手裝乖舔爪；被抓現行就會被抱起來猛吸貓肚。',
+          '趁主人盯著螢幕，把桌上的馬克杯、筆電跟限定公仔一個個推下去。主人有預兆時立刻放手裝乖舔爪；被抓現行就會被抱起來猛吸貓肚。',
         playLabel: '用瀏覽器玩',
         howToLabel: '玩法說明',
         howToSteps: [
@@ -76,8 +77,8 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       en: {
         title: 'Paw-ty Crasher',
         description:
-          'Knock mugs, laptops, and rare figures off the desk while your human stares at the screen. Let go the second they twitch to lick your paw innocently—or get scooped up for aggressive belly huffing.',
-        playLabel: 'Play in Browser',
+          'Knock mugs, laptops, and rare figures off the desk while your human stares at the screen. Let go the second they twitch to lick your paw innocently—or get scooped up for belly huffing.',
+        playLabel: 'Play Now',
         howToLabel: 'How to Play',
         howToSteps: [
           'Hold the screen or Spacebar to sneakily push desk items toward the edge.',
@@ -99,6 +100,19 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         ],
         tip: '書斎・マイルーム（女性飼い主）と、昼・夕方・夜の時間帯も切り替えられます。',
       },
+      ko: {
+        title: '냥이 파괴왕',
+        description:
+          '집사가 화면에 집중한 틈을 타 책상 위 머그컵, 노트북, 한정 피규어를 하나씩 밀어 떨어뜨리세요. 뒤돌아볼 낌새가 보이면 즉시 손을 떼고 얌전히 발을 핥으세요. 들키면 배 냄새 맡기 형벌입니다.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '화면이나 스페이스바를 길게 눌러 책상 위 물건을 가장자리로 몰래 미세요.',
+          '떨어지는 순간 우측 하단 바닥 카메라가 깨지는 현장과 커피 자국을 실시간 중계합니다.',
+          '집사 귀 옆에 노란 « 신호가 뜨면 바로 손을 떼고 시치미 떼기! 60초 버티면 완전범죄입니다.',
+        ],
+        tip: '시작 화면에서 남자 서재 / 여자 방(전용 여자 집사)과 낮·노을·밤 시간대도 바꿀 수 있어요!',
+      },
     },
   },
   {
@@ -106,8 +120,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     status: 'playable',
     size: 'half',
     route: 'serpent-apex/',
-    coverImage: 'portal/serpent-cover.svg',
-    coverImageTall: 'portal/serpent-cover-tall.svg',
+    coverImage: 'portal/thumb-serpent.jpg',
     copy: {
       'zh-TW': {
         title: '雙人 3D 貪食蛇',
@@ -126,7 +139,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         title: 'SERPENT // APEX',
         description:
           'Two 3D serpents race, boost, and cut each other off in the same arena. Highest score after 90 seconds wins. Crash and you lose points, scattering food for your rival to grab.',
-        playLabel: 'Play in Browser',
+        playLabel: 'Play Now',
         howToLabel: 'How to Play',
         howToSteps: [
           'Press Space on the title screen to start a 90-second duel.',
@@ -148,6 +161,19 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         ],
         tip: 'PCキーボード1台での2人対戦・配信企画におすすめです。',
       },
+      ko: {
+        title: '2인 3D 스네이크',
+        description:
+          '두 마리 3D 뱀이 같은 아레나에서 먹이를 뺏고 부스트로 진로를 막는 2인 대결! 90초 뒤 점수가 높은 쪽이 승리하며, 부딪히면 감점되고 몸이 먹이로 흩어집니다.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '시작 화면에서 스페이스바를 누르면 90초 2인 대결이 바로 시작됩니다.',
+          '1P는 WASD로 조종하고 왼쪽 Shift로 부스트 가속합니다.',
+          '2P는 방향키로 조종하고 스페이스바로 가속해 상대를 벽으로 몰아넣으세요.',
+        ],
+        tip: 'PC 키보드 한 대로 둘이 나란히 방송 대결하기 딱 좋습니다!',
+      },
     },
   },
   {
@@ -155,8 +181,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     status: 'playable',
     size: 'half',
     route: 'games/snack-sneak/',
-    coverImage: 'portal/snack-cover.svg',
-    coverImageTall: 'portal/snack-cover-tall.svg',
+    coverImage: 'portal/thumb-snack.jpg',
     bestStorageKey: 'pawty_best_snack',
     scoreUnit: 'bites',
     copy: {
@@ -177,7 +202,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         title: 'Snack Sneak',
         description:
           'Sneak gummies, cookies, and extra-crunchy chips while the teacher writes on the chalkboard. Crunch too loud and they spin around early—getting called on with hamster cheeks is game over.',
-        playLabel: 'Play in Browser',
+        playLabel: 'Play Now',
         howToLabel: 'How to Play',
         howToSteps: [
           'Hold the screen or Spacebar to munch—crunchier snacks spike the noise bar faster.',
@@ -199,6 +224,19 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         ],
         tip: 'ポテチや限定のりチップスは音が大きいので、小刻みに食べるのがコツです。',
       },
+      ko: {
+        title: '수업시간 몰래 과자먹기',
+        description:
+          '선생님이 칠판에 글씨를 쓰는 틈을 타 젤리, 쿠키, 바삭한 감자칩을 몰래 먹으세요. 바삭거리는 소리가 너무 크면 선생님이 먼저 뒤돌아봅니다. 볼이 빵빵한 채로 발표 걸리면 끝장입니다.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '화면이나 스페이스바를 누르면 몰래 먹습니다. 바삭한 과자일수록 소음 게이지가 빨리 오릅니다.',
+          '분필 소리가 멈추거나 소음 게이지가 터지기 전에 손을 떼고 필기하는 척하세요.',
+          '수업 끝나는 종이 울릴 때까지 버티면 완벽하게 성공!',
+        ],
+        tip: '감자칩은 소리가 크니까 짧게 끊어서 야금야금 먹는 게 핵심입니다!',
+      },
     },
   },
   {
@@ -218,6 +256,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: '定時退社',
         description: '上司の視線をかわして、18時前にこっそり退社しよう。',
+      },
+      ko: {
+        title: '칼퇴 대작전',
+        description: '17:59 전에 팀장님 시선을 피해 몰래 사무실을 탈출하세요.',
       },
     },
   },
@@ -239,6 +281,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         title: 'バッテリー残り1%',
         description: '残りわずか1%。街中の充電スポットを探し出せ。',
       },
+      ko: {
+        title: '배터리 1%',
+        description: '남은 배터리는 단 1%. 움직일 때마다 닳기 전에 콘센트를 찾으세요.',
+      },
     },
   },
   {
@@ -258,6 +304,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: '溶けちゃう前に',
         description: '帰り道、ソフトクリームを一滴も垂らさずに帰ろう。',
+      },
+      ko: {
+        title: '녹기 전에 집으로',
+        description: '집에 가는 길, 아이스크림이 한 방울도 떨어지지 않게 지켜내세요.',
       },
     },
   },
@@ -279,6 +329,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         title: '3分ラーメン',
         description: '時計なしで、ちょうど3分でフタを開けよう。',
       },
+      ko: {
+        title: '컵라면 3분 감각',
+        description: '시계 금지! 오직 감으로 정확히 3분이 되었을 때 뚜껑을 여세요.',
+      },
     },
   },
   {
@@ -298,6 +352,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: 'あと5分だけ',
         description: 'スヌーズを押し続けて、遅刻しないか賭けよう。',
+      },
+      ko: {
+        title: '5분만 더',
+        description: '알람 다시 울림을 계속 누르며 지각하지 않길 도박하세요.',
       },
     },
   },
@@ -319,6 +377,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         title: '既読スルー',
         description: '「入力中…」が消える前に、ベストな返信を選ぼう。',
       },
+      ko: {
+        title: '읽씹 위기',
+        description: '상대의 “입력 중…”이 사라지기 전에 완벽한 답장을 고르세요.',
+      },
     },
   },
   {
@@ -338,6 +400,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: '電波1本',
         description: '電波の入る場所で、動画のアップロードが100%になるまで耐えよう。',
+      },
+      ko: {
+        title: '안테나 한 칸',
+        description: '신호가 잡히는 유일한 구석에 폰을 들고 업로드 100%까지 버티세요.',
       },
     },
   },
@@ -359,6 +425,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         title: 'ドア閉まる前に',
         description: '閉まりかけのエレベーターへダッシュ！ドアが閉まる前に滑り込め。',
       },
+      ko: {
+        title: '엘리베이터 문틈 질주',
+        description: '닫히는 엘리베이터를 향해 전력 질주해 문이 닫히기 전에 쏙 들어가세요.',
+      },
     },
   },
   {
@@ -378,6 +448,10 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: '値札はがし',
         description: '一気に剥がして、のりを残さず完璧に。',
+      },
+      ko: {
+        title: '가격표 한 방에 떼기',
+        description: '끈끈이 한 점 남기지 않고 한 번에 깔끔하게 떼어내세요.',
       },
     },
   },
