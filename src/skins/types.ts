@@ -1,0 +1,39 @@
+import { EngineConfig, EngineItemSpec, EngineSnapshot } from '../engine';
+import { Locale, SkinId } from '../i18n/locales';
+
+export type SoundKind = 'ceramic' | 'glass' | 'plastic' | 'keyboard' | 'electronics' | 'gold' | 'crunch';
+
+export interface SkinItemVisual extends EngineItemSpec {
+  emoji: string;
+  soundKind: SoundKind;
+  shardColors: number[];
+}
+
+export interface SkinCountryBenchmark {
+  code: string;
+  flag: string;
+  names: Record<Locale, string>;
+  avgScore: number;
+}
+
+export interface GameSceneAdapter {
+  render(dtSec: number, snapshot: EngineSnapshot): void;
+  launchCompletedItem(itemId: string): void;
+  triggerCaughtShake(): void;
+  clearFallingFX(): void;
+  dispose(): void;
+}
+
+export interface GameSkinDefinition {
+  id: SkinId;
+  engineConfig: EngineConfig;
+  items: readonly SkinItemVisual[];
+  itemMap: ReadonlyMap<string, SkinItemVisual>;
+  countryBenchmarks: readonly SkinCountryBenchmark[];
+  medianScore: number;
+  totalEndingsCount: number;
+  createScene(
+    container: HTMLElement,
+    onCrashImpact?: (spec: SkinItemVisual) => void
+  ): GameSceneAdapter;
+}

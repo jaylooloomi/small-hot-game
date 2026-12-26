@@ -1,25 +1,26 @@
 # 素材來源、授權清單與寫實升級評估（`docs/assets.md`）
 
-> 本文件記錄《喵的破壞王（Paw-ty Crasher）》第一階段（Scene 01 寫實視覺驗證）實際使用的所有 3D 模型、PBR 貼圖與 HDRI 來源與授權，並提供免費／付費寫實角色升級選項比較。所有已採用素材均為合法授權（**CC0 1.0 Public Domain** 或本專案原創程式化素材），未經主人批准不進行任何付費採購。
+> 本文件記錄《喵的破壞王（Paw-ty Crasher）》完整版（Phase 1–3）實際使用的所有 3D 模型、PBR 貼圖、HDRI 與物理引擎來源與授權，並提供免費／付費寫實角色升級選項比較。所有已採用素材均為合法授權（**CC0 1.0 Public Domain**、**Apache-2.0 / MIT** 或本專案原創程式化素材），未經主人批准不進行任何付費採購。
 
 ---
 
-## 1. 第一階段實際採用素材清單（100% CC0 / 原創）
+## 1. 實際採用素材與開源套件清單（100% 免費合法授權）
 
-| 檔案路徑 | 用途 | 原始來源 | 授權條款 | 壓縮後大小 / 面數 | 修改說明 |
+| 檔案路徑 / 套件 | 用途 | 原始來源 | 授權條款 | 壓縮後大小 / 面數 | 修改說明 |
 |---|---|---|---|---|---|
-| `public/assets/models/cat_orange.glb` | 前景主角橘貓（55 根骨骼、5 組動畫） | [Grab3D — Maine Coon Cat (Rigged)](https://grab3d.com/models/animals/maine-coon-cat/) | **CC0 1.0**（可商用、免署名） | 2,853 KB / 64,230 tris | 減面（300k→64k）、Meshopt 壓縮、1K WebP、色域校準為暖橘白虎斑 |
-| `public/assets/models/owner_olive.glb` | 背景工作主人（24 根骨骼） | [Grab3D — Man in T-Shirt (Rigged)](https://grab3d.com/models/characters/man-in-t-shirt/) | **CC0 1.0**（可商用、免署名） | 608 KB / 27,000 tris | 減面（300k→27k）、Meshopt 壓縮、1K WebP、上衣校準橄欖綠＋深黑髮 |
-| `public/assets/models/office_chair_dark.glb` | 主人黑色辦公椅 | [Grab3D — Office Chair](https://grab3d.com/models/furniture/office-chair/) | **CC0 1.0**（可商用、免署名） | 179 KB / 10,838 tris | Meshopt 壓縮、512px WebP、色調校準為深炭黑 |
-| `public/assets/models/bookshelf_teal.glb` | 右側深青色書櫃（含植栽） | [Grab3D — Bookshelf](https://grab3d.com/models/furniture/bookshelf/) | **CC0 1.0**（可商用、免署名） | 420 KB / 13,533 tris | Meshopt 壓縮、512px WebP、木作色調校準深青綠（保留綠葉原色） |
+| `public/assets/models/cat_orange.glb` | 前景主角橘貓（55 根骨骼、5 組動畫） | [Grab3D — Maine Coon Cat (Rigged)](https://grab3d.com/models/animals/maine-coon-cat/) | **CC0 1.0**（可商用、免署名） | 2,666 KB / 53,887 tris | 減面（300k→53.8k）、Meshopt 壓縮、1K WebP、色域校準暖橘白虎斑 |
+| `public/assets/models/owner_olive.glb` | 背景工作主人（24 根骨骼） | [Grab3D — Man in T-Shirt (Rigged)](https://grab3d.com/models/characters/man-in-t-shirt/) | **CC0 1.0**（可商用、免署名） | 600 KB / 27,000 tris | 減面（300k→27k）、Meshopt 壓縮、1K WebP、橄欖綠 T-shirt＋黑髮＋臉部膚色柔化 |
+| `public/assets/models/office_chair_dark.glb` | 主人黑色辦公椅（可隨 Scene 04 旋轉） | [Grab3D — Office Chair](https://grab3d.com/models/furniture/office-chair/) | **CC0 1.0**（可商用、免署名） | 179 KB / 10,838 tris | Meshopt 壓縮、512px WebP、深炭黑校準 |
+| `public/assets/models/bookshelf_teal.glb` | 右側深青色書櫃（含植栽） | [Grab3D — Bookshelf](https://grab3d.com/models/furniture/bookshelf/) | **CC0 1.0**（可商用、免署名） | 420 KB / 13,533 tris | Meshopt 壓縮、512px WebP、深青綠校準（保留綠葉） |
 | `public/assets/models/houseplant_opt.glb` | 左側窗邊盆栽組 | [Grab3D — Houseplant Set](https://grab3d.com/models/furniture/houseplant-set/) | **CC0 1.0**（可商用、免署名） | 226 KB / 10,986 tris | Meshopt 壓縮、512px WebP |
-| `public/assets/models/eraser_pink.glb` | 前景桌面粉紅橡皮擦 | [Grab3D — Erasers](https://grab3d.com/models/props/eraser/) | **CC0 1.0**（可商用、免署名） | 24 KB / 1,432 tris | Meshopt 壓縮、256px WebP、校準柔和粉紅色 |
-| `public/assets/models/desk_lamp.glb` | 左側建築師折疊桌燈 | [Poly Haven — `desk_lamp_arm_01`](https://polyhaven.com/a/desk_lamp_arm_01) | **CC0 1.0**（可商用、免署名） | 297 KB / 15,665 tris | 打包為單一 Meshopt GLB、512px WebP |
-| `public/assets/models/vintage_camera.glb` | 書櫃復古底片單眼相機 | [Poly Haven — `Camera_01`](https://polyhaven.com/a/Camera_01) | **CC0 1.0**（可商用、免署名） | 441 KB / 13,491 tris | 打包為單一 Meshopt GLB、512px WebP |
-| `public/assets/models/books_set.glb` | 書櫃精裝書組 | [Poly Haven — `book_encyclopedia_set_01`](https://polyhaven.com/a/book_encyclopedia_set_01) | **CC0 1.0**（可商用、免署名） | 602 KB / 40,166 tris | 打包為單一 Meshopt GLB、512px WebP |
+| `public/assets/models/eraser_pink.glb` | 桌面粉紅橡皮擦（裝飾＋第 1 項可推物件＋Scene 05 掉落彩蛋） | [Grab3D — Erasers](https://grab3d.com/models/props/eraser/) | **CC0 1.0**（可商用、免署名） | 24 KB / 1,432 tris | Meshopt 壓縮、256px WebP、柔和粉紅校準 |
+| `public/assets/models/desk_lamp.glb` | 左側建築師折疊桌燈 | [Poly Haven — `desk_lamp_arm_01`](https://polyhaven.com/a/desk_lamp_arm_01) | **CC0 1.0**（可商用、免署名） | 297 KB / 15,665 tris | 打包單一 Meshopt GLB、512px WebP |
+| `public/assets/models/vintage_camera.glb` | 書櫃復古底片單眼相機 | [Poly Haven — `Camera_01`](https://polyhaven.com/a/Camera_01) | **CC0 1.0**（可商用、免署名） | 441 KB / 13,491 tris | 打包單一 Meshopt GLB、512px WebP |
+| `public/assets/models/books_set.glb` | 書櫃精裝書組 | [Poly Haven — `book_encyclopedia_set_01`](https://polyhaven.com/a/book_encyclopedia_set_01) | **CC0 1.0**（可商用、免署名） | **181 KB / 6,435 tris** | Phase 2 合併批次（42 primitives→2 primitives，40.1k→6.4k tris），大幅降低 Draw Calls |
 | `public/assets/textures/walnut/*.jpg` | 胡桃木桌面 PBR（Diffuse / Normal / Rough） | [Poly Haven — `black_walnut_veneer_01`](https://polyhaven.com/a/black_walnut_veneer_01) | **CC0 1.0**（可商用、免署名） | 1,680 KB (1K × 3) | 原檔 1K JPG 直接載入 |
-| `public/assets/hdri/pine_attic_1k.hdr` | 暖色室內 HDRI 環境光（IBL） | [Poly Haven — `pine_attic`](https://polyhaven.com/a/pine_attic) | **CC0 1.0**（可商用、免署名） | 1,606 KB (1K HDR) | 透過 `PMREMGenerator` 預濾為環境貼圖 |
-| `src/scene/mugFactory.ts`、`proceduralMaps.ts` | 芥末黃釉面馬克杯、窗外台北 101 夕陽天際線、雙分割電腦螢幕貼圖 | 本專案原創程式化建置 | 專案自有 | — | 嚴格不使用概念圖當背景 |
+| `public/assets/hdri/pine_attic_1k.hdr` | 暖色室內 HDRI 環境光（IBL） | [Poly Haven — `pine_attic`](https://polyhaven.com/a/pine_attic) | **CC0 1.0**（可商用、免署名） | 1,606 KB (1K HDR) | 透過 `PMREMGenerator` 預濾環境貼圖 |
+| `src/scene/realisticItems.ts`、`mugFactory.ts`、`proceduralMaps.ts` | 11 種寫實 PBR 物件（含統一藍白梅花青花瓷花瓶、芥末黃釉面馬克杯、筆電、限定公仔等）、台北 101 夕陽窗景、程式碼雙螢幕、黃金葛垂藤與招財貓 | 本專案原創程式化 PBR 建置 | 專案自有 | — | 嚴格不使用概念圖當背景 |
+| `@dimforge/rapier3d-compat` | 即時 3D 剛體物理引擎（推落翻轉、桌面邊緣碰撞、落地彈跳碎裂與咖啡飛濺） | [Dimforge Rapier 3D](https://rapier.rs/) | **Apache-2.0** | WASM 獨立 chunk | 於 `vite.config.ts` 拆分為獨立快取 vendor chunk |
 
 > 資產自動化壓縮與校準腳本位於 `scripts/optimize-assets.mjs`（使用 `@gltf-transform` + `meshoptimizer` + `sharp`）。
 

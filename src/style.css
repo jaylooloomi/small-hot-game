@@ -47,13 +47,45 @@ body,
   flex-direction: column;
   justify-content: space-between;
   padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-    max(22px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
 }
 
-/* Concept-faithful translucent dark pills (matching 01-opening.png) */
+/* Edge tension vignette (subtle amber during Scene 03 tell, crimson during Scene 04 look) */
+.tension-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease, box-shadow 0.14s ease;
+  z-index: 2;
+}
+
+.tension-vignette.is-warn {
+  opacity: 1;
+  box-shadow: inset 0 0 90px 14px rgba(245, 158, 11, 0.45);
+  animation: pulseWarn 0.45s ease-in-out infinite alternate;
+}
+
+.tension-vignette.is-look {
+  opacity: 1;
+  box-shadow: inset 0 0 110px 22px rgba(220, 38, 38, 0.55);
+}
+
+@keyframes pulseWarn {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Concept-faithful top bar: Timer Left (01:00), Score Right (NT$0) */
 .hud-top {
+  position: relative;
+  z-index: 6;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
 }
@@ -64,17 +96,35 @@ body,
   gap: 8px;
   padding: 8px 16px;
   border-radius: 999px;
-  background: rgba(18, 16, 15, 0.56);
+  background: rgba(18, 16, 15, 0.58);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  font-size: clamp(20px, 5vw, 24px);
+  font-size: clamp(19px, 4.8vw, 24px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
+}
+
+/* Scene 03 amber warning state on countdown pill (03-turn-warning.png!) */
+.hud-pill.is-warn {
+  border-color: #fbbf24;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.55);
+  background: rgba(34, 22, 8, 0.72);
+}
+
+.hud-pill.is-look {
+  border-color: #f87171;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.6);
+  background: rgba(45, 12, 12, 0.75);
+}
+
+.hud-pill.pop {
+  transform: scale(1.12);
 }
 
 .clock-icon {
@@ -83,11 +133,155 @@ body,
   flex-shrink: 0;
 }
 
+.warn-icon {
+  display: none;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.hud-pill.is-warn .clock-icon,
+.hud-pill.is-look .clock-icon {
+  display: none;
+}
+
+.hud-pill.is-warn .warn-icon,
+.hud-pill.is-look .warn-icon {
+  display: inline;
+}
+
+.hud-right-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.micro-controls {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.micro-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 16, 15, 0.48);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: 999px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.micro-btn:hover {
+  background: rgba(36, 32, 28, 0.72);
+}
+
+/* Floating +NT$300 golden popups (02-push-cup.png homage!) */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+  overflow: hidden;
+}
+
+.float-pop {
+  position: absolute;
+  font-weight: 900;
+  white-space: nowrap;
+  animation: floatGold 1.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.float-pop.kind-score {
+  font-size: clamp(28px, 6.8vw, 38px);
+  color: #fde047;
+  text-shadow: 0 0 18px rgba(245, 158, 11, 0.9), 0 2px 6px rgba(0, 0, 0, 0.75);
+  transform: rotate(-4deg);
+}
+
+.float-pop.kind-jackpot {
+  font-size: clamp(34px, 8vw, 46px);
+  color: #fef08a;
+  text-shadow: 0 0 24px rgba(251, 191, 36, 1), 0 3px 8px rgba(0, 0, 0, 0.85);
+}
+
+.float-pop.kind-close {
+  font-size: clamp(22px, 5vw, 28px);
+  color: #5eead4;
+  text-shadow: 0 0 14px rgba(20, 184, 166, 0.85), 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes floatGold {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.72) rotate(-5deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.1) rotate(-3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -86px) scale(0.96) rotate(-2deg);
+  }
+}
+
+/* Subtle tell/status toast in upper-center */
+.tell-chip {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.88);
+  z-index: 7;
+  padding: 6px 15px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(18, 16, 15, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 0.12s ease, transform 0.14s ease;
+}
+
+.tell-chip.visible {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.tell-chip.state-warn {
+  background: rgba(180, 83, 9, 0.88);
+  border-color: #fcd34d;
+}
+
+.tell-chip.state-look {
+  background: rgba(185, 28, 28, 0.9);
+  border-color: #fca5a5;
+}
+
+.tell-chip.state-fake {
+  background: rgba(15, 118, 110, 0.88);
+  border-color: #5eead4;
+}
+
+/* Bottom HUD: Concept-faithful initial hint + compact bottom-left progress leaving bottom-right thumb free! */
 .hud-bottom {
+  position: relative;
+  z-index: 6;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hint-pill {
@@ -109,13 +303,76 @@ body,
 .hint-pill.hidden {
   opacity: 0;
   transform: translateY(8px);
+  pointer-events: none;
+  display: none;
+}
+
+/* Compact translucent item meter positioned bottom-left so right thumb zone stays open */
+.play-item-bar {
+  align-self: flex-start;
+  width: min(268px, 68vw);
+  padding: 8px 12px 9px;
+  border-radius: 16px;
+  background: rgba(18, 16, 15, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.play-item-bar.hidden {
+  display: none;
+}
+
+.play-item-bar.tier-jackpot {
+  border-color: #fbbf24;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.4);
+}
+
+.play-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.play-item-price {
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+  transition: width 0.04s linear;
+}
+
+.next-item-text {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Loading screen */
 .loading-veil {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 40;
   background: #172122;
   display: flex;
   flex-direction: column;
@@ -148,13 +405,293 @@ body,
   }
 }
 
-/* Optional collapsible debug telemetry HUD (toggle via ?debug=1 or key D) */
+/* Result Modal (7 Collectible Endings + Live 3D Snapshot) */
+.result-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgba(14, 12, 11, 0.64);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: auto;
+}
+
+.result-backdrop.hidden {
+  display: none;
+}
+
+.result-card {
+  width: min(410px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: #fffcf5;
+  color: #241a13;
+  border: 2px solid #e6d4bd;
+  border-radius: 24px;
+  padding: 18px 18px 20px;
+  box-shadow: 0 22px 56px rgba(0, 0, 0, 0.45);
+  animation: modalIn 0.26s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.result-top-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 2px dashed #e6d4bd;
+}
+
+.ending-thumb {
+  width: 74px;
+  height: 96px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 2px solid #d97706;
+  background: #1c2425;
+  flex-shrink: 0;
+}
+
+.ending-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ending-badges {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.ending-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  color: #c84b2a;
+}
+
+.ending-kicker.is-escaped {
+  color: #1b7a6f;
+}
+
+.ending-progress {
+  font-size: 11px;
+  font-weight: 800;
+  color: #6b5647;
+  background: #f4eadb;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.new-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 10px;
+}
+
+.ending-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.ending-desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #6b5647;
+  line-height: 1.4;
+}
+
+.result-hero {
+  text-align: center;
+  padding: 14px 0 12px;
+}
+
+.hero-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #7c6554;
+}
+
+.hero-amount {
+  font-size: clamp(38px, 10vw, 50px);
+  font-weight: 900;
+  color: #c83e22;
+  line-height: 1.08;
+  margin: 4px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.title-pill {
+  display: inline-block;
+  background: #f6ebd9;
+  color: #9a5b00;
+  border: 1px solid #e6d4bd;
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.hero-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: #6b5647;
+}
+
+.percentile-pill {
+  margin-top: 10px;
+  background: #fef3c7;
+  color: #8a4b08;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.country-row {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b5647;
+}
+
+.country-chip {
+  background: #f5ecde;
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.receipt-box {
+  margin-top: 12px;
+  background: #f5ecde;
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.receipt-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: #7c6554;
+  margin-bottom: 6px;
+}
+
+.receipt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.receipt-chip {
+  background: #fffcf5;
+  border: 1px solid #e2cfb6;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.result-actions {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.primary-btn {
+  appearance: none;
+  width: 100%;
+  border: none;
+  border-radius: 16px;
+  padding: 14px 20px;
+  background: #d94e2a;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #a33317;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.primary-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #a33317;
+}
+
+.secondary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.secondary-btn {
+  appearance: none;
+  border: 1.5px solid #dfd0bc;
+  background: #fff;
+  color: #241a13;
+  border-radius: 12px;
+  padding: 10px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: rgba(18, 16, 15, 0.92);
+  color: #fff;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 45;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Collapsible debug telemetry HUD (toggle via ?debug=1 or key D) */
 .debug-panel {
   position: fixed;
-  top: 68px;
+  top: 66px;
   left: 14px;
-  z-index: 15;
-  background: rgba(12, 16, 18, 0.82);
+  z-index: 35;
+  background: rgba(12, 16, 18, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
   padding: 10px 12px;
