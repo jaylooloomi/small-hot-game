@@ -20,7 +20,9 @@ export const MAX_LIVES = 3;
 export const INTRO_MS = 380;
 export const SWAP_MS = 1200;
 /** 這局第一次遇到的玩法，多給一點時間讀說明 */
-export const LEARN_MS = 800;
+export /** 魔王登場演出 */
+const BOSS_MS = 700;
+const LEARN_MS = 800;
 /** 剩不到這個比例才過關，算「千鈞一髮」 */
 export const CLUTCH_RATIO = 0.12;
 const AUTO_PACE_CAP = 22;
@@ -55,7 +57,7 @@ export class BubbleSimulation {
   private autoRng!: SeededRng;
   private autoTimer = 0;
   private phaseMs = 0;
-  private waveIdx = 0;
+  waveIdx = 0;
   private attempt = 0;
   private clean = true;
   private lastShell = -1;
@@ -187,7 +189,7 @@ export class BubbleSimulation {
     this.lastShell = this.spec.shellIndex;
     const learn = this.mode !== 'auto' && !this.seen.has(this.spec.kind) ? LEARN_MS : 0;
     this.seen.add(this.spec.kind);
-    const introMs = (swapShell ? SWAP_MS : INTRO_MS) + learn;
+    const introMs = (swapShell ? SWAP_MS : INTRO_MS) + learn + (this.spec.kind === 'boss' ? BOSS_MS : 0);
     this.enter('intro', introMs);
     this.events.push({ type: 'level', spec: this.spec, swapShell, introMs });
   }

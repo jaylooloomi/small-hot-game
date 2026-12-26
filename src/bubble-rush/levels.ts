@@ -11,6 +11,9 @@ export const BUBBLE_POS: readonly (readonly [number, number])[] = [
 ];
 export const BUBBLE_KEYS = ['KeyW', 'KeyE', 'KeyR', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyZ', 'KeyX', 'KeyC'] as const;
 
+/** 追燈下一顆亮起時手已經在動，反應配額比其他玩法少。 */
+const CHASE_REACT = 0.5;
+
 export type LevelKind = 'classic' | 'waves' | 'memory' | 'trap' | 'chase' | 'double' | 'boss';
 
 /** need[i]：第 i 顆還要按幾下（0 = 不亮）；trap[i]：地雷燈，按到會扣時間。 */
@@ -207,7 +210,7 @@ export class LevelGenerator {
     const lv = Math.min(level, this.paceCap) - 1;
     const react = 190 + 760 * Math.exp(-lv / 13);
     const perPress = 95 + 640 * Math.exp(-lv / 15);
-    spec.timeMs = Math.round((250 + waves.length * react * (kind === 'chase' ? 0.8 : 1) + countPresses(spec) * perPress) * rng.range(0.96, 1.06));
+    spec.timeMs = Math.round((250 + waves.length * react * (kind === 'chase' ? CHASE_REACT : 1) + countPresses(spec) * perPress) * rng.range(0.96, 1.06));
     if (kind === 'memory') spec.showMs = Math.round(Math.max(650, 1500 - level * 30));
     return spec;
   }

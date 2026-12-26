@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { SeededRng } from '../engine/prng';
 import { HouseDesign } from './houses';
 import { Mood } from './shells';
+import { Visitor } from './visitor';
 
 export const WALL_Z = -8;
 const PX = 64; // 牆面貼圖：每單位長度的像素
@@ -13,6 +14,7 @@ type Ctx = CanvasRenderingContext2D;
 
 export interface Room {
   group: THREE.Group;
+  visitor: Visitor;
   dispose(): void;
 }
 
@@ -331,7 +333,8 @@ export function buildRoom(h: HouseDesign, mood: Mood, seed: number): Room {
   for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i) / (half * 2.6) + 0.5; uv[i * 2 + 1] = p.getY(i) / (half * 2.6) + 0.5; }
   paneGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   const paneMat = new THREE.MeshBasicMaterial({ map: tex(viewTexture(h, mood, rng)), fog: false });
-  owned.push(paneMat);
+  const visitor = new Visitor(h.id, paneMat, rng.range(3, 7));
+  owned.push(paneMat, visitor);
   const pane = put(paneGeo, paneMat, 0, cy, wz);
   pane.castShadow = pane.receiveShadow = false;
   const path = new THREE.CatmullRomCurve3(outline.getSpacedPoints(120).slice(0, -1).map((q) => new THREE.Vector3(q.x, q.y, 0)), true, 'catmullrom', 0);
@@ -479,5 +482,5 @@ export function buildRoom(h: HouseDesign, mood: Mood, seed: number): Room {
       });
       break;
   }
-  return { group, dispose: () => owned.forEach((o) => o.dispose()) };
+  return { group, visitor, dispose: () => owned.forEach((o) => o.dispose()) };
 }

@@ -20,7 +20,7 @@ const KIND_TEXT: Record<LevelKind, readonly [string, string]> = {
   trap: ['小心地雷', '有 ✕ 的不要按'],
   chase: ['追燈', '一次只亮一顆，跟上它'],
   double: ['按兩下', '有兩個點的要按兩次'],
-  boss: ['魔王關', '四組連打，過關補一顆心'],
+  boss: ['魔王關', '打滿四回合，過關補一顆心'],
 };
 
 const RANKS: readonly (readonly [number, string])[] = [
@@ -59,7 +59,8 @@ document.getElementById('bubble-ui')!.innerHTML = `
     <div class="timer"><i id="h-time"></i></div>
   </header>
   <div class="banner" id="banner" role="status"><em></em><strong></strong><span></span></div>
- <div class="clutch" id="clutch" aria-hidden="true">千鈞一髮！</div>
+  <div class="hp" id="hp" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="clutch" id="clutch" aria-hidden="true">千鈞一髮！</div>
   <div class="combo" id="combo"><b></b><span>連擊</span><i></i></div>
   <div class="doors" id="doors" aria-hidden="true" hidden><i></i><i></i><b id="door-name"></b></div>
   <div class="floats" id="floats" aria-hidden="true"></div>
@@ -89,7 +90,7 @@ document.getElementById('bubble-ui')!.innerHTML = `
 const $ = (id: string): HTMLElement => document.getElementById(id)!;
 const el = {
   level: $('h-level'), score: $('h-score'), lives: $('h-lives'), time: $('h-time'), banner: $('banner'), combo: $('combo'),
-  floats: $('floats'), title: $('title'), sheet: $('sheet'), doors: $('doors'), doorName: $('door-name'), clutch: $('clutch'), sheetGo: $('s-go'), debug: $('debug'),
+  floats: $('floats'), title: $('title'), sheet: $('sheet'), doors: $('doors'), doorName: $('door-name'), clutch: $('clutch'), hp: $('hp'), sheetGo: $('s-go'), debug: $('debug'),
 };
 
 const qualityParam = q.get('q');
@@ -305,6 +306,7 @@ function handle(e: SimEvent): void {
       scene.setLevel(spec);
       audio.setGroove(seed, spec.shellIndex, spec.level);
       lastTick = 99;
+      if (spec.kind === 'boss' && !quiet) audio.bossIntro();
       if (!quiet && !beaten && sim.mode === 'challenge' && startBest > 0 && spec.level === startBest + 1) {
         beaten = true;
         audio.record();
@@ -313,7 +315,7 @@ function handle(e: SimEvent): void {
         showBanner(`第 ${spec.level} 關`, track === 'duel' ? '超越對方' : '新紀錄', KIND_TEXT[spec.kind][1], e.introMs, 'gold');
       } else if (!quiet) {
         const [name, note] = KIND_TEXT[spec.kind];
-        showBanner(`第 ${spec.level} 關・${houseName}`, name, note, e.introMs + spec.showMs * 0.4, spec.kind === 'boss' || spec.kind === 'trap' ? 'hot' : '');
+        showBanner(`第 ${spec.level} 關・${houseName}`, name, note, spec.kind === 'boss' ? e.introMs - 500 : e.introMs + spec.showMs * 0.4, spec.kind === 'boss' || spec.kind === 'trap' ? 'hot' : '');
       }
       break;
     }
@@ -342,16 +344,25 @@ function handle(e: SimEvent): void {
       navigator.vibrate?.(e.type === 'trap' ? [40, 30, 60] : 35);
       break;
     case 'wave':
-      if (!quiet) audio.wave();
+      if (sim.spec.kind === 'boss') {
+        scene.hitBoss();
+        if (!quiet) audio.bossHit();
+      } else if (!quiet) audio.wave();
       break;
     case 'tier':
       if (!quiet) {
+        scene.summonVisitor();
         audio.tier(e.mult);
         showBanner('連擊加成', `分數 ×${e.mult}`, '', 700, 'gold');
       }
       break;
     case 'clear': {
       const big = sim.spec.kind === 'boss';
+      if (big) {
+        scene.endBoss();
+        scene.zoomPunch();
+        if (!quiet) audio.bossHit();
+      }
       scene.celebrate(big || e.clutch);
       scene.react('happy', e.clutch ? 1.3 : 0.75);
       if (e.clutch) {
@@ -448,7 +459,13 @@ function syncStage(): void {
   scene.setTimer(timed ? left : -1, danger);
   const heat = attract ? 0 : { 1: 0, 2: 0.35, 3: 0.7, 5: 1 }[multiplierFor(sim.combo)] ?? 0;
   scene.setHeat(heat);
-  audio.setIntensity(heat, danger > 0);
+  const boss = !attract && sim.spec.kind === 'boss' && sim.phase !== 'over';
+  audio.setIntensity(heat, danger > 0, boss);
+  el.hp.classList.toggle('on', boss && sim.phase !== 'clear');
+  if (boss) {
+    const left4 = sim.spec.waves.length - sim.waveIdx;
+    [...el.hp.children].forEach((c, i) => c.classList.toggle('gone', i >= left4));
+  }
 }
 
 function syncHud(dt: number): void {

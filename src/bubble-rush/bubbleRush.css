@@ -44,6 +44,10 @@ html, body { height: 100%; overflow: hidden; background: #cfc8bd; color: var(--i
 .doors i::after { content: ''; position: absolute; top: 50%; right: 14px; width: 26px; height: 26px; border-radius: 50%; background: #f0c04a; box-shadow: 0 3px 0 #0005; }
 .doors i + i::after { right: auto; left: 14px; }
 .doors b { position: absolute; left: 50%; top: 34%; translate: -50% 0; padding: 10px 26px; border-radius: 14px; background: var(--paper); font-size: clamp(28px, 7vw, 46px); font-weight: 900; white-space: nowrap; opacity: calc(1 - var(--open) * 2); }
+.hp { position: absolute; left: 50%; bottom: calc(5% + 66px); translate: -50% 0; display: flex; gap: 5px; padding: 5px; border-radius: 12px; background: #24060b; opacity: 0; transition: opacity 0.2s; }
+.hp.on { opacity: 1; }
+.hp i { width: clamp(34px, 9vw, 58px); height: 15px; border-radius: 7px; background: #ff3b40; transition: 0.25s; }
+.hp i.gone { background: #ffffff24; scale: 1 0.55; }
 .clutch { position: absolute; left: 50%; top: 46%; font-size: clamp(54px, 15vw, 130px); font-weight: 900; color: #ffe04a; -webkit-text-stroke: 14px #a3160a; paint-order: stroke fill; white-space: nowrap; opacity: 0; transform: translate(-50%, -50%); }
 .clutch.on { animation: slam 1.15s cubic-bezier(0.2, 1.4, 0.4, 1); }
 @keyframes slam { 0% { opacity: 0; transform: translate(-50%, -50%) scale(2.6) rotate(-9deg); } 18%, 72% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-5deg); } 100% { opacity: 0; transform: translate(-50%, -70%) scale(0.96) rotate(-5deg); } }

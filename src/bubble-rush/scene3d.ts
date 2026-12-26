@@ -99,6 +99,9 @@ export class BubbleScene {
   private danger = 0;
   private punch = 0;
   private rainbow = 0;
+  /** 魔王現身程度 0..1 */
+  private boss = 0;
+  private bossOn = false;
   private time = 0;
   private camHome = new THREE.Vector3();
   private camNow = new THREE.Vector3();
@@ -211,6 +214,7 @@ export class BubbleScene {
     this.led = ledFor(target.silicone, spec.ledRoll, target.multi);
     this.trapLed = trapLedFor(this.led);
     this.pose = { yaw: spec.yaw, tilt: spec.tilt + BASE_TILT };
+    this.bossOn = spec.kind === 'boss';
     this.rainbow = spec.kind === 'boss' && !target.multi ? 1 : 0;
   }
 
@@ -232,6 +236,25 @@ export class BubbleScene {
 
   react(mood: FaceMood, seconds: number): void {
     this.device?.face.react(mood, seconds);
+  }
+
+  /** 魔王被打掉一格血。 */
+  hitBoss(): void {
+    this.react('shocked', 0.4);
+    this.kick.y = 0.16;
+    this.red = Math.max(this.red, 0.4);
+    if (!this.calm) this.shake = 0.3;
+    this.burst(0, 0, new THREE.Color(0xff3b30), 26, 1.7);
+  }
+
+  /** 打倒魔王：收角、燈光恢復。 */
+  endBoss(): void {
+    this.bossOn = false;
+  }
+
+  /** 叫窗外的訪客出來湊熱鬧。 */
+  summonVisitor(): void {
+    this.room?.visitor.summon();
   }
 
   /** 鏡頭瞬間推近，給千鈞一髮用。 */
@@ -346,8 +369,10 @@ export class BubbleScene {
     this.heat += (this.heatTarget - this.heat) * (1 - Math.exp(-dt * 4));
     this.punch *= Math.exp(-dt * 3.2);
     this.lens.uniforms.uHeat.value = this.heat * (0.8 + 0.2 * Math.sin(this.time * 9));
-    this.lens.uniforms.uRed.value = Math.max(this.red, this.danger * (0.45 + 0.2 * Math.sin(this.time * 10)));
-    this.device?.face.update(dt, this.danger > 0);
+    this.lens.uniforms.uRed.value = Math.max(this.red, this.danger * (0.45 + 0.2 * Math.sin(this.time * 10)), this.boss * 0.22);
+    this.updateBoss(dt);
+    this.room?.visitor.update(dt);
+    this.device?.face.update(dt, this.danger > 0 ? 'worried' : this.bossOn ? 'angry' : 'normal');
     const s = this.shake;
     const sway = this.calm ? 0 : 0.12;
     if (this.camNow.lengthSq() === 0) this.camNow.copy(this.camHome);
@@ -363,6 +388,23 @@ export class BubbleScene {
       this.camera.zoom = zoom;
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  private updateBoss(dt: number): void {
+    // 換機途中先不現身，等新機台翻正面才長角
+    const on = this.bossOn && this.swapT < 0 ? 1 : 0;
+    this.boss += (on - this.boss) * (1 - Math.exp(-dt * 6));
+    const b = this.boss < 0.01 ? 0 : this.boss;
+    if (this.device) {
+      this.device.horns.visible = b > 0;
+      this.device.horns.scale.setScalar(b * (1 + 0.04 * Math.sin(this.time * 7)));
+    }
+    if (!this.design) return;
+    const m = MOODS[this.design.mood];
+    const dim = 1 - b * 0.5;
+    this.key.intensity = m.keyI * dim;
+    this.hemi.intensity = m.hemiI * dim;
+    this.scene.environmentIntensity = m.env * dim;
   }
 
   render(dtMs: number): void {

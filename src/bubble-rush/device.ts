@@ -41,6 +41,7 @@ export interface Device {
   buttons: THREE.Mesh[];
   glow: GlowUniforms;
   face: Face;
+  horns: THREE.Group;
   timer: TimerUniforms;
   dispose(): void;
 }
@@ -401,9 +402,37 @@ export function buildDevice(design: ShellDesign): Device {
     ? new Face(1.95, 3.29 + design.heightJitter * 0.12, 0.42, 0.62, design.body)
     : new Face(1.95, 2.42, FRONT_Z - 0.02, 0.36, design.body);
   group.add(face.group);
+  // 魔王角：平常縮成零，魔王關才長出來
+  const horns = new THREE.Group();
+  const hornMat = plastic(0xe0182e, 0.25);
+  hornMat.emissive.set(0xff2a1a);
+  hornMat.emissiveIntensity = 0.45;
+  const horn = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0], [0.42, 0.45], [0.5, 1.0], [0.16, 1.5]].map(([x, y]) => new THREE.Vector3(x, y, 0))), 24, 0.32, 14);
+  // 越往尖端越細
+  const hp = horn.attributes.position;
+  for (let i = 0; i <= 24; i++) {
+    const row = i * 15;
+    const c = new THREE.Vector3();
+    for (let j = 0; j < 14; j++) c.add(new THREE.Vector3().fromBufferAttribute(hp, row + j));
+    c.divideScalar(14);
+    for (let j = 0; j < 15; j++) {
+      const v = new THREE.Vector3().fromBufferAttribute(hp, row + j).sub(c).multiplyScalar(1 - (i / 24) ** 1.6 * 0.96).add(c);
+      hp.setXYZ(row + j, v.x, v.y, v.z);
+    }
+  }
+  horn.computeVertexNormals();
+  for (const s of [-1, 1]) {
+    const m = mesh(horn, hornMat);
+    m.rotation.y = s < 0 ? Math.PI : 0;
+    m.position.set(s * 0.95, 2.95 + design.heightJitter * 0.12, 0.35);
+    horns.add(m);
+  }
+  horns.scale.setScalar(0);
+  horns.visible = false;
+  group.add(horns);
 
   return {
-    group, domes, buttons, glow, face, timer,
+    group, domes, buttons, glow, face, horns, timer,
     dispose() {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
