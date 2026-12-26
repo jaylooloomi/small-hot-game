@@ -83,6 +83,7 @@ export function createHand(scene, sign) {
   ]);
   const fingers = Array.from({ length: 4 }, () => loft(root, glove, 10, 0.017));
   const thumb = loft(root, glove, 9, 0.023);
+  const pad = (root.userData.pad = new T.Vector3());
   let prevCurl, prevPinch, prevCup;
   root.userData.pose = (curl, pinch, cup = 0) => {
     if (curl === prevCurl && pinch === prevPinch && cup === prevCup) return;
@@ -117,6 +118,13 @@ export function createHand(scene, sign) {
     }
     const gap = 0.22 * cup + 0.62 - 0.26 * curl - 0.05 * pinch;
     const x = 0.18 + 0.08 * curl;
+    // Midpoint of the index and thumb pads, at their third loft rings.
+    const indexTip = 0.26 * 0.55 * curl;
+    pad.set(
+      (indexTip + 0.085 * (1.18 - indexTip) + x + 0.12) / 2,
+      (-0.27 * 0.55 * curl - 0.08) / 2,
+      (0.278 + 0.045 * (1 - curl) * 0.915 + 0.3 + gap) / 2,
+    );
     thumb([
       [x, -0.12, 0.29 + gap, 0.012, 0.015],
       [x + 0.035, -0.11, 0.29 + gap, 0.106, 0.105],

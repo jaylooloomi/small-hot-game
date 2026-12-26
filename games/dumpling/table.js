@@ -1,4 +1,4 @@
-﻿import { rollStroke, rollingPose, fitGrip } from "./rolling.js";
+import { rollStroke, rollingPose, fitGrip } from "./rolling.js";
 import { renderer, showFallback } from "./boot.js";
 import {
   displaySettings,
@@ -12,7 +12,7 @@ import {
   practiceCode,
   advice,
 } from "./review.js";
-import { N, M, createPattern, shape, deform } from "./dough.js";
+import { N, M, createPattern, shape, deform, seamPose } from "./dough.js";
 import { contact, filling, flourMap } from "./food.js";
 import { kitchenAudio } from "./kitchen.js";
 import { orderFor, progressFor, previewTime } from "./order.js";
@@ -358,6 +358,7 @@ function applyQuality() {
     item.userData.lip.castShadow = tier === 0;
   });
   ingredients.userData.setDetail(tier);
+  mince.userData.setDetail(tier);
 }
 applyQuality();
 const method = document.getElementById("method");
@@ -426,6 +427,8 @@ const hands = [-1, 1].map((sign) => createHand(scene, sign));
 const smooth = T.MathUtils.smoothstep;
 const ballCenter = new T.Vector3(),
   ballSize = new T.Vector3();
+const rimTarget = new T.Vector3(),
+  padOffset = new T.Vector3();
 function frame(t) {
   const step = (a, b) => smooth(t, a, b);
   const lift = step(0.7, 0.88),
@@ -474,7 +477,8 @@ function frame(t) {
     1.55 * (1 - step(0.12, 0.23)) + 0.07 + extraHeight * sin(PI * scoop),
     bowlZ,
   );
-  const squeeze = step(0.42, 0.605);
+  const squeeze =
+    state.round || state.rolled ? step(0.42, 0.605) : step(0.36, 0.567);
   const fullness = 1 + ((state.fullness ?? 1) - 1) * step(0.215, 0.34);
   stuffing.scale.set(
     fullness * (1 - 0.32 * squeeze),
@@ -491,11 +495,14 @@ function frame(t) {
     ballCenter.y += pivot * work.scale.y;
     ballSize.set(0.79, pivot, 0.79 * fullness).multiplyScalar(work.scale.y);
   }
+  const seam = state.round || state.rolled ? null : seamPose(f);
+  const track = seam ? seam.weight * (1 - step(0.87, 0.97)) : 0;
+  if (track) skin.updateWorldMatrix(true, false);
   hands.forEach((p, i) => {
     const sign = i * 2 - 1;
     const reach = i ? 0 : 1 - step(0.215, 0.292);
     const returning = step(0.885, 1);
-    const pinch = sin(f * PI) * sin(f * 31);
+    const pinch = seam ? track * seam.press : sin(f * PI) * sin(f * 31);
     const rub = sign * slide;
     const close = step(0.18, 0.34) * (1 - release);
     const grip =
@@ -546,11 +553,39 @@ function frame(t) {
     p.position.y += 0.72 * rolling + 0.14 * turn * sign;
     p.rotation.set(
       0.12 * pinch - 0.57 * rolling + sign * 0.19 * turn,
-      -sign * yaw,
+      -sign * (yaw + track * (0.38 + 0.38 * lift - yaw)),
       sign * (0.055 + 0.09 * lift * (1 - returning)),
       "YXZ",
     );
-    p.userData.pose(grip, pinch, rolling);
+    p.userData.pose(
+      grip + track * (1 - grip) * (0.68 + 0.32 * (seam?.press ?? 0)),
+      pinch,
+      rolling,
+    );
+    if (track) {
+      const angle = (Math.acos(sign * seam.u) * N) / (2 * PI);
+      const j = Math.floor(angle);
+      const positions = skin.geometry.attributes.position;
+      const base = M * (N + 1);
+      // Interpolate the two lips independently, including the work rotation.
+      rimTarget.set(0, 0, 0);
+      for (let k = 0; k <= 1; k++) {
+        const w = 0.5 * (k ? angle - j : 1 - angle + j);
+        for (const idx of [base + j + k, base + N - j - k])
+          rimTarget.addScaledVector(
+            padOffset.fromBufferAttribute(positions, idx),
+            w,
+          );
+      }
+      rimTarget.applyMatrix4(skin.matrixWorld);
+      rimTarget.y += 0.035 - 0.065 * seam.press;
+      padOffset
+        .copy(p.userData.pad)
+        .multiply(p.scale)
+        .applyQuaternion(p.quaternion);
+      p.position.lerp(rimTarget.sub(padOffset), track);
+      p.position.y += 0.36 * sin(PI * seam.weight);
+    }
     if (state.rolled)
       fitGrip(
         p,

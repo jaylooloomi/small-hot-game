@@ -17,6 +17,7 @@ export function createPattern() {
 export function shape(pattern, s) {
   const { flat, closed } = pattern;
   pattern.rolled = s.rolled;
+  pattern.crescent = !s.rolled && !s.round;
   for (let j = 0; j <= M; j++)
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * PI * 2,
@@ -86,16 +87,36 @@ export function shape(pattern, s) {
     }
 }
 
+// Pause at each pleat while pressing, travel between presses.
+export function seamPose(f) {
+  const travel = smoothStep(f, 0.47, 0.97);
+  const phase = travel * 4 * PI * 2;
+  return {
+    u: 0.2 + 0.62 * (travel - (0.73 * sin(phase)) / (8 * PI)),
+    press: 0.5 + 0.5 * cos(phase),
+    weight: smoothStep(f, 0.18, 0.49),
+  };
+}
+
 export function deform(pattern, output, f) {
   const { flat, closed } = pattern;
-  const blend = 1 - f;
+  const seam = pattern.crescent ? seamPose(f) : null;
+  const seal = seam ? smoothStep(f, 0.24, 0.52) * (1 - f) : 0;
   const gather = pattern.rolled ? 0.085 * sin(PI * f) : 0;
   const pressure = sin(f * PI) * (0.5 + 0.5 * sin(f * 31));
   for (let i = 0; i < flat.length; i += 3) {
+    let fold = f;
+    if (seal && i >= 3 * (N + 1) * Math.ceil(0.65 * M)) {
+      const radius = Math.floor(i / (3 * (N + 1))) / M;
+      const u = Math.abs(flat[i]) / (1.58 * radius);
+      const behind = 1 - smoothStep(u, seam.u - 0.03, seam.u + 0.27);
+      fold += seal * behind * smoothStep(radius, 0.65, 0.995);
+    }
+    const blend = 1 - fold;
     const rim = gather ? gather * pattern.foldNoise[i / 3] : 0;
-    const x = flat[i] * blend + closed[i] * f + flat[i] * rim;
-    const y = flat[i + 1] * blend + closed[i + 1] * f;
-    const z = flat[i + 2] * blend + closed[i + 2] * f + flat[i + 2] * rim;
+    const x = flat[i] * blend + closed[i] * fold + flat[i] * rim;
+    const y = flat[i + 1] * blend + closed[i + 1] * fold;
+    const z = flat[i + 2] * blend + closed[i + 2] * fold + flat[i + 2] * rim;
     // Local compression near the fingers, easing out on release.
     const influence = Math.max(0, 1 - z * z * 3) * pressure;
     output[i] = x * (1 - 0.052 * influence);

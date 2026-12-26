@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createPattern, shape, deform, N, M } from "./dough.js";
+import { createPattern, shape, deform, seamPose, N, M } from "./dough.js";
 import { filling } from "./food.js";
 import { Group } from "three";
 
@@ -80,4 +80,29 @@ it("restores the kernel geometry after switching detail and recipes", () => {
   expect(cuts.geometry).toBe(kernel);
   batch.userData.prepare(3);
   expect(cuts.geometry).not.toBe(kernel);
+});
+
+it("seals the crescent centre before the ends, even while scrubbing", () => {
+  const pattern = createPattern();
+  shape(pattern, { round: false, count: 12, seed: 2.5 });
+  const out = new Float32Array(pattern.flat.length);
+  const edge = (i) => out[3 * (M * (N + 1) + i) + 2];
+  const gap = (i) => Math.abs(edge(i) - edge(N - i));
+  let last = 0;
+  for (let k = 0; k <= 100; k++) {
+    const f = k / 100;
+    const { u } = seamPose(f);
+    expect(u).toBeGreaterThanOrEqual(last);
+    last = u;
+    if (f >= 0.52) {
+      deform(pattern, out, f);
+      expect(gap(N / 4)).toBeLessThan(0.001);
+      const i = Math.round((Math.acos(u) * N) / (2 * Math.PI));
+      expect(gap(i)).toBeLessThan(0.11);
+      expect(gap(N / 2 - i)).toBeLessThan(0.11);
+    }
+  }
+  deform(pattern, out, 0.54);
+  expect(gap(N / 8)).toBeGreaterThan(0.7);
+  expect(gap(N / 4)).toBeLessThan(0.001);
 });
