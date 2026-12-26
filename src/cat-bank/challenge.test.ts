@@ -57,6 +57,18 @@ describe('GreedChallenge', () => {
     for (let s = 1; s <= 30; s++) expect(play(s, 0.5, 0.8).t).toBeLessThan(80);
   });
 
+  it('still ends when time runs out mid-jam and the player walks away', () => {
+    const sim = new CatBankSimulation(3);
+    const game = new GreedChallenge(sim);
+    sim.feed(2);
+    game.onFeed();
+    for (let i = 0; i < 90 * 60; i++) {
+      sim.step(DT);
+      game.step(DT);
+    }
+    expect(game.state).toBe('over');
+  });
+
   it('a pinch breaks the streak, costs time, and cannot be mashed through', () => {
     const sim = new CatBankSimulation(3);
     const game = new GreedChallenge(sim);

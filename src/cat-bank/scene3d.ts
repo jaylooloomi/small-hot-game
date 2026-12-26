@@ -5,6 +5,7 @@ import { CatActor, HandActor } from './actors';
 import type { CoinKind, CoinRest, Pose } from './choreography';
 import { HOUSE_THEMES, HouseDesign } from './designs';
 import { buildHouse, HouseParts } from './house';
+import { QualityGovernor } from './quality';
 import { COIN_H, COIN_R, DECK_Y, DOOR_X, PILE_CAPACITY } from './layout';
 import { GOOD_OPEN, type CatBankSimulation } from './simulation';
 
@@ -78,8 +79,7 @@ export class CatBankScene {
   );
   private shake = 0;
   private mood: { kind: 'laugh' | 'wow'; age: number } | null = null;
-  private slow = 0;
-  private quality = Math.min(window.devicePixelRatio || 1, 2);
+  private quality = new QualityGovernor(Math.min(window.devicePixelRatio || 1, 2));
   private zoom = 0;
   private zoomPan = 0.4;
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -89,7 +89,7 @@ export class CatBankScene {
   /** uiSpace：畫面底部要留給按鈕的高度（px），錢堆才不會被蓋住 */
   constructor(private stage: HTMLElement, design: HouseDesign, private uiSpace = 0) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(this.quality);
+    this.renderer.setPixelRatio(this.quality.ratio);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -165,15 +165,6 @@ export class CatBankScene {
       p.headPitch -= k * 0.16;
       p.headRoll -= k * 0.2;
     }
-  }
-
-  /** 持續低於約 40 fps 就降解析度，寧可糊一點也不能讓抓時機變卡 */
-  private adaptQuality(dt: number): void {
-    this.slow = dt > 0.025 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
-    if (this.slow < 1.5 || this.quality <= 0.75) return;
-    this.slow = 0;
-    this.quality = Math.max(0.75, this.quality - 0.4);
-    this.renderer.setPixelRatio(this.quality);
   }
 
   jolt(amount: number): void {
@@ -315,7 +306,7 @@ export class CatBankScene {
     this.time += dt;
     const t = this.time;
     const p = sim.pose();
-    this.adaptQuality(dt);
+    if (this.quality.sample(dt)) this.renderer.setPixelRatio(this.quality.ratio);
     this.applyMood(p, dt);
     if (sim.currentCycle) this.pawSide = sim.currentCycle.plan.pawSide;
 

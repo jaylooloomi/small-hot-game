@@ -31,6 +31,7 @@ export class GreedChallenge {
   pinches = 0;
   private notes: ChallengeNote[] = [];
   private greedy = false;
+  private abandoned = 0;
 
   constructor(private sim: CatBankSimulation, seed?: number) {
     sim.reset(seed);
@@ -75,6 +76,11 @@ export class GreedChallenge {
         this.state = 'last';
         this.sim.cancelQueued();
       }
+    }
+    // 時間到還卡著又沒人戳：等 3 秒就自己通，這局才結束得了
+    if (this.state === 'last' && this.sim.phase === 'stuck') {
+      this.abandoned += dt;
+      if (this.abandoned > 3) this.sim.releaseJam();
     }
     // 時間到了也讓貓把手上這枚吃完，分數照算
     if (this.state === 'last' && !this.sim.currentCycle) {

@@ -142,6 +142,11 @@ export class CatBankSimulation {
     this.refill();
   }
 
+  /** 沒人來戳時自己通過，不算玩家的成績 */
+  releaseJam(): void {
+    if (this.waiting && this.pinchLeft <= 0) this.passGate();
+  }
+
   cancelQueued(): void {
     this.queued = this.nextPick = null;
   }
