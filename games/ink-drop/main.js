@@ -303,27 +303,75 @@ const glints = new T.InstancedMesh(
 glints.frustumCulled = false;
 glints.count = 0;
 scene.add(glints);
-function glow(x, y, w, h, tint, alpha) {
-  if (glints.count >= glints.instanceMatrix.count) return;
-  glints.setMatrixAt(glints.count, m.makeScale(w, h, 1).setPosition(x, y, 0.4));
-  glints.setColorAt(glints.count++, color.setHex(tint).multiplyScalar(alpha));
+// Narrow at the tail, bright at contact. One quad per occupied column.
+const ribbon = new T.PlaneGeometry();
+const vertices = ribbon.getAttribute('position');
+vertices.setX(0, -0.1);
+vertices.setX(1, 0.1);
+ribbon.setAttribute(
+  'color',
+  new T.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1], 3),
+);
+const trails = new T.InstancedMesh(
+  ribbon,
+  new T.MeshBasicMaterial({
+    transparent: true,
+    vertexColors: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  }),
+  96,
+);
+trails.frustumCulled = false;
+trails.count = 0;
+scene.add(trails);
+function glow(x, y, w, h, tint, alpha, mesh = glints) {
+  if (mesh.count >= mesh.instanceMatrix.count) return;
+  mesh.setMatrixAt(mesh.count, m.makeScale(w, h, 1).setPosition(x, y, 0.4));
+  mesh.setColorAt(mesh.count++, color.setHex(tint).multiplyScalar(alpha));
 }
 function drawImpact({ event: e, side, age }) {
   const base = 1 + 14 * side,
     tint = side ? 0xff629a : 0x48e6ff;
+  // Trail from each exposed top edge. Never extend past the actual starting row.
+  if (e.travel > 0 && age < 180) {
+    const fade = (1 - age / 180) ** 2;
+    const length = Math.min(e.travel, 9) * Math.sqrt(fade);
+    e.shape[0].forEach((_, k) => {
+      const j = e.shape.findIndex((row) => row[k]);
+      if (j < 0) return;
+      const x = base + e.x + k + 0.5,
+        y = H - e.y - j;
+      glow(x, y + length / 2, 0.86, length, tint, 0.5 * fade, trails);
+      glow(
+        x,
+        y + length * 0.32,
+        0.12,
+        length * 0.64,
+        0xffffff,
+        0.84 * fade,
+        trails,
+      );
+    });
+  }
   if (!e.lines && age < 140) {
     const fade = 1 - age / 140;
     e.shape.forEach((row, j) =>
       row.forEach((v, k) => {
-        if (v)
-          glow(
-            base + e.x + k + 0.5,
-            H - e.y - j - 0.82,
-            0.8,
-            0.14,
-            0xffffff,
-            fade * 0.7,
-          );
+        if (!v || e.shape[j + 1]?.[k]) return;
+        const x = base + e.x + k + 0.5,
+          y = H - e.y - j + e.rise - 0.93;
+        if (y >= H) return;
+        glow(x, y, 0.86, 0.14, 0xffffff, fade * 0.75);
+        if (e.travel >= 3) {
+          const t = 1 - fade;
+          for (const dir of [-1, 1]) {
+            if (e.shape[j][k + dir]) continue;
+            const sx = x + dir * (0.38 + 0.86 * t);
+            if (sx > base + 0.09 && sx < base + 8.91)
+              glow(sx, y + 2.35 * t * (1 - t), 0.17, 0.17, tint, fade);
+          }
+        }
       }),
     );
   }
@@ -514,7 +562,8 @@ function frame(now) {
   const active = reducedMotion.matches
     ? []
     : (replay?.impacts ?? impacts).filter(
-        ({ event: e, age }) => age < (e.sent ? 680 : e.lines ? 450 : 140),
+        ({ event: e, age }) =>
+          age < (e.sent ? 680 : e.lines ? 450 : e.travel ? 180 : 140),
       );
   if (replay) {
     const title =
@@ -583,10 +632,10 @@ function frame(now) {
       draw(b.shape, b.x, b.y);
     }
   });
-  glints.count = 0;
+  glints.count = trails.count = 0;
   active.forEach(drawImpact);
   dirty = active.length > 0;
-  for (const mesh of [cubes, ghost, glints]) {
+  for (const mesh of [cubes, ghost, glints, trails]) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }

@@ -91,3 +91,31 @@ it('restores a recorded board, active piece and original legal solution for a vi
   expect(b.lock()).toBe(puzzle.lines);
   expect(pair[1].pending).toBe(1);
 });
+
+it('records independent hard-drop distances before a simultaneous garbage rise', () => {
+  const pair = createPair(2, 67);
+  pair[0].move(0, 1);
+  pair[0].pending = 2;
+  const travel = pair.map((b) => b.dropY() - b.y);
+  const events = tick(pair, 50000, [true, true]);
+  expect(events.map((e) => e.travel)).toEqual(travel);
+  expect(events.map((e) => e.rise)).toEqual([2, 0]);
+  expect(events[0].travel).toBe(events[1].travel - 1);
+  for (const [i, e] of events.entries()) {
+    e.shape.forEach((row, j) =>
+      row.forEach((v, k) => {
+        if (v) expect(pair[i].grid[e.y + j - e.rise][e.x + k]).toBe(v);
+      }),
+    );
+  }
+});
+it('records no trail on grounded drops or natural locks', () => {
+  const pair = [doubleClear(), doubleClear()];
+  pair[0].pending = 1;
+  pair[1].grounded = 360;
+  const events = tick(pair, 50000, [true, false]);
+  expect(events.map((e) => [e.travel, e.rise])).toEqual([
+    [0, 0],
+    [0, 0],
+  ]);
+});

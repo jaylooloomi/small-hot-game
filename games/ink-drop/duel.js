@@ -20,10 +20,12 @@ export function resolveLocks(boards, ready) {
   // Only attacks that were pending BEFORE this tick can be blocked or applied.
   const events = boards.map((board, i) => {
     if (!ready[i]) return null;
-    const { score, y, x, shape, pieceId } = board;
+    const { score, y, x, shape, pieceId, pending } = board;
     const rows = [];
     const lines = board.lock(rows);
     return {
+      rise: pending - board.blocked,
+      travel: 0,
       rows,
       lines,
       y,
@@ -47,12 +49,20 @@ export function winner([a, b], remaining) {
   return a.score === b.score ? -1 : Number(a.score < b.score);
 }
 export function tick(boards, left, hardDrops, pace = 1) {
+  let origins;
   const ready = boards.map((b, i) => {
     if (hardDrops[i]) {
+      origins ??= [];
+      origins[i] = b.y;
       b.hardDrop();
       return true;
     }
     return b.advance(STEP, b.auto ? b.speed * pace : 270 + left / 300);
   });
-  return ready.some(Boolean) ? resolveLocks(boards, ready) : null;
+  if (!ready.some(Boolean)) return null;
+  const events = resolveLocks(boards, ready);
+  origins?.forEach((y, i) => {
+    events[i].travel = events[i].y - y;
+  });
+  return events;
 }
