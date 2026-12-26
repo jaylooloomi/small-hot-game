@@ -1,11 +1,25 @@
 import { Locale } from '../i18n/locales';
 
-export interface PortalGameEntry {
+/**
+ * Card sizing on the portal grid. Desktop uses a 12-column grid, tablet a 2-column grid,
+ * and mobile a single column. Every size is chosen so that rows always fill up.
+ */
+export type PortalGameSize = 'feature' | 'half' | 'third' | 'quarter' | 'wide';
+
+interface PortalGameBase {
   id: string;
-  featured?: boolean;
+  size: PortalGameSize;
+  /** Relative path from site root, resolved with import.meta.env.BASE_URL */
+  coverImage: string;
+  copy: Record<Locale, { title: string; description: string }>;
+}
+
+export interface PortalPlayableGame extends PortalGameBase {
+  status: 'playable';
   /** Relative path from site root, resolved with import.meta.env.BASE_URL */
   route: string;
-  coverImage: string;
+  /** Portrait artwork for the desktop side-by-side card, where the 16:10 cover would leave empty bands */
+  coverImageTall?: string;
   /** Optional localStorage personal best key */
   bestStorageKey?: string;
   scoreUnit?: 'twd' | 'bites';
@@ -23,13 +37,24 @@ export interface PortalGameEntry {
 }
 
 /**
+ * Coming-soon entries are display-only: no route, no play button, no stats.
+ * They must never render as links, so keyboard and screen-reader users can tell them apart.
+ */
+export interface PortalComingSoonGame extends PortalGameBase {
+  status: 'coming-soon';
+}
+
+export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
+
+/**
  * Handcrafted indie game catalog for 直播小遊戲 (Stream Playbox).
  * Keep copy warm, concrete, and genuinely funny — zero AI hype or tech buzzwords!
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
     id: 'pawty-crasher',
-    featured: true,
+    status: 'playable',
+    size: 'feature',
     route: 'games/pawty-crasher/',
     coverImage: 'portal/pawty-cover.jpg',
     bestStorageKey: 'pawty_best_cat',
@@ -78,8 +103,11 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   },
   {
     id: 'serpent-apex',
+    status: 'playable',
+    size: 'half',
     route: 'serpent-apex/',
     coverImage: 'portal/serpent-cover.svg',
+    coverImageTall: 'portal/serpent-cover-tall.svg',
     copy: {
       'zh-TW': {
         title: '雙人 3D 貪食蛇',
@@ -124,8 +152,11 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   },
   {
     id: 'snack-sneak',
+    status: 'playable',
+    size: 'half',
     route: 'games/snack-sneak/',
     coverImage: 'portal/snack-cover.svg',
+    coverImageTall: 'portal/snack-cover-tall.svg',
     bestStorageKey: 'pawty_best_snack',
     scoreUnit: 'bites',
     copy: {
@@ -167,6 +198,186 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           'チャイムが鳴るまでバレなければクリアです。',
         ],
         tip: 'ポテチや限定のりチップスは音が大きいので、小刻みに食べるのがコツです。',
+      },
+    },
+  },
+  {
+    id: 'off-time',
+    status: 'coming-soon',
+    size: 'third',
+    coverImage: 'portal/coming/offwork.svg',
+    copy: {
+      'zh-TW': {
+        title: '準時下班',
+        description: '17:59 前躲開老闆的視線，偷偷溜出辦公室。',
+      },
+      en: {
+        title: 'On Time Out',
+        description: 'Dodge the boss’s glare and sneak out before the clock hits six.',
+      },
+      ja: {
+        title: '定時退社',
+        description: '上司の視線をかわして、18時前にこっそり退社しよう。',
+      },
+    },
+  },
+  {
+    id: 'battery-one',
+    status: 'coming-soon',
+    size: 'third',
+    coverImage: 'portal/coming/battery.svg',
+    copy: {
+      'zh-TW': {
+        title: '電量 1%',
+        description: '只剩 1% 電，要在城市裡找到充電座，每個動作都會扣電。',
+      },
+      en: {
+        title: 'Battery at 1%',
+        description: 'One percent left. Find a charger across the city before your phone goes dark.',
+      },
+      ja: {
+        title: 'バッテリー残り1%',
+        description: '残りわずか1%。街中の充電スポットを探し出せ。',
+      },
+    },
+  },
+  {
+    id: 'melt-run',
+    status: 'coming-soon',
+    size: 'third',
+    coverImage: 'portal/coming/icecream.svg',
+    copy: {
+      'zh-TW': {
+        title: '融化冰淇淋',
+        description: '走回家的路上，不讓甜筒滴到地上。',
+      },
+      en: {
+        title: 'Melt Run',
+        description: 'Walk home without letting your cone drip a single drop.',
+      },
+      ja: {
+        title: '溶けちゃう前に',
+        description: '帰り道、ソフトクリームを一滴も垂らさずに帰ろう。',
+      },
+    },
+  },
+  {
+    id: 'three-minute-noodles',
+    status: 'coming-soon',
+    size: 'quarter',
+    coverImage: 'portal/coming/noodle.svg',
+    copy: {
+      'zh-TW': {
+        title: '泡麵三分鐘',
+        description: '不准看時鐘，憑感覺在剛好三分鐘時掀蓋。',
+      },
+      en: {
+        title: 'Three-Minute Noodles',
+        description: 'No clock allowed. Lift the lid at exactly three minutes.',
+      },
+      ja: {
+        title: '3分ラーメン',
+        description: '時計なしで、ちょうど3分でフタを開けよう。',
+      },
+    },
+  },
+  {
+    id: 'five-more-minutes',
+    status: 'coming-soon',
+    size: 'quarter',
+    coverImage: 'portal/coming/snooze.svg',
+    copy: {
+      'zh-TW': {
+        title: '再睡五分鐘',
+        description: '一直按貪睡鍵，賭自己不會遲到。',
+      },
+      en: {
+        title: 'Five More Minutes',
+        description: 'Keep smacking snooze and bet you won’t be late.',
+      },
+      ja: {
+        title: 'あと5分だけ',
+        description: 'スヌーズを押し続けて、遅刻しないか賭けよう。',
+      },
+    },
+  },
+  {
+    id: 'left-on-read',
+    status: 'coming-soon',
+    size: 'quarter',
+    coverImage: 'portal/coming/readnoreply.svg',
+    copy: {
+      'zh-TW': {
+        title: '已讀不回',
+        description: '在對方的「輸入中…」消失之前，選對那一句回覆。',
+      },
+      en: {
+        title: 'Left on Read',
+        description: 'Pick the perfect reply before the typing dots vanish.',
+      },
+      ja: {
+        title: '既読スルー',
+        description: '「入力中…」が消える前に、ベストな返信を選ぼう。',
+      },
+    },
+  },
+  {
+    id: 'one-bar-left',
+    status: 'coming-soon',
+    size: 'quarter',
+    coverImage: 'portal/coming/signal.svg',
+    copy: {
+      'zh-TW': {
+        title: '訊號剩一格',
+        description: '把手機舉在唯一有訊號的角落，等影片上傳到 100%。',
+      },
+      en: {
+        title: 'One Bar Left',
+        description: 'Hold your phone at the only spot with signal until the upload hits 100%.',
+      },
+      ja: {
+        title: '電波1本',
+        description: '電波の入る場所で、動画のアップロードが100%になるまで耐えよう。',
+      },
+    },
+  },
+  {
+    id: 'door-dash',
+    status: 'coming-soon',
+    size: 'wide',
+    coverImage: 'portal/coming/elevator.svg',
+    copy: {
+      'zh-TW': {
+        title: '電梯關門衝刺',
+        description: '衝向正在關門的電梯，趕在門縫合上前擠進去。',
+      },
+      en: {
+        title: 'Door Dash',
+        description: 'Sprint at the closing elevator and squeeze in before the doors meet.',
+      },
+      ja: {
+        title: 'ドア閉まる前に',
+        description: '閉まりかけのエレベーターへダッシュ！ドアが閉まる前に滑り込め。',
+      },
+    },
+  },
+  {
+    id: 'price-tag-peel',
+    status: 'coming-soon',
+    size: 'wide',
+    coverImage: 'portal/coming/pricetag.svg',
+    copy: {
+      'zh-TW': {
+        title: '撕價格標籤',
+        description: '一次撕乾淨，不留一點殘膠。',
+      },
+      en: {
+        title: 'Price Tag Peel',
+        description: 'Peel the price tag in one clean tear, leaving zero residue.',
+      },
+      ja: {
+        title: '値札はがし',
+        description: '一気に剥がして、のりを残さず完璧に。',
       },
     },
   },

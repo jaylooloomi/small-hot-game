@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520">
+  <!-- Portrait version of snack-cover.svg. Keep key art inside x 50-350, y 30-490. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19342d"/><stop offset=".55" stop-color="#1d4438"/><stop offset="1" stop-color="#11221e"/></linearGradient>
+    <radialGradient id="glow" cx="60%" cy="50%" r="55%"><stop offset="0" stop-color="#ffd166" stop-opacity=".34"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ff7b47"/><stop offset="1" stop-color="#d63f24"/></linearGradient>
+    <linearGradient id="desk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98e54"/><stop offset="1" stop-color="#8b5a2b"/></linearGradient>
+  </defs>
+  <rect width="400" height="520" fill="url(#bg)"/>
+  <rect x="-20" y="18" width="440" height="296" fill="#183d30" stroke="#7d5330" stroke-width="12"/>
+  <g fill="none" stroke="#fffaeb" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"><path d="M64 118 h96 M64 144 h66"/><path d="M196 122 q20 -26 40 0 t40 0" stroke="#ffe082" stroke-opacity=".7"/><circle cx="322" cy="122" r="22"/><path d="M300 122 h44 M322 100 v44"/></g>
+  <text x="200" y="76" text-anchor="middle" fill="#fffaeb" fill-opacity=".8" font-family="system-ui, sans-serif" font-size="32" font-weight="800">NO SNACKING!</text>
+  <rect width="400" height="520" fill="url(#glow)"/>
+  <rect y="372" width="400" height="148" fill="url(#desk)"/><rect y="367" width="400" height="9" fill="#e0a96d"/>
+  <g transform="translate(44 400) rotate(-5)"><rect width="150" height="88" rx="8" fill="#fffaf0" stroke="#d8c3a5" stroke-width="3"/><path d="M75 6 V82" stroke="#d8c3a5" stroke-width="2"/><path d="M16 24 H62 M16 40 H58 M16 56 H64 M88 24 H134 M88 40 H128" stroke="#94a3b8" stroke-width="2.500" stroke-linecap="round" opacity=".55"/></g>
+  <g transform="translate(168 190) rotate(7) scale(1.22)">
+    <rect y="16" width="150" height="176" rx="16" fill="url(#bag)" stroke="#ffd166" stroke-width="4"/><path d="M8 16 H142 L150 0 H0 Z M8 192 H142 L150 208 H0 Z" fill="#ffb703"/>
+    <circle cx="75" cy="96" r="44" fill="#fff8e6"/><ellipse cx="75" cy="96" rx="28" ry="20" fill="#f5b83d" stroke="#d97706" stroke-width="3" transform="rotate(-14 75 96)"/>
+    <g fill="#b45309"><circle cx="67" cy="92" r="2.500"/><circle cx="84" cy="100" r="2.500"/><circle cx="76" cy="87" r="2"/></g>
+    <text x="75" y="166" text-anchor="middle" fill="#fff8e6" font-family="system-ui, sans-serif" font-size="20" font-weight="900" letter-spacing="1">CRUNCH!</text>
+  </g>
+  <g transform="translate(50 232)"><rect width="122" height="40" rx="20" fill="#10161a" fill-opacity=".9" stroke="#fbbf24" stroke-width="2.500"/><text x="61" y="26" text-anchor="middle" fill="#ffd166" font-family="system-ui, sans-serif" font-size="16" font-weight="900">NOISE 78%</text></g>
+</svg>

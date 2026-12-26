@@ -1,6 +1,6 @@
 import './portal.css';
 import { Locale, detectInitialLocale } from '../i18n/locales';
-import { PORTAL_GAMES, PortalGameEntry } from './gamesCatalog';
+import { PORTAL_GAMES, PortalGameEntry, PortalPlayableGame } from './gamesCatalog';
 
 const LOCALE_ORDER: Locale[] = ['zh-TW', 'en', 'ja'];
 const LOCALE_LABELS: Record<Locale, string> = {
@@ -19,6 +19,10 @@ const PORTAL_COPY: Record<
     signLine2: string;
     sectionTitle: string;
     sectionLead: string;
+    sectionNote: string;
+    listLabel: string;
+    playableTag: string;
+    soonTag: string;
     bestLabel: (val: string) => string;
     aboutTitle: string;
     aboutDesc: string;
@@ -35,6 +39,10 @@ const PORTAL_COPY: Record<
     signLine2: '禁止上桌',
     sectionTitle: '馬上就能玩',
     sectionLead: '免下載，手機跟電腦打開瀏覽器都能直接玩。',
+    sectionNote: '標示「即將推出」的是還在構想的新題材，目前還不能玩。',
+    listLabel: '遊戲列表',
+    playableTag: '可以玩',
+    soonTag: '即將推出',
     bestLabel: (val) => `最高紀錄 ${val}`,
     aboutTitle: '關於直播小遊戲',
     aboutDesc:
@@ -51,6 +59,10 @@ const PORTAL_COPY: Record<
     signLine2: 'ON DESK',
     sectionTitle: 'Play Right Now',
     sectionLead: 'No downloads needed—plays right in your phone or desktop browser.',
+    sectionNote: 'Cards tagged “Coming soon” are new ideas we’re still dreaming up, so they’re not playable yet.',
+    listLabel: 'Game list',
+    playableTag: 'Playable',
+    soonTag: 'Coming soon',
     bestLabel: (val) => `Best ${val}`,
     aboutTitle: 'About Stream Playbox',
     aboutDesc:
@@ -67,6 +79,10 @@ const PORTAL_COPY: Record<
     signLine2: '机のり禁止',
     sectionTitle: 'すぐ遊べるゲーム',
     sectionLead: 'ダウンロードなしで、スマホでもパソコンでも遊べます。',
+    sectionNote: '「近日公開」はまだ構想中の新しいアイデアで、今は遊べません。',
+    listLabel: 'ゲーム一覧',
+    playableTag: 'プレイ可能',
+    soonTag: '近日公開',
     bestLabel: (val) => `ベスト ${val}`,
     aboutTitle: 'このサイトについて',
     aboutDesc:
@@ -83,7 +99,7 @@ function resolveBaseUrl(relPath: string): string {
   return `${normalizedBase}${relPath.replace(/^\/+/, '')}`;
 }
 
-function readBestScore(game: PortalGameEntry, locale: Locale): string | null {
+function readBestScore(game: PortalPlayableGame, locale: Locale): string | null {
   if (!game.bestStorageKey || typeof window === 'undefined') return null;
   const raw = Number(window.localStorage.getItem(game.bestStorageKey) || '0');
   if (!Number.isFinite(raw) || raw <= 0) return null;
@@ -113,30 +129,15 @@ function maybeRedirectLegacySkinParam(): boolean {
 }
 
 /**
- * Handcrafted flat storybook SVG header:
- * Deep teal apartment study backdrop + Taipei 101 silhouette + crooked wooden "貓咪禁止上桌" sign
- * + big round peeking orange tabby cat whose warm cream body seamlessly becomes the game area!
+ * The original peeking orange cat with its wooden sign.
+ * The viewBox frames the whole cat (ears included) and the svg always scales by width, so the head can
+ * never be cropped. The cream ground runs far past the viewBox and is shown through `overflow: visible`.
  */
-function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
+function buildPeekingCatSvg(signLine1: string, signLine2: string): string {
   return `
-    <svg class="hero-art-svg" viewBox="0 0 1200 290" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <!-- Subtle flat background study silhouettes (Taipei 101 & window houseplants, zero glow!) -->
-      <g fill="#173531">
-        <!-- Left potted leaves & window blinds silhouette -->
-        <rect x="0" y="130" width="90" height="160"/>
-        <ellipse cx="64" cy="118" rx="36" ry="20" transform="rotate(-24 64 118)"/>
-        <ellipse cx="104" cy="136" rx="34" ry="18" transform="rotate(18 104 136)"/>
-        <rect x="148" y="155" width="76" height="135" rx="4"/>
-        <!-- Subtle Taipei 101 skyline silhouette on left-center -->
-        <path d="M254 290 L254 166 L246 154 L256 154 L249 140 L259 140 L252 126 L262 126 L256 112 L268 112 L268 84 L272 84 L272 112 L284 112 L278 126 L288 126 L281 140 L291 140 L284 154 L294 154 L286 166 L286 290 Z"/>
-        <!-- Right apartment bookshelves & lamp silhouette -->
-        <rect x="920" y="118" width="94" height="172" rx="4"/>
-        <rect x="1032" y="92" width="168" height="198" rx="4"/>
-        <circle cx="965" cy="96" r="24"/>
-      </g>
-
+    <svg class="hero-cat" viewBox="382 20 656 272" aria-hidden="true">
       <!-- Crooked hand-painted wooden warning sign: "貓咪禁止上桌" -->
-      <g transform="translate(310 112) rotate(-5)">
+      <g transform="translate(400 108) rotate(-5)">
         <rect x="52" y="72" width="14" height="86" rx="4" fill="#7c4e29"/>
         <rect x="0" y="0" width="122" height="78" rx="7" fill="#a86d3e"/>
         <rect x="0" y="0" width="122" height="10" rx="5" fill="#b97d4b"/>
@@ -155,7 +156,7 @@ function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
       <path d="M832 114 C842 66, 814 56, 784 92 Z" fill="#f3a492"/>
 
       <!-- Main sweeping body curve merging edge-to-edge into the warm butter-cream stage (#f5e6c8) -->
-      <path d="M0 244 C190 232, 390 228, 514 198 C550 104, 624 68, 715 68 C806 68, 880 104, 916 198 C1030 226, 1118 232, 1200 242 L1200 295 L0 295 Z" fill="#f5e6c8"/>
+      <path d="M-3000 252 L0 244 C190 232, 390 228, 514 198 C550 104, 624 68, 715 68 C806 68, 880 104, 916 198 C1030 226, 1118 232, 1200 242 L4200 252 L4200 296 L-3000 296 Z" fill="#f5e6c8"/>
 
       <!-- Cheeky tipping mustard-yellow coffee mug sitting right beside the cat's right paw! -->
       <g transform="translate(946 184) rotate(14)">
@@ -210,12 +211,57 @@ function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
   `;
 }
 
-/** Cute little cat feet peeking out at the bottom edge of the cream area (just like kumao.app's bear feet!) */
+/** Night-time study that fills both sides of the hero: city window on the left, bookshelf on the right. */
+function buildHeroSceneSvg(): string {
+  return `
+    <svg class="hero-scene" viewBox="0 0 1920 420" aria-hidden="true">
+      <!-- window with a moonlit Taipei skyline -->
+      <rect x="40" y="40" width="270" height="300" rx="14" fill="#2f6f66"/>
+      <circle cx="238" cy="104" r="30" fill="#f5e6c8"/>
+      <circle cx="226" cy="98" r="26" fill="#2f6f66"/>
+      <g fill="#f5e6c8" opacity="0.7"><circle cx="84" cy="80" r="2.500"/><circle cx="120" cy="120" r="2"/><circle cx="196" cy="150" r="2"/><circle cx="278" cy="170" r="2.500"/></g>
+      <g fill="#173531">
+        <path d="M40 340 V250 h40 v-34 h34 v50 h26 V340 Z M206 340 V236 h36 v30 h30 v-50 h38 V340 Z"/>
+        <path d="M150 340 V216 l-8 -12 h10 l-7 -14 h10 l-7 -14 h10 l-6 -14 h12 v-28 h4 v28 h12 l-6 14 h10 l-7 14 h10 l-7 14 h10 l-8 12 V340 Z"/>
+      </g>
+      <g fill="#ffd166" opacity="0.75"><rect x="54" y="266" width="8" height="10"/><rect x="90" y="236" width="8" height="10"/><rect x="90" y="260" width="8" height="10"/><rect x="220" y="254" width="8" height="10"/><rect x="284" y="240" width="8" height="10"/><rect x="284" y="264" width="8" height="10"/><rect x="164" y="236" width="6" height="8"/></g>
+      <path d="M175 40 V340 M40 190 H310" stroke="#173531" stroke-width="9"/>
+      <rect x="40" y="40" width="270" height="300" rx="14" fill="none" stroke="#173531" stroke-width="14"/>
+      <rect x="22" y="336" width="306" height="18" rx="6" fill="#173531"/>
+      <!-- potted plant on the sill -->
+      <g fill="#3f8f78"><ellipse cx="66" cy="288" rx="12" ry="30" transform="rotate(-28 66 288)"/><ellipse cx="86" cy="276" rx="12" ry="34"/><ellipse cx="106" cy="288" rx="12" ry="30" transform="rotate(28 106 288)"/></g>
+      <path d="M62 306 H110 L104 338 H68 Z" fill="#c8733f"/>
+      <!-- string lights along the ceiling -->
+      ${/* the 1440 segment skips the bulb that would sit under the language button */ ''}
+      ${[-960, -480, 0, 480, 960, 1440, 1920, 2400]
+        .map(
+          (x) => `<g transform="translate(${x} 0)">
+        <path d="M0 8 Q240 68 480 8" fill="none" stroke="#173531" stroke-width="4"/>
+        ${x === 1440 ? '' : '<circle cx="120" cy="36" r="6" fill="#ffd166"/>'}
+        <circle cx="360" cy="36" r="6" fill="#ffd166"/>
+        <circle cx="240" cy="44" r="6" fill="#f29f8d"/>
+      </g>`,
+        )
+        .join('')}
+      <!-- bookshelf -->
+      <g transform="translate(1610 56)">
+        <rect width="290" height="370" rx="10" fill="#173531"/>
+        <g fill="#285f56"><rect x="16" y="16" width="258" height="88"/><rect x="16" y="120" width="258" height="88"/><rect x="16" y="224" width="258" height="88"/></g>
+        <g><rect x="28" y="40" width="18" height="64" fill="#e28743"/><rect x="48" y="30" width="22" height="74" fill="#f5e6c8"/><rect x="72" y="46" width="16" height="58" fill="#3f8f78"/><rect x="90" y="36" width="20" height="68" fill="#c8553d"/><rect x="118" y="40" width="16" height="64" fill="#eab035" transform="rotate(12 126 104)"/></g>
+        <g transform="translate(206 104)"><path d="M-28 0 H28 L20 -30 H-20 Z" fill="#c8733f"/><path d="M-4 -30 C-34 -40 -34 -66 -20 -72 C-10 -60 0 -50 0 -30 C2 -56 14 -70 28 -68 C30 -46 16 -36 6 -30 Z" fill="#4da387"/></g>
+        <g transform="translate(74 208)"><path d="M-40 -48 H40 Q50 -48 50 -38 V0 H-50 V-38 Q-50 -48 -40 -48 Z" fill="#f5e6c8"/><rect x="-36" y="-38" width="48" height="30" rx="4" fill="#1e433e"/><circle cx="32" cy="-30" r="5" fill="#e28743"/><circle cx="32" cy="-14" r="5" fill="#3f8f78"/><path d="M-10 -48 l-16 -22 M-4 -48 l14 -22" stroke="#f5e6c8" stroke-width="3"/></g>
+        <g><rect x="150" y="142" width="20" height="66" fill="#3f8f78"/><rect x="172" y="134" width="16" height="74" fill="#eab035"/><rect x="190" y="150" width="24" height="58" fill="#f29f8d"/><rect x="216" y="138" width="18" height="70" fill="#f5e6c8"/><rect x="236" y="146" width="20" height="62" fill="#c8553d"/></g>
+        <g><rect x="30" y="246" width="24" height="66" fill="#f5e6c8"/><rect x="56" y="254" width="18" height="58" fill="#e28743"/><rect x="76" y="242" width="20" height="70" fill="#4da387"/><rect x="180" y="296" width="74" height="16" fill="#c8553d"/><rect x="186" y="280" width="62" height="16" fill="#f5e6c8"/><rect x="180" y="264" width="70" height="16" fill="#3f8f78"/></g>
+      </g>
+    </svg>
+  `;
+}
+
+/** Cat feet peeking out under the cream stage. Fixed-size artwork, so the toes are never cropped either. */
 function buildBottomPawsSvg(): string {
   return `
-    <svg class="paws-bottom-svg" viewBox="0 0 1200 54" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-      <rect x="0" y="0" width="1200" height="22" fill="#f5e6c8"/>
-      <path d="M0 20 Q600 32 1200 20 L1200 0 L0 0 Z" fill="#f5e6c8"/>
+    <svg class="paws-bottom-svg" viewBox="420 0 360 54" aria-hidden="true">
+      <path d="M-3000 -2 H4200 V20 Q600 32 -3000 20 Z" fill="#f5e6c8"/>
       <!-- Left tiny paw (centered in safe zone so visible on both desktop & mobile!) -->
       <g transform="translate(430 14)">
         <ellipse cx="32" cy="14" rx="28" ry="18" fill="#f5e6c8"/>
@@ -231,6 +277,67 @@ function buildBottomPawsSvg(): string {
         <circle cx="44" cy="18" r="4.5" fill="#f29f8d"/>
       </g>
     </svg>
+  `;
+}
+
+function renderPlayableCard(game: PortalPlayableGame, locale: Locale): string {
+  const t = PORTAL_COPY[locale];
+  const c = game.copy[locale];
+  const href = resolveBaseUrl(game.route);
+  const coverSrc = resolveBaseUrl(game.coverImage);
+  const best = readBestScore(game, locale);
+
+  return `
+    <li class="game-item" data-size="${game.size}">
+      <article class="game-card is-playable" aria-labelledby="title-${game.id}">
+        <a class="card-cover-link" href="${href}" tabindex="-1" aria-hidden="true">
+          <picture>
+            ${game.coverImageTall ? `<source media="(min-width: 1180px)" srcset="${resolveBaseUrl(game.coverImageTall)}" />` : ''}
+            <img class="card-cover" src="${coverSrc}" alt="" loading="lazy" />
+          </picture>
+        </a>
+        <div class="card-body">
+          <div class="card-meta">
+            <span class="status-tag status-playable">${t.playableTag}</span>
+            ${best ? `<span class="card-best">${t.bestLabel(best)}</span>` : ''}
+          </div>
+          <div class="card-text">
+            <h3 class="card-title" id="title-${game.id}">${c.title}</h3>
+            <p class="card-desc">${c.description}</p>
+          </div>
+          <div class="card-actions">
+            <a class="btn-pill btn-play" href="${href}">${c.playLabel}</a>
+            <button type="button" class="btn-pill btn-howto" data-howto="${game.id}">${c.howToLabel}</button>
+          </div>
+        </div>
+      </article>
+    </li>
+  `;
+}
+
+function renderComingSoonCard(game: PortalGameEntry, locale: Locale): string {
+  const t = PORTAL_COPY[locale];
+  const c = game.copy[locale];
+  const coverSrc = resolveBaseUrl(game.coverImage);
+
+  // Display only: no link, no button, no focus stop, no stats or dates.
+  return `
+    <li class="game-item" data-size="${game.size}">
+      <article class="game-card is-soon" aria-labelledby="title-${game.id}">
+        <div class="card-cover-wrap">
+          <img class="card-cover" src="${coverSrc}" alt="" loading="lazy" />
+        </div>
+        <div class="card-body">
+          <div class="card-meta">
+            <span class="status-tag status-soon">${t.soonTag}</span>
+          </div>
+          <div class="card-text">
+            <h3 class="card-title" id="title-${game.id}">${c.title}</h3>
+            <p class="card-desc">${c.description}</p>
+          </div>
+        </div>
+      </article>
+    </li>
   `;
 }
 
@@ -253,72 +360,50 @@ class StreamPlayboxPortal {
   private render(): void {
     const t = PORTAL_COPY[this.locale];
     document.title = `${t.siteTitle} — Stream Playbox`;
+    document.documentElement.lang = this.locale === 'zh-TW' ? 'zh-Hant' : this.locale;
 
-    const cardsHtml = PORTAL_GAMES.map((game) => {
-      const c = game.copy[this.locale];
-      const href = resolveBaseUrl(game.route);
-      const coverSrc = resolveBaseUrl(game.coverImage);
-      const best = readBestScore(game, this.locale);
-
-      return `
-        <article class="game-card ${game.featured ? 'is-featured' : ''}" data-game-id="${game.id}">
-          <a class="card-cover-link" href="${href}" aria-label="${c.title}">
-            <img class="card-cover" src="${coverSrc}" alt="${c.title}" />
-          </a>
-          <div class="card-body">
-            <div>
-              <div class="card-title-row">
-                <h3 class="card-title">${c.title}</h3>
-                ${best ? `<span class="card-best">${t.bestLabel(best)}</span>` : ''}
-              </div>
-              <p class="card-desc">${c.description}</p>
-            </div>
-            <div class="card-actions">
-              <a class="btn-pill btn-play" href="${href}">${c.playLabel}</a>
-              <button type="button" class="btn-pill btn-howto" data-howto="${game.id}">${c.howToLabel}</button>
-            </div>
-          </div>
-        </article>
-      `;
-    }).join('');
+    const cardsHtml = PORTAL_GAMES.map((game) =>
+      game.status === 'playable'
+        ? renderPlayableCard(game, this.locale)
+        : renderComingSoonCard(game, this.locale),
+    ).join('');
 
     this.root.innerHTML = `
       <header class="site-hero">
+        ${buildHeroSceneSvg()}
         <div class="hero-inner">
-          <div class="hero-top-row">
-            <div>
-              <h1 class="site-title">${t.siteTitle}</h1>
-              <p class="site-bio">${t.bioLine1}<br/>${t.bioLine2}</p>
-            </div>
-            <button type="button" class="lang-pill" id="portal-lang-btn" aria-label="Switch Language">${LOCALE_LABELS[this.locale]}</button>
+          <button type="button" class="lang-pill" id="portal-lang-btn" aria-label="Switch Language">${LOCALE_LABELS[this.locale]}</button>
+          <div class="hero-copy">
+            <h1 class="site-title">${t.siteTitle}</h1>
+            <p class="site-bio">${t.bioLine1}<br/>${t.bioLine2}</p>
+            <a class="hero-jump btn-pill" href="#games">${t.sectionTitle} ↓</a>
           </div>
-        </div>
-        <div class="hero-art-wrap">
-          ${buildPeekingCatHeroSvg(t.signLine1, t.signLine2)}
+          ${buildPeekingCatSvg(t.signLine1, t.signLine2)}
         </div>
       </header>
 
-      <main class="games-stage">
+      <main class="games-stage" id="games">
         <div class="stage-inner">
           <h2 class="section-heading">${t.sectionTitle}</h2>
           <p class="section-lead">${t.sectionLead}</p>
-          <div class="games-list" id="portal-games-grid">
+          <p class="section-note">${t.sectionNote}</p>
+          <ul class="games-list" id="portal-games-grid" aria-label="${t.listLabel}">
             ${cardsHtml}
-          </div>
+          </ul>
         </div>
       </main>
 
-      <div class="paws-bottom-wrap">
-        ${buildBottomPawsSvg()}
-      </div>
+      <div class="paws-bottom-wrap">${buildBottomPawsSvg()}</div>
 
       <footer class="site-footer">
         <div class="footer-inner">
-          <h2 class="footer-title">${t.aboutTitle}</h2>
-          <p class="footer-desc">${t.aboutDesc}</p>
-          <div class="footer-links">
-            <a class="footer-btn" href="https://github.com/jaylooloomi/stream-playbox" target="_blank" rel="noopener">${t.githubLabel}</a>
-            <span class="footer-note">${t.creditNote}</span>
+          <div class="footer-text">
+            <h2 class="footer-title">${t.aboutTitle}</h2>
+            <p class="footer-desc">${t.aboutDesc}</p>
+            <div class="footer-links">
+              <a class="footer-btn" href="https://github.com/jaylooloomi/stream-playbox" target="_blank" rel="noopener">${t.githubLabel}</a>
+              <span class="footer-note">${t.creditNote}</span>
+            </div>
           </div>
         </div>
       </footer>
@@ -359,7 +444,7 @@ class StreamPlayboxPortal {
     if (!backdrop || !card) return;
 
     const game = PORTAL_GAMES.find((g) => g.id === this.activeHowToId);
-    if (!game) {
+    if (!game || game.status !== 'playable') {
       backdrop.classList.add('hidden');
       return;
     }

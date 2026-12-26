@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 520">
+  <!-- Portrait version of serpent-cover.svg. Keep key art inside x 50-350, y 30-490. -->
+  <defs>
+    <linearGradient id="sbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#13262f"/><stop offset="1" stop-color="#0d1b22"/></linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3a44"/><stop offset="1" stop-color="#22505c"/></linearGradient>
+  </defs>
+  <rect width="400" height="520" fill="url(#sbg)"/>
+  <polygon points="40,176 360,176 470,540 -70,540" fill="url(#floor)" stroke="#38bdf8" stroke-opacity=".45" stroke-width="3"/>
+  <g stroke="#5eead4" stroke-opacity=".2" stroke-width="1.500"><path d="M104 176 L38 540 M168 176 L146 540 M232 176 L254 540 M296 176 L362 540 M22 236 H378 M2 304 H398 M0 384 H400 M0 470 H400"/></g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M84 470 C70 400 206 424 184 366 C166 322 84 352 92 292 C98 252 142 248 164 284" stroke="#10b981" stroke-width="30"/>
+    <path d="M84 470 C70 400 206 424 184 366 C166 322 84 352 92 292 C98 252 142 248 164 284" stroke="#6ee7b7" stroke-width="10" opacity=".65"/>
+    <path d="M308 206 C250 196 232 236 268 254 C312 274 336 306 312 344 C290 378 246 366 238 326" stroke="#f97316" stroke-width="30"/>
+    <path d="M308 206 C250 196 232 236 268 254 C312 274 336 306 312 344 C290 378 246 366 238 326" stroke="#fdba74" stroke-width="10" opacity=".65"/>
+  </g>
+  <circle cx="200" cy="304" r="17" fill="#ffd166"/><circle cx="194" cy="298" r="5" fill="#fff8e1"/>
+  <circle cx="284" cy="436" r="14" fill="#fbbf24"/><circle cx="279" cy="431" r="4" fill="#fff8e1"/><circle cx="118" cy="214" r="9" fill="#fbbf24"/>
+  <circle cx="164" cy="284" r="21" fill="#34d399"/><circle cx="174" cy="279" r="5" fill="#0f172a"/><circle cx="165" cy="294" r="5" fill="#0f172a"/>
+  <circle cx="238" cy="326" r="21" fill="#fb923c"/><circle cx="228" cy="329" r="5" fill="#0f172a"/><circle cx="238" cy="314" r="5" fill="#0f172a"/>
+  <g text-anchor="middle" font-family="'Fredoka', system-ui, sans-serif" font-weight="900">
+    <text x="200" y="80" fill="#f8fafc" font-size="48" letter-spacing="2">SERPENT</text>
+    <text x="200" y="124" fill="#ffd166" font-size="40" letter-spacing="3">// APEX</text>
+    <text x="200" y="153" fill="#7dd3fc" font-size="18" letter-spacing="1">2P VERSUS · 3D</text>
+  </g>
+</svg>

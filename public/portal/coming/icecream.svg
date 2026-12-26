@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3a7"/><stop offset="1" stop-color="#ffe6b8"/></linearGradient>
+    <linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8fbe2"/><stop offset="1" stop-color="#6fdcb9"/></linearGradient>
+    <pattern id="wf" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0 H34 M0 0 V34" stroke="#c07a33" stroke-width="6"/></pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#s)"/>
+  <!-- shimmering street on the way home -->
+  <path d="M0 330 h60 v-70 l44 -34 l44 34 v70 h20 v-110 h70 v110 h330 v-90 h74 v90 h22 v-60 l48 -36 l48 36 v60 h40 v60 H0 Z" fill="#f28f86" opacity=".6"/>
+  <path d="M0 372 H800 V500 H0 Z" fill="#e7b48c"/><path d="M0 372 H800" stroke="#fff2d6" stroke-width="10"/>
+  <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".55"><path d="M60 180 q14 -16 0 -32 t0 -32"/><path d="M110 200 q14 -16 0 -32 t0 -32"/><path d="M700 200 q14 -16 0 -32 t0 -32"/><path d="M750 180 q14 -16 0 -32 t0 -32"/></g>
+  <!-- laughing sun, entirely in frame -->
+  <g transform="translate(246 122)">
+    <g fill="#ff9d2e"><path id="r" d="M-12 -62 L0 -92 L12 -62 Z"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(45)"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(90)"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(135)"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(180)"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(225)"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(270)"/><path d="M-12 -62 L0 -92 L12 -62 Z" transform="rotate(315)"/></g>
+    <circle r="58" fill="#ffcf3f"/><path d="M-32 -12 q10 -12 20 0 M12 -12 q10 -12 20 0" fill="none" stroke="#8a4a12" stroke-width="6" stroke-linecap="round"/><path d="M-26 8 H28 Q22 38 0 38 Q-22 38 -26 8 Z" fill="#8a4a12"/><path d="M-14 28 Q0 16 16 28 Q0 42 -14 28 Z" fill="#ff7a6b"/>
+  </g>
+  <!-- cone -->
+  <ellipse cx="440" cy="464" rx="150" ry="22" fill="#6fdcb9"/><ellipse cx="410" cy="460" rx="60" ry="8" fill="#d6fff0"/>
+  <path d="M340 262 H544 L442 466 Z" fill="#efb263" stroke="#6b3a1c" stroke-width="6" stroke-linejoin="round"/><path d="M340 262 H544 L442 466 Z" fill="url(#wf)" opacity=".7"/>
+  <!-- melting scoop -->
+  <path d="M322 262 C306 164 370 94 442 94 C516 94 578 164 562 262 C566 290 540 296 534 276 C528 262 516 268 516 284 V340 C516 362 488 362 488 340 V296 C488 278 470 278 470 296 V316 C470 334 446 334 446 316 V290 C446 274 428 274 426 290 V382 C426 404 396 404 396 382 V294 C396 276 378 274 372 286 C362 304 326 298 322 262 Z" fill="url(#m)" stroke="#1f6e58" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M348 214 C346 164 376 128 416 118" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" opacity=".8"/>
+  <g fill="#7a4326"><rect x="478" y="120" width="22" height="9" rx="4" transform="rotate(32 489 124)"/><rect x="520" y="168" width="22" height="9" rx="4" transform="rotate(70 531 172)"/><rect x="438" y="134" width="22" height="9" rx="4" transform="rotate(-20 449 138)"/></g>
+  <path d="M386 192 l28 -10 M496 192 l-28 -10" stroke="#1f4e42" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="402" cy="210" rx="10" ry="13" fill="#1f4e42"/><ellipse cx="480" cy="210" rx="10" ry="13" fill="#1f4e42"/><circle cx="405" cy="205" r="4" fill="#fff"/><circle cx="483" cy="205" r="4" fill="#fff"/>
+  <path d="M420 246 q10 -18 22 -4 q10 -14 22 4" fill="none" stroke="#1f4e42" stroke-width="7" stroke-linecap="round"/>
+  <path d="M382 228 q-13 20 -1 27 q14 -2 1 -27 M502 228 q-13 20 -1 27 q14 -2 1 -27" fill="#fff"/>
+  <!-- cherry sliding off -->
+  <g transform="translate(500 84) rotate(24)"><circle r="23" fill="#e63946" stroke="#7a1420" stroke-width="5"/><path d="M0 -22 Q2 -46 24 -52" fill="none" stroke="#3a6b35" stroke-width="6" stroke-linecap="round"/><circle cx="-7" cy="-7" r="5" fill="#fff" opacity=".8"/></g>
+  <path d="M502 384 q-14 24 0 32 q15 -6 0 -32 M412 416 q-11 18 0 25 q12 -5 0 -25" fill="#6fdcb9" stroke="#1f6e58" stroke-width="5"/>
+  <!-- ants are already queuing -->
+  <g fill="#4a2417" stroke="#4a2417" stroke-width="3" stroke-linecap="round"><g id="a" transform="translate(262 452)"><circle r="7"/><circle cx="11" r="5"/><circle cx="21" cy="-2" r="6"/><path d="M0 6 l-4 9 M10 5 v10 M18 4 l5 10 M24 -7 l6 -8"/></g><g transform="translate(206 462)"><circle r="7"/><circle cx="11" r="5"/><circle cx="21" cy="-2" r="6"/><path d="M0 6 l-4 9 M10 5 v10 M18 4 l5 10 M24 -7 l6 -8"/></g><g transform="translate(94 452)"><circle r="7"/><circle cx="11" r="5"/><circle cx="21" cy="-2" r="6"/><path d="M0 6 l-4 9 M10 5 v10 M18 4 l5 10 M24 -7 l6 -8"/></g></g>
+</svg>

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9fb0"/><stop offset="1" stop-color="#c84f7f"/></linearGradient>
+    <linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6f2"/><stop offset="1" stop-color="#ffdfe0"/></linearGradient>
+    <linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d8e0ff"/></linearGradient>
+    <pattern id="h" width="100" height="90" patternUnits="userSpaceOnUse"><path d="M30 40 c-14 -12 -14 -24 -4 -24 q5 0 6 6 q2 -6 7 -6 c10 0 8 12 -9 24 Z M80 82 c-8 -7 -8 -14 -2 -14 q3 0 4 4 q1 -4 4 -4 c6 0 5 7 -6 14 Z" fill="#fff" opacity=".14"/></pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/><rect width="800" height="500" fill="url(#h)"/>
+  <!-- spotlight and stage dust -->
+  <path d="M330 -20 H470 L640 520 H160 Z" fill="#fff" opacity=".13"/>
+  <ellipse cx="400" cy="468" rx="236" ry="26" fill="#7d2850" opacity=".45"/>
+  <!-- phone, slightly tilted -->
+  <g transform="rotate(-5 390 270)">
+    <rect x="262" y="66" width="238" height="404" rx="34" fill="#3b2146"/>
+    <rect x="276" y="82" width="210" height="372" rx="22" fill="url(#scr)"/>
+    <path d="M276 104 q0 -22 22 -22 H464 q22 0 22 22 V136 H276 Z" fill="#6d4a9c"/>
+    <circle cx="306" cy="110" r="16" fill="#ffd166"/><path d="M299 108 v3 M313 108 v3 M301 118 q5 -4 10 0" stroke="#3b2146" stroke-width="3" stroke-linecap="round"/>
+    <rect x="332" y="98" width="76" height="9" rx="4.500" fill="#fff"/><rect x="332" y="113" width="46" height="7" rx="3.500" fill="#fff" opacity=".5"/>
+    <!-- increasingly desperate messages, all read -->
+    <g fill="#56c48f"><path d="M400 150 h58 q14 0 14 14 v26 h-72 q-14 0 -14 -14 v-12 q0 -14 14 -14 Z"/><path d="M368 204 h90 q14 0 14 14 v28 h-104 q-14 0 -14 -14 v-14 q0 -14 14 -14 Z"/><path d="M330 260 h128 q14 0 14 14 v52 h-142 q-14 0 -14 -14 v-38 q0 -14 14 -14 Z"/></g>
+    <circle cx="414" cy="170" r="9" fill="#ffe08a"/><path d="M410 169 v1 M418 169 v1 M410 173 q4 4 8 0" stroke="#3b2146" stroke-width="2" stroke-linecap="round" fill="none"/>
+    <g fill="#fff"><rect x="370" y="216" width="56" height="7" rx="3.500"/><rect x="370" y="229" width="38" height="7" rx="3.500"/></g>
+    <g fill="#ff5d73"><path id="ht" d="M350 312 c-26 -20 -24 -40 -9 -40 q8 0 9 10 q2 -10 10 -10 c16 0 14 20 -10 40 Z"/><path d="M394 312 c-26 -20 -24 -40 -9 -40 q8 0 9 10 q2 -10 10 -10 c16 0 14 20 -10 40 Z"/></g>
+    <g fill="none" stroke="#1b63d6" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"><path d="M438 175 l6 6 l11 -14 M449 179 l2 2 l11 -14"/><path d="M438 231 l6 6 l11 -14 M449 235 l2 2 l11 -14"/><path d="M430 307 l7 7 l13 -17 M443 312 l2 2 l13 -17"/></g>
+    <!-- cobweb and a spider moved in -->
+    <g fill="none" stroke="#b79bc9" stroke-width="2.500"><path d="M276 454 V350 M276 454 L332 366 M276 454 L364 398 M276 454 H384"/><path d="M276 372 Q300 376 320 386 Q340 398 350 407 Q360 430 362 454 M276 396 Q296 398 307 405 Q326 416 331 420 Q338 436 339 454 M276 420 Q288 422 294 427 Q306 432 308 435 Q314 444 314 454"/></g>
+  </g>
+  <!-- ghost slipping out of the phone, holding the typing bubble hostage -->
+  <path d="M470 416 C430 380 446 330 458 290 C452 214 480 166 536 166 C598 166 624 218 616 286 C610 340 588 356 584 392 C574 414 562 402 550 396 C538 424 524 414 514 402 C502 426 486 428 470 416 Z" fill="url(#gh)" stroke="#3b2146" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M598 210 C608 240 606 286 596 318" fill="none" stroke="#b9c4f2" stroke-width="8" stroke-linecap="round"/>
+  <path d="M500 236 q12 -12 24 0 M556 230 q12 -12 24 0" fill="none" stroke="#3b2146" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="496" cy="260" rx="12" ry="7" fill="#ffa9bd"/><ellipse cx="590" cy="254" rx="12" ry="7" fill="#ffa9bd"/>
+  <path d="M520 258 Q542 274 562 254 Q564 286 544 288 Q524 288 520 258 Z" fill="#3b2146"/><path d="M534 278 q8 -10 20 -4 q2 26 -8 28 q-12 0 -12 -24 Z" fill="#ff6f86"/>
+  <path d="M470 318 C446 312 442 336 462 340 M606 312 C632 300 640 322 618 332" fill="url(#gh)" stroke="#3b2146" stroke-width="5" stroke-linecap="round"/>
+  <!-- typing dots going poof -->
+  <g>
+    <path d="M462 36 H596 Q622 36 622 62 V84 Q622 110 596 110 H560 L540 138 L536 110 H462 Q436 110 436 84 V62 Q436 36 462 36 Z" fill="#fff" stroke="#3b2146" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="488" cy="73" r="12" fill="#6d4a9c"/><circle cx="529" cy="73" r="12" fill="#6d4a9c" opacity=".55"/><circle cx="570" cy="73" r="12" fill="none" stroke="#6d4a9c" stroke-width="3" stroke-dasharray="5 5"/>
+  </g>
+  <!-- tiny spider -->
+  <g stroke="#3b2146" stroke-linecap="round" fill="none"><path d="M226 -4 V206" stroke-width="2.500" opacity=".7"/><path d="M212 214 l-16 -10 M212 222 l-18 2 M214 230 l-14 12 M240 214 l16 -10 M240 222 l18 2 M238 230 l14 12" stroke-width="4"/></g>
+  <circle cx="226" cy="222" r="19" fill="#3b2146"/><circle cx="219" cy="219" r="6" fill="#fff"/><circle cx="233" cy="219" r="6" fill="#fff"/><circle cx="221" cy="221" r="2.800" fill="#3b2146"/><circle cx="235" cy="221" r="2.800" fill="#3b2146"/>
+  <!-- tumbleweed -->
+  <g fill="none" stroke="#8d5a3b" stroke-width="5" stroke-linecap="round" transform="translate(206 420)"><circle r="36"/><path d="M-32 -8 Q0 -36 30 -14 M-30 16 Q4 -10 32 12 M-10 -34 Q-24 0 -2 34 M14 -32 Q26 4 6 34 M-22 -24 Q10 0 22 26"/></g>
+  <path d="M60 400 h80 M30 424 h110 M70 448 h66" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".5"/>
+  <!-- broken hearts drifting at the edges -->
+  <g fill="#fff" opacity=".85" transform="translate(712 330) rotate(14)"><path d="M-4 40 C-50 6 -46 -34 -18 -34 Q-6 -34 0 -20 L-10 -4 L4 8 L-6 22 Z"/><path d="M8 38 C54 4 50 -36 22 -36 Q12 -36 8 -20 L-2 -4 L14 8 L4 22 Z"/></g>
+  <g fill="#fff" opacity=".6" transform="translate(76 130) rotate(-12) scale(.7)"><path d="M-4 40 C-50 6 -46 -34 -18 -34 Q-6 -34 0 -20 L-10 -4 L4 8 L-6 22 Z"/><path d="M8 38 C54 4 50 -36 22 -36 Q12 -36 8 -20 L-2 -4 L14 8 L4 22 Z"/></g>
+</svg>
