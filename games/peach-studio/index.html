@@ -122,10 +122,26 @@
         gap: 3px;
       }
       #tray button {
+        touch-action: none;
         padding: 2px;
         width: 40px;
         height: 40px;
         flex: none;
+      }
+      #case-tools button {
+        padding: 8px min(2vw, 10px);
+        font-size: 13px;
+      }
+      body:has(#case-tools:not([hidden])) #hint {
+        display: none;
+      }
+      #preview {
+        position: fixed;
+        pointer-events: none;
+        transform: translate(-50%, -50%) rotate(-10deg);
+        filter: drop-shadow(1px 6px 4px #66223340);
+        width: 72px;
+        z-index: 2;
       }
       #tray canvas {
         width: 100%;
@@ -154,6 +170,11 @@
       }
       button {
         white-space: nowrap;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+      button:active:not(:disabled) {
+        transform: scale(0.95);
       }
       @media (max-width: 440px) {
         button {
@@ -208,6 +229,15 @@
     </header>
     <footer>
       <div id="hint"></div>
+      <nav id="case-tools" hidden aria-label="調整貼紙">
+        <button data-edit="smaller" aria-label="縮小">－</button>
+        <button data-edit="larger" aria-label="放大">＋</button>
+        <button data-edit="rotate">旋轉</button>
+        <button data-edit="raise">置頂</button>
+        <button data-edit="remove">移除</button>
+        <button id="theme">換色</button>
+        <button id="redo">重做</button>
+      </nav>
       <nav id="finish-tools" aria-label="美甲工具" hidden>
         <button id="coat" title="用目前顏色打底，保留上方的手繪圖案">
           打底

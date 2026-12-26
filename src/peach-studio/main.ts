@@ -1,3 +1,4 @@
+import { Collage, type Decal, type Edit } from './collage';
 import {
   manicure,
   decorate,
@@ -266,7 +267,7 @@ type Action = {
   points: Point[];
   finish: Finish;
   color: string;
-  decal?: Deco;
+
   start: number;
   tilt: number;
 };
@@ -277,13 +278,7 @@ function resize() {
   dirty = true;
   const landscape = innerHeight <= 510 && innerWidth > innerHeight;
   const top = landscape ? 8 : 78,
-    bottom = landscape
-      ? 8
-      : manual && !finished && mode !== 1
-        ? mode === 2
-          ? 174
-          : 158
-        : 112;
+    bottom = landscape ? 8 : manual && !finished && mode !== 1 ? 174 : 112;
   center = (innerHeight + top - bottom) / (2 * innerHeight);
   span = Math.max(
     1730,
@@ -334,13 +329,75 @@ let tilt = 0,
   sweepPhase = 0;
 let duration = 0,
   front = 0;
-type Deco = { x: number; y: number; r: number; a: number; k: number };
+type Deco = Decal;
 let pieces: Deco[] = [],
   bubbles: Deco[] = [];
 function stamp(c: CanvasRenderingContext2D, d: Deco) {
   sticker(c, d.x, d.y, d.r, d.a, d.k, p);
 }
+let collage = new Collage();
+const spriteCache = new Map<number, HTMLCanvasElement>();
+function sprite(kind: number) {
+  let image = spriteCache.get(kind);
+  if (!image) {
+    const c = surface(512, 512);
+    sticker(c, 256, 256, 184, 0, kind, p);
+    image = c.canvas;
+    spriteCache.set(kind, image);
+  }
+  return image;
+}
+function drawCase(c: CanvasRenderingContext2D) {
+  for (const d of collage.layers) {
+    const size = (d.r * 512) / 184;
+    c.save();
+    c.translate(d.x, d.y);
+    c.rotate(d.a);
+    c.drawImage(sprite(d.k), -size / 2, -size / 2, size, size);
+    c.restore();
+  }
+  const d = collage.current;
+  if (!finished && d && !document.body.classList.contains('clean')) {
+    c.save();
+    c.strokeStyle = '#96384a';
+    c.lineWidth = 4;
+    c.setLineDash([11, 9]);
+    c.beginPath();
+    c.arc(d.x, d.y, d.r * 1.17 + 7, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+  }
+}
+const edits = document.querySelectorAll<HTMLButtonElement>('[data-edit]');
+edits.forEach(
+  (button) =>
+    (button.onclick = () => {
+      collage.edit(button.dataset.edit as Edit);
+      update();
+    }),
+);
+el('redo').onclick = () => {
+  collage.redo();
+  update();
+};
+let specks: { x: number; y: number; r: number }[] = [];
+function background() {
+  base.clearRect(0, 0, 600, 1200);
+  const g = base.createLinearGradient(0, 0, 520, 1150);
+  g.addColorStop(0, mode === 2 ? '#f9d7c9' : p[4]);
+  g.addColorStop(1, mode === 2 ? '#d99990' : p[0]);
+  base.fillStyle = g;
+  base.fillRect(0, 0, 600, 1200);
+  for (const { x, y, r } of specks) dot(base, x, y, r, '#fff9');
+}
+el('theme').onclick = () => {
+  collage.recolor((collage.theme + 1) % palettes.length);
+  update();
+};
 function reset() {
+  collage = new Collage();
+  spriteCache.clear();
+
   time = front = lastFront = tilt = remaining = 0;
   sweepPhase = random(Math.PI * 2);
   pointer = undefined;
@@ -360,15 +417,13 @@ function reset() {
   hand.visible = mode === 2;
   lenses.visible = mode === 0;
   tools.forEach((t) => (t.visible = false));
-  base.clearRect(0, 0, 600, 1200);
-  const g = base.createLinearGradient(0, 0, 520, 1150);
-  g.addColorStop(0, mode === 2 ? '#f9d7c9' : p[4]);
-  g.addColorStop(1, mode === 2 ? '#d99990' : p[0]);
-  base.fillStyle = g;
-  base.fillRect(0, 0, 600, 1200);
-  for (let i = 0; i < 200; i++)
-    dot(base, random(600), random(1200), random(5), '#fff9');
-
+  collage.theme = palettes.indexOf(p);
+  specks = Array.from({ length: 200 }, () => ({
+    x: random(600),
+    y: random(1200),
+    r: random(5),
+  }));
+  background();
   if (mode === 2) naturalNail(base);
   style = (style + pick([1, 2])) % 3;
   const motif = Math.floor(random(8));
@@ -417,6 +472,7 @@ function reset() {
   controls();
 }
 function controls() {
+  el('case-tools').hidden = mode !== 0 || !manual || finished;
   el('finish-tools').hidden = mode !== 2 || !manual || finished;
   el('auto').hidden = manual;
   el('edit').hidden = !manual || finished;
@@ -431,7 +487,7 @@ function controls() {
     ][mode];
   else if (manual) {
     el('hint').textContent = [
-      '選圖案，再點手機殼貼上',
+      '拖曳貼紙到手機殼，點選可調整',
       '在手機上向下滑，慢慢推出氣泡',
       '選顏色，在指甲上拖曳混搭',
     ][mode];
@@ -456,13 +512,58 @@ function controls() {
           for (const child of Array.from(tray.children))
             child.setAttribute('aria-pressed', String(child === button));
         };
+        if (mode === 0) bindSticker(button, i);
         tray.append(button);
       }
   }
   resize();
 }
-const moving = surface(320, 320);
-let cached: Deco | undefined;
+function bindSticker(button: HTMLButtonElement, k: number) {
+  let origin: Point | undefined;
+  let ghost: HTMLCanvasElement | undefined;
+  button.onpointerdown = (e) => {
+    if (e.button !== 0 || !e.isPrimary || pointer !== undefined) return;
+    button.click();
+    origin = { x: e.clientX, y: e.clientY };
+    button.setPointerCapture(e.pointerId);
+  };
+  button.onpointermove = (e) => {
+    if (!origin || !button.hasPointerCapture(e.pointerId)) return;
+    if (!ghost && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) > 7) {
+      ghost = sprite(k);
+      ghost.id = 'preview';
+      document.body.append(ghost);
+    }
+    if (ghost) {
+      ghost.style.left = e.clientX + 'px';
+      ghost.style.top = e.clientY + 'px';
+    }
+  };
+  button.onlostpointercapture = () => {
+    origin = undefined;
+    ghost?.remove();
+    ghost = undefined;
+  };
+  button.onpointerup = (e) => {
+    if (!ghost || !button.hasPointerCapture(e.pointerId)) return;
+    const pt = local(e);
+    if (
+      !onSurface(0, pt) ||
+      mode !== 0 ||
+      finished ||
+      !manual ||
+      pointer !== undefined
+    )
+      return;
+    collage.begin(pt, { ...pt, k, r: 76, a: random(0.5) - 0.25 }, true);
+    collage.end();
+    foley.tap(false);
+    update();
+  };
+}
+const airborne = surface(512, 512);
+const flying = plane(stage, airborne, 1, 1, 116);
+let carried: Decal | undefined;
 const coatingTime = 8;
 function autoNail(t: number) {
   const brushTool = tools[2],
@@ -535,10 +636,43 @@ function autoNail(t: number) {
 let applied = 0;
 function update() {
   dirty = true;
+  if (mode === 0 && p !== palettes[collage.theme]) {
+    p = palettes[collage.theme];
+    frame.material.color.set(p[1]);
+    spriteCache.clear();
+    background();
+    controls();
+  }
+  flying.visible = false;
   if (manual) {
-    (el('undo') as HTMLButtonElement).disabled = !actions.length;
+    (el('undo') as HTMLButtonElement).disabled =
+      mode === 0 ? !collage.canUndo : !actions.length;
+    if (mode === 0) {
+      const selected = collage.current;
+      const show = Boolean(selected) || collage.canRedo || collage.canUndo;
+      el('case-tools').hidden = finished || !show;
+      el('hint').textContent = finished
+        ? '專屬手機殼完成！'
+        : '拖曳貼紙到手機殼，點選可調整';
+      edits.forEach(
+        (b) =>
+          (b.disabled =
+            !selected ||
+            collage.moving ||
+            (b.dataset.edit === 'raise' &&
+              collage.selected === collage.layers.length - 1) ||
+            (b.dataset.edit === 'smaller' && selected.r <= 40) ||
+            (b.dataset.edit === 'larger' && selected.r >= 190)),
+      );
+      (el('redo') as HTMLButtonElement).disabled =
+        !collage.canRedo || collage.moving;
+    }
     (el('finish') as HTMLButtonElement).disabled =
-      mode === 1 ? front < 1250 : !actions.length;
+      mode === 0
+        ? !collage.layers.length || collage.moving
+        : mode === 1
+          ? front < 1250
+          : !actions.length;
     if (mode === 1 && !finished)
       el('hint').textContent =
         '向下滑動排氣泡 · ' + Math.floor(front / 12.5) + '%';
@@ -552,7 +686,7 @@ function update() {
     const n = Math.min(total, Math.floor(t / interval + 1e-8)),
       f = t / interval - n;
     while (pieces.length > total - n) {
-      stamp(base, pieces.shift()!);
+      collage.layers.push(pieces.shift()!);
       foley.tap(false);
     }
     const d = pieces[0];
@@ -584,22 +718,20 @@ function update() {
   art.roundRect(0, 0, 600, 1200, 56);
   art.clip();
   art.drawImage(base.canvas, 0, 0);
+  if (mode === 0) drawCase(art);
   if (mode === 0 && pieces.length && !manual) {
     const d = pieces[0],
       lift = (1 - ((t / interval) % 1)) ** 3;
-    if (cached !== d) {
-      cached = d;
-      moving.clearRect(0, 0, 320, 320);
-      stamp(moving, { ...d, x: 160, y: 160 });
+    if (carried !== d) {
+      carried = d;
+      airborne.clearRect(0, 0, 512, 512);
+      airborne.drawImage(sprite(d.k), 0, 0);
+      flying.material.map!.needsUpdate = true;
     }
-    const size = 320 * (1 + 0.25 * lift);
-    art.drawImage(
-      moving.canvas,
-      d.x + lift * 360 - size / 2,
-      d.y - lift * 350 - size / 2,
-      size,
-      size,
-    );
+    flying.visible = true;
+    flying.position.set(d.x - 300 + lift * 360, 600 - d.y + lift * 350, 116);
+    flying.rotation.z = -d.a;
+    flying.scale.setScalar(((d.r * 512) / 184) * (1 + 0.25 * lift));
   }
   if (mode === 1) {
     art.save();
@@ -703,6 +835,14 @@ function local(e: PointerEvent): Point {
   return { x: v.x + 300, y: 600 - v.y };
 }
 function takeOver() {
+  if (mode === 0 && pieces.length && flying.visible) {
+    const d = pieces[0];
+    if (
+      Math.hypot(flying.position.x + 300 - d.x, 600 - flying.position.y - d.y) <
+      d.r
+    )
+      collage.layers.push(pieces.shift()!);
+  }
   manual = true;
   tools[0].visible = false;
   tools[2].rotation.z = 0;
@@ -737,6 +877,7 @@ function applyPoint(pt: Point) {
 canvas.onpointerdown = (e) => {
   if (document.body.classList.contains('clean')) {
     document.body.classList.remove('clean');
+    if (mode === 0) update();
     return;
   }
   if (finished || pointer !== undefined || e.button !== 0) return;
@@ -754,6 +895,22 @@ canvas.onpointerdown = (e) => {
   pointer = e.pointerId;
   canvas.setPointerCapture(pointer);
   drag = true;
+  if (mode === 0) {
+    collage.begin(
+      pt,
+      { ...pt, k: choice, r: 76, a: random(0.5) - 0.25 },
+      false,
+      local(e),
+    );
+    tools[0].position.set(
+      collage.current.x - 300,
+      600 - collage.current.y,
+      130,
+    );
+    tools[0].rotation.z = -0.66;
+    update();
+    return;
+  }
   const action: Action = {
     points: [],
     finish,
@@ -763,15 +920,19 @@ canvas.onpointerdown = (e) => {
   };
   actions.push(action);
   if (mode === 2 && finish === 'pearl') foley.tap(false);
-  if (mode === 0) {
-    action.decal = { ...pt, k: choice, r: 76, a: random(0.5) - 0.25 };
-    stamp(base, action.decal);
-    foley.tap(false);
-    tools[0].position.set(pt.x - 300, 600 - pt.y, 130);
-  }
   applyPoint(pt);
 };
 canvas.onpointermove = (e) => {
+  if (pointer === e.pointerId && mode === 0) {
+    collage.move(local(e));
+    tools[0].position.set(
+      collage.current.x - 300,
+      600 - collage.current.y,
+      130,
+    );
+    update();
+    return;
+  }
   if (
     pointer === e.pointerId &&
     mode !== 0 &&
@@ -785,10 +946,17 @@ canvas.onpointermove = (e) => {
     applyPoint(pt);
   }
 };
+canvas.onpointercancel = (e) => {
+  if (mode === 0 && pointer === e.pointerId) collage.end(true);
+};
 canvas.onlostpointercapture = (e) => {
   if (pointer !== e.pointerId) return;
   drag = false;
   pointer = undefined;
+  if (mode === 0 && collage.moving) {
+    collage.end();
+    foley.tap(false);
+  }
   if (mode === 1) {
     if (actions.at(-1)?.start === front) actions.pop();
     if (front >= 1250) {
@@ -800,6 +968,11 @@ canvas.onlostpointercapture = (e) => {
 };
 el('undo').onclick = () => {
   if (pointer !== undefined) return;
+  if (mode === 0) {
+    collage.undo();
+    update();
+    return;
+  }
   const action = actions.pop();
   if (!action) return;
   front = action.start;
@@ -827,8 +1000,7 @@ function replay() {
     base.fillRect(0, 0, 600, 1200);
   }
   for (const a of actions) {
-    if (a.decal) stamp(base, a.decal);
-    else if (mode === 2)
+    if (mode === 2)
       a.points.forEach((pt, i) =>
         decorate(base, a.points[i - 1] ?? pt, pt, a.color, a.finish),
       );
@@ -890,7 +1062,10 @@ el('play').onclick = () => {
 };
 el('hide').onclick = () => document.body.classList.add('clean');
 window.onkeydown = (e) => {
-  if (e.key.toLowerCase() === 'h') document.body.classList.toggle('clean');
+  if (e.key.toLowerCase() === 'h') {
+    document.body.classList.toggle('clean');
+    if (mode === 0) update();
+  }
 };
 if (new URLSearchParams(location.search).get('clean') === '1')
   document.body.classList.add('clean');
