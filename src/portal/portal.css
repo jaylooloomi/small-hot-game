@@ -167,6 +167,30 @@ button:focus-visible {
   animation: cat-blink 5s infinite;
 }
 
+.sky-lantern {
+  animation: lantern-float 7.5s ease-in-out infinite;
+}
+
+.sky-lantern-b {
+  animation-duration: 9.2s;
+  animation-delay: -2.4s;
+}
+
+.sky-lantern-c {
+  animation-duration: 8.4s;
+  animation-delay: -4.8s;
+}
+
+@keyframes lantern-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
 @keyframes cat-blink {
   0%,
   95%,
@@ -179,7 +203,8 @@ button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cat-eyes {
+  .cat-eyes,
+  .sky-lantern {
     animation: none;
   }
 }
@@ -614,7 +639,7 @@ button:focus-visible {
     padding: 24px 20px 0;
   }
   .site-bio {
-    font-size: 15.5px;
+    font-size: 14.5px;
   }
   .hero-art-wrap {
     margin-top: -6px;

@@ -557,7 +557,7 @@ class MrtDashApp {
   private async copyShare(): Promise<void> {
     const snap = this.sim.getSnapshot();
     const culprit = CROWD_SPECS[snap.culpritKind];
-    const text = `🚇【搶上捷運】我在早八尖峰硬撐了 ${snap.elapsed.toFixed(2)} 秒、閃過 ${snap.dodgedCount} 位人潮、一拳揍飛 ${snap.punchedCount} 人！稱號：「${snap.rank.title}」（最後${culprit.causeText}）來挑戰我👉 https://jaylooloomi.github.io/stream-playbox/games/mrt-dash/`;
+    const text = `🚇【搶上捷運】我在早八尖峰硬撐了 ${snap.elapsed.toFixed(2)} 秒、閃過 ${snap.dodgedCount} 位人潮、一拳揍飛 ${snap.punchedCount} 人！稱號：「${snap.rank.title}」（最後${culprit.causeText}）來挑戰我👉 https://jaylooloomi.github.io/vtuber-playbox/games/mrt-dash/`;
     try {
       await navigator.clipboard.writeText(text);
       this.showToast('已複製戰績文案！快貼給朋友挑戰');

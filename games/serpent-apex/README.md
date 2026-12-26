@@ -1,6 +1,6 @@
 # SERPENT//APEX — 雙人 3D 搶分貪食蛇
 
-線上試玩：https://jaylooloomi.github.io/stream-playbox/serpent-apex/
+線上試玩：https://jaylooloomi.github.io/vtuber-playbox/serpent-apex/
 
 由 OpenCode（Hy4.1 Flash）以 Three.js 製作。
 

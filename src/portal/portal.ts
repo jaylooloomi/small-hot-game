@@ -49,7 +49,7 @@ const PORTAL_COPY: Record<
   }
 > = {
   'zh-TW': {
-    siteTitle: '直播小遊戲',
+    siteTitle: '2am 直播小遊戲',
     bioLine1: '是一隻被禁止上桌的橘貓。',
     bioLine2: '專門做打開瀏覽器就能玩的爆笑小遊戲。',
     signLine1: '貓咪',
@@ -60,15 +60,15 @@ const PORTAL_COPY: Record<
     soonLead: '還在構想中的小遊戲題材，做好就會搬到上面開放試玩。',
     soonTag: '即將推出',
     bestLabel: (val) => `最高紀錄 ${val}`,
-    aboutTitle: '關於直播小遊戲',
+    aboutTitle: '關於 2am 直播小遊戲',
     aboutDesc:
       '不用安裝、點開就能跟觀眾一起笑場的小遊戲盒。每一款都盡量做到 3 秒看懂規則、1 分鐘分出勝負，之後還會繼續把腦洞做成新遊戲放進來。',
     githubLabel: 'GitHub 專案頁',
-    creditNote: '素材均為 CC0 公共領域與原創製作 · Stream Playbox',
+    creditNote: '素材均為 CC0 公共領域與原創製作 · 2am VTuber Playbox',
     closeLabel: '關閉',
   },
   en: {
-    siteTitle: 'Stream Playbox',
+    siteTitle: '2am Playbox',
     bioLine1: 'An orange cat banned from the desk.',
     bioLine2: 'Making tiny browser games you can play right away.',
     signLine1: 'NO CATS',
@@ -79,15 +79,15 @@ const PORTAL_COPY: Record<
     soonLead: 'Early concepts still in the oven—not playable just yet.',
     soonTag: 'Coming soon',
     bestLabel: (val) => `Best ${val}`,
-    aboutTitle: 'About Stream Playbox',
+    aboutTitle: 'About 2am Playbox',
     aboutDesc:
-      'A cozy box of instant 60-second browser games built for live streams and quick breaks. Easy to grasp in 3 seconds, funny even when you lose.',
+      'A cozy box of instant 60-second browser games built for 2am live streams and quick breaks. Easy to grasp in 3 seconds, funny even when you lose.',
     githubLabel: 'GitHub Repository',
-    creditNote: 'Built with CC0 public domain & original assets · Stream Playbox',
+    creditNote: 'Built with CC0 public domain & original assets · 2am VTuber Playbox',
     closeLabel: 'Close',
   },
   ja: {
-    siteTitle: '配信ミニゲーム',
+    siteTitle: '2am 配信ミニゲーム',
     bioLine1: '机に上がるのを禁止された茶トラ猫です。',
     bioLine2: 'すぐ遊べる小さなゲームを作っています。',
     signLine1: 'ネコ',
@@ -102,11 +102,11 @@ const PORTAL_COPY: Record<
     aboutDesc:
       'スマホでもパソコンでも、開いてすぐ遊べる小さなゲーム置き場です。配信の合間やちょっとした息抜きに、ぜひ遊んでみてください。',
     githubLabel: 'GitHubを見る',
-    creditNote: 'CC0素材・オリジナル制作 · Stream Playbox',
+    creditNote: 'CC0素材・オリジナル制作 · 2am VTuber Playbox',
     closeLabel: '閉じる',
   },
   ko: {
-    siteTitle: '라이브 미니게임',
+    siteTitle: '2am 라이브 미니게임',
     bioLine1: '책상 출입 금지당한 치즈태비 고양이입니다.',
     bioLine2: '브라우저로 바로 즐기는 작은 게임을 만들어요.',
     signLine1: '고양이',
@@ -117,11 +117,11 @@ const PORTAL_COPY: Record<
     soonLead: '아직 구상 중인 신작들입니다. 완성되면 위쪽 목록에 추가돼요.',
     soonTag: '출시 예정',
     bestLabel: (val) => `최고 기록 ${val}`,
-    aboutTitle: '라이브 미니게임 소개',
+    aboutTitle: '2am 라이브 미니게임 소개',
     aboutDesc:
       '설치 없이 링크만 열면 방송 시청자와 함께 웃고 즐길 수 있는 작은 게임 상자입니다. 3초 만에 규칙을 이해하고 1분 안에 승부가 나는 유쾌한 게임들을 계속 채워 나가고 있어요.',
     githubLabel: 'GitHub 저장소',
-    creditNote: 'CC0 퍼블릭 도메인 및 오리지널 제작 · Stream Playbox',
+    creditNote: 'CC0 퍼블릭 도메인 및 오리지널 제작 · 2am VTuber Playbox',
     closeLabel: '닫기',
   },
 };
@@ -171,34 +171,218 @@ function maybeRedirectLegacySkinParam(): boolean {
 }
 
 /**
- * Handcrafted kumao.app-inspired storybook hero:
- * - Full-bleed edge-to-edge layered dusk forest / cozy rooftop silhouettes (never clipped abruptly on 1920px+)
+ * Handcrafted kumao.app-inspired storybook hero with Taiwanese skyline silhouettes:
+ * - Full-bleed edge-to-edge layered mountain pines + iconic Taiwan landmarks (Taipei 101, Mazu with phoenix crown & tassels, swallowtail temple roofs, Kaohsiung 85 Tower, Eluanbi Lighthouse & glowing Pingxi sky lanterns)
  * - One continuous sweeping warm-cream cat silhouette rising big & cozy beside the title/bio
  * - Clean, iconic kawaii orange tabby face (soft tabby crown stripes, big blinking eyes, rosy cheeks, cream muzzle)
  * - Crooked wooden "貓咪 禁止上桌" sign nestled naturally in the left valley below the bio
  */
 function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
   return `
-    <!-- Full-bleed atmospheric layered silhouette spanning 100% viewport width -->
+    <!-- Full-bleed atmospheric layered Taiwan mountain & cultural skyline spanning 100% viewport width -->
     <svg class="hero-backdrop-svg" viewBox="0 0 1920 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <!-- Far soft layer: gentle pine silhouettes & distant dusk ridge -->
+      <defs>
+        <radialGradient id="tw-lantern-glow" cx="50%" cy="62%" r="60%">
+          <stop offset="0%" stop-color="#ffe7a8" stop-opacity="0.72"/>
+          <stop offset="65%" stop-color="#f2b866" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#f2b866" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="tw-beacon-l" x1="100%" y1="50%" x2="0%" y2="50%">
+          <stop offset="0%" stop-color="#fff0c2" stop-opacity="0.26"/>
+          <stop offset="100%" stop-color="#fff0c2" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="tw-beacon-r" x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stop-color="#fff0c2" stop-opacity="0.26"/>
+          <stop offset="100%" stop-color="#fff0c2" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+
+      <!-- Far soft layer: gentle Taiwanese mountain ridge & misty cypress silhouettes -->
       <g fill="#224e46" opacity="0.72">
-        <path d="M0 380 L0 210 L42 125 L84 210 L118 148 L156 218 L208 104 L262 218 L302 152 L346 220 L402 92 L460 220 L512 140 L566 226 L628 112 L686 226 L748 146 L802 224 L868 96 L928 224 L986 150 L1044 226 L1110 108 L1168 226 L1224 148 L1280 222 L1344 98 L1404 222 L1462 146 L1518 220 L1582 104 L1642 220 L1698 144 L1754 218 L1816 112 L1874 218 L1920 142 L1920 380 Z"/>
+        <path d="M0 380 L0 218 L48 148 L96 218 L150 158 L204 224 L262 128 L322 224 L378 156 L432 226 L496 118 L560 226 L620 148 L676 228 L742 120 L802 226 L864 152 L924 226 L990 112 L1052 226 L1116 150 L1176 228 L1242 122 L1302 226 L1364 152 L1422 224 L1488 124 L1548 224 L1608 150 L1666 222 L1730 120 L1790 222 L1852 148 L1920 218 L1920 380 Z"/>
       </g>
-      <!-- Mid deeper layer: richer rhythmic pines + subtle Taipei 101 silhouette on left -->
+
+      <!-- Pingxi Sky Lanterns (平溪天燈) gently drifting in the dusk sky -->
+      <g transform="translate(196 106)">
+        <g class="sky-lantern sky-lantern-a">
+          <ellipse cx="0" cy="4" rx="22" ry="22" fill="url(#tw-lantern-glow)"/>
+          <path d="M-8 -8 C-8 -16, 8 -16, 8 -8 L6 7 L-6 7 Z" fill="#e8c37a" opacity="0.34"/>
+          <ellipse cx="0" cy="6" rx="4.5" ry="2.2" fill="#ffe9b0" opacity="0.62"/>
+        </g>
+      </g>
+      <g transform="translate(372 114)">
+        <g class="sky-lantern sky-lantern-b">
+          <ellipse cx="0" cy="4" rx="26" ry="26" fill="url(#tw-lantern-glow)"/>
+          <path d="M-10 -9 C-10 -19, 10 -19, 10 -9 L7.5 8 L-7.5 8 Z" fill="#e8c37a" opacity="0.42"/>
+          <ellipse cx="0" cy="7" rx="5.5" ry="2.5" fill="#ffe9b0" opacity="0.72"/>
+        </g>
+      </g>
+      <g transform="translate(1322 112)">
+        <g class="sky-lantern sky-lantern-c">
+          <ellipse cx="0" cy="4" rx="24" ry="24" fill="url(#tw-lantern-glow)"/>
+          <path d="M-9 -8 C-9 -17, 9 -17, 9 -8 L6.8 7.5 L-6.8 7.5 Z" fill="#e8c37a" opacity="0.4"/>
+          <ellipse cx="0" cy="6.5" rx="5" ry="2.3" fill="#ffe9b0" opacity="0.68"/>
+        </g>
+      </g>
+      <g transform="translate(1576 96)">
+        <g class="sky-lantern sky-lantern-a">
+          <ellipse cx="0" cy="4" rx="25" ry="25" fill="url(#tw-lantern-glow)"/>
+          <path d="M-9.5 -8.5 C-9.5 -18, 9.5 -18, 9.5 -8.5 L7 8 L-7 8 Z" fill="#e8c37a" opacity="0.4"/>
+          <ellipse cx="0" cy="7" rx="5" ry="2.3" fill="#ffe9b0" opacity="0.7"/>
+        </g>
+      </g>
+      <g transform="translate(1788 128)">
+        <g class="sky-lantern sky-lantern-b">
+          <ellipse cx="0" cy="4" rx="20" ry="20" fill="url(#tw-lantern-glow)"/>
+          <path d="M-7.5 -7 C-7.5 -14.5, 7.5 -14.5, 7.5 -7 L5.5 6.5 L-5.5 6.5 Z" fill="#e8c37a" opacity="0.34"/>
+          <ellipse cx="0" cy="5.5" rx="4" ry="2" fill="#ffe9b0" opacity="0.6"/>
+        </g>
+      </g>
+
+      <!-- Mid deeper layer: iconic Taiwan cultural landmarks woven into dark mountain pines -->
       <g fill="#193d37">
-        <path d="M-20 380 L38 174 L96 380 Z"/>
-        <path d="M98 380 L166 138 L234 380 Z"/>
-        <path d="M236 380 L294 182 L352 380 Z"/>
-        <path d="M358 380 L428 130 L498 380 Z"/>
-        <path d="M510 380 L578 164 L646 380 Z"/>
-        <path d="M652 380 L718 142 L784 380 Z"/>
-        <path d="M1230 380 L1296 152 L1362 380 Z"/>
-        <path d="M1372 380 L1446 126 L1520 380 Z"/>
-        <path d="M1532 380 L1594 170 L1656 380 Z"/>
-        <path d="M1664 380 L1738 134 L1812 380 Z"/>
-        <path d="M1806 380 L1874 168 L1942 380 Z"/>
+        <!-- Flanking pines on far edges & inner valleys -->
+        <path d="M-24 380 L28 192 L80 380 Z"/>
+        <path d="M342 380 L398 178 L454 380 Z"/>
+        <path d="M590 380 L648 186 L706 380 Z"/>
+        <path d="M726 380 L786 154 L846 380 Z"/>
+        <path d="M1248 380 L1306 168 L1364 380 Z"/>
+        <path d="M1582 380 L1632 184 L1682 380 Z"/>
+        <path d="M1840 380 L1896 176 L1952 380 Z"/>
+
+        <!-- [Far-Left] 鵝鑾鼻燈塔 (Eluanbi Lighthouse) + soft dusk light beams -->
+        <g transform="translate(116 0)">
+          <polygon points="-10,188 -96,158 -96,214" fill="url(#tw-beacon-l)"/>
+          <polygon points="10,188 96,158 96,214" fill="url(#tw-beacon-r)"/>
+          <!-- Dome & lantern gallery -->
+          <path d="M-11 180 C-11 168, 11 168, 11 180 Z"/>
+          <rect x="-1.5" y="160" width="3" height="12" rx="1"/>
+          <rect x="-13" y="180" width="26" height="4" rx="1"/>
+          <rect x="-9" y="184" width="18" height="14"/>
+          <rect x="-6" y="186" width="12" height="10" fill="#ffe9ad" opacity="0.32"/>
+          <rect x="-15" y="198" width="30" height="5" rx="1.5"/>
+          <!-- Tapered lighthouse tower & walled base -->
+          <polygon points="-13,203 13,203 20,318 -20,318"/>
+          <rect x="-32" y="290" width="64" height="36" rx="2"/>
+        </g>
+
+        <!-- [Left-Mid] 台灣傳統媽祖廟燕尾屋脊 (Taiwanese Temple Swallowtail Roof) -->
+        <g transform="translate(268 0)">
+          <!-- Upper upturned swallowtail roof + central roof pearl -->
+          <circle cx="0" cy="204" r="4.5"/>
+          <path d="M-46 218 C-34 218, -22 214, -10 209 L10 209 C22 214, 34 218, 46 218 C52 218, 57 212, 60 204 C59 216, 52 225, 42 227 L48 240 L-48 240 L-42 227 C-52 225, -59 216, -60 204 C-57 212, -52 218, -46 218 Z"/>
+          <!-- Lower sweeping eaves -->
+          <path d="M-74 252 C-58 252, -46 247, -36 242 L36 242 C46 247, 58 252, 74 252 C82 252, 88 245, 92 236 C90 250, 82 260, 70 262 L76 272 L-76 272 L-70 262 C-82 260, -90 250, -92 236 C-88 245, -82 252, -74 252 Z"/>
+          <!-- Temple body & pillars -->
+          <rect x="-64" y="270" width="128" height="56"/>
+          <!-- Subtle hanging temple lanterns under eaves -->
+          <ellipse cx="-52" cy="278" rx="4.5" ry="6.5" fill="#f3c574" opacity="0.34"/>
+          <ellipse cx="52" cy="278" rx="4.5" ry="6.5" fill="#f3c574" opacity="0.34"/>
+        </g>
+
+        <!-- [Left-Inner — Visible on ALL screens] 媽祖娘娘剪影 (Mazu Goddess: Phoenix Crown, Tassels, Halo & Flowing Ribbons) -->
+        <g transform="translate(524 0)">
+          <!-- Soft sacred halo (圓光) behind Mazu's crown -->
+          <circle cx="0" cy="186" r="46" fill="#2d6d60" opacity="0.45"/>
+          <circle cx="0" cy="186" r="39" fill="none" stroke="#458e7e" stroke-width="2" opacity="0.42"/>
+          <!-- Celestial flowing ribbons (仙氣飄帶) drifting symmetrically -->
+          <path d="M-28 228 C-56 226, -74 246, -68 274 C-64 292, -50 302, -42 320 L-32 318 C-40 298, -54 288, -56 270 C-58 252, -46 240, -24 242 Z"/>
+          <path d="M28 228 C56 226, 74 246, 68 274 C64 292, 50 302, 42 320 L32 318 C40 298, 54 288, 56 270 C58 252, 46 240, 24 242 Z"/>
+          <!-- Imperial Phoenix Crown (鳳冠冕板 + 鳳翅) -->
+          <path d="M-36 155 L36 155 L32 162 L-32 162 Z"/>
+          <path d="M-24 155 C-22 146, -12 142, 0 140 C12 142, 22 146, 24 155 Z"/>
+          <circle cx="0" cy="139" r="4"/>
+          <!-- Ornate upturned phoenix crown wings -->
+          <path d="M-24 158 C-34 156, -42 149, -45 141 C-40 144, -34 147, -25 148 Z"/>
+          <path d="M24 158 C34 156, 42 149, 45 141 C40 144, 34 147, 25 148 Z"/>
+          <!-- Iconic Mazu beaded pearl fringes (冕旒垂珠) hanging from left & right of crown -->
+          <g stroke="#193d37" stroke-width="2.1" stroke-linecap="round">
+            <line x1="-32" y1="161" x2="-33" y2="191"/>
+            <line x1="-25" y1="161" x2="-25.5" y2="188"/>
+            <line x1="25" y1="161" x2="25.5" y2="188"/>
+            <line x1="32" y1="161" x2="33" y2="191"/>
+          </g>
+          <circle cx="-33" cy="193" r="2.4"/>
+          <circle cx="-25.5" cy="190" r="2.2"/>
+          <circle cx="25.5" cy="190" r="2.2"/>
+          <circle cx="33" cy="193" r="2.4"/>
+          <!-- Serene head, neck & majestic wide-sleeved imperial robe -->
+          <ellipse cx="0" cy="180" rx="16.5" ry="18.5"/>
+          <rect x="-8" y="194" width="16" height="12"/>
+          <path d="M-24 205 C-38 212, -46 232, -52 268 C-40 278, -32 280, -34 328 L34 328 C32 280, 40 278, 52 268 C46 232, 38 212, 24 205 Z"/>
+          <!-- Subtle ceremonial tablet (奏板/朝笏) highlight in clasped hands -->
+          <path d="M-5.5 216 L5.5 216 L4 248 L-4 248 Z" fill="#2c675b" opacity="0.65"/>
+          <path d="M-18 248 Q0 256 18 248" fill="none" stroke="#2c675b" stroke-width="2.4" opacity="0.58"/>
+          <!-- Lotus cloud pedestal -->
+          <path d="M-54 326 Q-32 308 -14 316 Q0 306 14 316 Q32 308 54 326 L58 342 L-58 342 Z"/>
+        </g>
+
+        <!-- [Right-Inner — Visible on ALL screens] 台北 101 (Taipei 101 — 8 stacked bamboo tiers + spire) -->
+        <g transform="translate(1396 0)">
+          <!-- Spire needle & upper pinnacle -->
+          <rect x="-1.6" y="48" width="3.2" height="44" rx="1.4"/>
+          <polygon points="-5,88 5,88 8,104 -8,104"/>
+          <polygon points="-13,104 13,104 11,114 -11,114"/>
+          <!-- 8 iconic flaring bamboo-box tiers (斗形竹節) -->
+          <polygon points="-20,114 20,114 14,132 -14,132"/>
+          <polygon points="-21.5,132 21.5,132 15.5,150 -15.5,150"/>
+          <polygon points="-23,150 23,150 17,168 -17,168"/>
+          <polygon points="-24.5,168 24.5,168 18.5,186 -18.5,186"/>
+          <polygon points="-26,186 26,186 20,204 -20,204"/>
+          <polygon points="-27.5,204 27.5,204 21.5,222 -21.5,222"/>
+          <polygon points="-29,222 29,222 23,240 -23,240"/>
+          <polygon points="-30.5,240 30.5,240 24.5,258 -24.5,258"/>
+          <!-- Iconic circular coin medallion motif & tapered base -->
+          <polygon points="-26,258 26,258 40,334 -40,334"/>
+          <circle cx="0" cy="264" r="6.5" fill="#2a6257" opacity="0.52"/>
+          <!-- Subtle dusk window lines across tiers for crisp architectural read -->
+          <g fill="#2b675b" opacity="0.44">
+            <rect x="-11" y="120" width="22" height="2.4" rx="1"/>
+            <rect x="-12" y="138" width="24" height="2.4" rx="1"/>
+            <rect x="-13" y="156" width="26" height="2.4" rx="1"/>
+            <rect x="-14" y="174" width="28" height="2.4" rx="1"/>
+            <rect x="-15" y="192" width="30" height="2.4" rx="1"/>
+            <rect x="-16" y="210" width="32" height="2.4" rx="1"/>
+            <rect x="-17" y="228" width="34" height="2.4" rx="1"/>
+            <rect x="-18" y="246" width="36" height="2.4" rx="1"/>
+          </g>
+        </g>
+
+        <!-- [Right-Mid — Visible on 1280px+] 台灣宮廟牌樓 / 燕尾亭 (Taiwanese Pavilion Swallowtail Eaves) -->
+        <g transform="translate(1522 0)">
+          <circle cx="0" cy="222" r="4"/>
+          <path d="M-36 234 C-26 234, -16 230, -8 226 L8 226 C16 230, 26 234, 36 234 C42 234, 46 229, 49 222 C48 232, 42 240, 34 242 L38 252 L-38 252 L-34 242 C-42 240, -48 232, -49 222 C-46 229, -42 234, -36 234 Z"/>
+          <path d="M-56 264 C-44 264, -34 260, -26 255 L26 255 C34 260, 44 264, 56 264 C62 264, 67 258, 70 250 C68 262, 62 270, 52 272 L56 280 L-56 280 L-52 272 C-62 270, -68 262, -70 250 C-67 258, -62 264, -56 264 Z"/>
+          <rect x="-46" y="278" width="92" height="48"/>
+          <ellipse cx="-38" cy="286" rx="4" ry="5.5" fill="#f3c574" opacity="0.32"/>
+          <ellipse cx="38" cy="286" rx="4" ry="5.5" fill="#f3c574" opacity="0.32"/>
+        </g>
+
+        <!-- [Far-Right — Wide monitors] 高雄 85 大樓 (Kaohsiung 85 Sky Tower — iconic "高" arch silhouette) -->
+        <g transform="translate(1692 0)">
+          <rect x="-1.5" y="108" width="3" height="32" rx="1"/>
+          <polygon points="-10,140 10,140 16,158 -16,158"/>
+          <rect x="-24" y="158" width="48" height="38" rx="1"/>
+          <!-- Characteristic "高" open twin-pillar arch -->
+          <path d="M-38 196 L38 196 L44 334 L16 334 L16 244 L-16 244 L-16 334 L-44 334 Z"/>
+          <!-- Subtle center tower bridge -->
+          <rect x="-16" y="196" width="32" height="16"/>
+        </g>
+
+        <!-- [Far-Right Edge] 美麗華摩天輪 (Miramar Ferris Wheel) -->
+        <g transform="translate(1816 0)">
+          <circle cx="0" cy="238" r="46" fill="none" stroke="#193d37" stroke-width="6"/>
+          <circle cx="0" cy="238" r="28" fill="none" stroke="#193d37" stroke-width="2.2"/>
+          <g stroke="#193d37" stroke-width="2">
+            <line x1="0" y1="192" x2="0" y2="284"/>
+            <line x1="-46" y1="238" x2="46" y2="238"/>
+            <line x1="-32.5" y1="205.5" x2="32.5" y2="270.5"/>
+            <line x1="-32.5" y1="270.5" x2="32.5" y2="205.5"/>
+          </g>
+          <path d="M-26 326 L0 238 L26 326" fill="none" stroke="#193d37" stroke-width="6.5" stroke-linejoin="round"/>
+        </g>
       </g>
+
       <!-- Dark forest floor ridge + seamless full-width warm-cream horizon skirt -->
       <path d="M0 302 Q480 282 960 296 T1920 300 L1920 380 L0 380 Z" fill="#14322d"/>
       <path d="M0 342 Q960 326 1920 342 L1920 380 L0 380 Z" fill="#f5e6c8"/>
@@ -348,7 +532,7 @@ class StreamPlayboxPortal {
 
   private render(): void {
     const t = PORTAL_COPY[this.locale];
-    document.title = `${t.siteTitle} — Stream Playbox`;
+    document.title = `${t.siteTitle} — VTuber Playbox`;
     document.documentElement.lang = this.locale === 'zh-TW' ? 'zh-Hant' : this.locale;
 
     const playable = PORTAL_GAMES.filter((g): g is PortalPlayableGame => g.status === 'playable');
@@ -405,7 +589,7 @@ class StreamPlayboxPortal {
           <h2 class="footer-title">${t.aboutTitle}</h2>
           <p class="footer-desc">${t.aboutDesc}</p>
           <div class="footer-links">
-            <a class="footer-btn" href="https://github.com/jaylooloomi/stream-playbox" target="_blank" rel="noopener">${t.githubLabel}</a>
+            <a class="footer-btn" href="https://github.com/jaylooloomi/vtuber-playbox" target="_blank" rel="noopener">${t.githubLabel}</a>
             <span class="footer-note">${t.creditNote}</span>
           </div>
         </div>
