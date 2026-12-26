@@ -1,47 +1,21 @@
 // Run against an isolated copy of the production build, with Playwright available to Node.
-const { chromium } = require('playwright');
+const { launch, serve, localURL } = require('./peach-browser.cjs');
 const { performance } = require('node:perf_hooks');
 const { setTimeout: wait } = require('node:timers/promises');
-const { readFile } = require('node:fs/promises');
 
 async function run() {
   const local = process.argv[2] === 'dist';
-  const url = local
-    ? 'http://localhost/games/peach-studio/?clean=1'
-    : process.argv[2];
+  const url = local ? localURL + '?clean=1' : process.argv[2];
   const minutes = Number(process.argv[3] ?? 30);
   if (!url || !(minutes > 0))
     throw new Error('Usage: node scripts/peach-soak.cjs URL [minutes]');
-  const browser = await chromium.launch({
-    executablePath: process.env.PEACH_CHROME || undefined,
-    args: process.env.PEACH_SOFTWARE ? ['--enable-unsafe-swiftshader'] : [],
-  });
+  const browser = await launch();
   const errors = [];
   try {
     const page = await browser.newPage({
       viewport: { width: 360, height: 640 },
     });
-    if (local) {
-      const html = await readFile('dist/games/peach-studio/index.html');
-      const files = new Map();
-      for (const match of html
-        .toString()
-        .matchAll(/"(\/assets\/[\w.-]+\.js)"/g)) {
-        files.set(match[1], await readFile('dist' + match[1]));
-      }
-      await page.route('**/*', (route) => {
-        const request = route.request().url();
-        if (request === url)
-          return route.fulfill({
-            contentType: 'text/html; charset=utf-8',
-            body: html,
-          });
-        const body = files.get(new URL(request).pathname);
-        return body
-          ? route.fulfill({ contentType: 'text/javascript', body })
-          : route.abort();
-      });
-    }
+    if (local) await serve(page);
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('crash', () => errors.push('Page crashed'));
     await page.goto(url);

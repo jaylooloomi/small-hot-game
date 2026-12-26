@@ -1,17 +1,14 @@
 ﻿// Isolated, seeded 24-frame probes for comparing two checkouts.
 // Run from the checkout root with Playwright available to Node.
-const { chromium } = require('playwright');
+const { launch, serve, localURL } = require('./peach-browser.cjs');
 const { mkdir } = require('node:fs/promises');
 const path = require('node:path');
 
 async function run() {
   const dir = process.argv[2];
   if (dir) await mkdir(dir, { recursive: true });
-  const url = 'http://localhost/games/peach-studio/?clean=1';
-  const browser = await chromium.launch({
-    executablePath: process.env.PEACH_CHROME || undefined,
-    args: process.env.PEACH_SOFTWARE ? ['--enable-unsafe-swiftshader'] : [],
-  });
+  const url = localURL + '?clean=1';
+  const browser = await launch();
   const errors = [];
   try {
     const page = await browser.newPage({
@@ -45,19 +42,7 @@ async function run() {
         Buffer.from(item.code || item.source),
       ]),
     );
-    const html = files.get('/games/peach-studio/index.html');
-    await page.route('**/*', (route) => {
-      const request = route.request().url();
-      if (request === url)
-        return route.fulfill({
-          contentType: 'text/html; charset=utf-8',
-          body: html,
-        });
-      const body = files.get(new URL(request).pathname);
-      return body
-        ? route.fulfill({ contentType: 'text/javascript', body })
-        : route.abort();
-    });
+    await serve(page, files);
     page.on('pageerror', (err) => errors.push(err.message));
     page.on('crash', () => errors.push('Page crashed'));
     await page.addInitScript(() => {

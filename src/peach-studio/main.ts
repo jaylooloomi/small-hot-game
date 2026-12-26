@@ -341,7 +341,9 @@ function resize() {
   });
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-  renderer.setSize(innerWidth, innerHeight);
+  // CSS follows the mobile viewport immediately, avoiding a stale landscape
+  // width feeding back into innerWidth after the phone returns to portrait.
+  renderer.setSize(innerWidth, innerHeight, false);
   uploadArtwork();
 }
 resize();
@@ -908,6 +910,17 @@ function reveal(dt: number) {
   });
 }
 const canvas = renderer.domElement;
+// A fast drag can start a browser fling and swallow the next toolbar tap.
+// Keep scrolling available outside the two direct-manipulation surfaces.
+for (const target of [canvas, el('tray')]) {
+  target.addEventListener(
+    'touchmove',
+    (event) => {
+      if (event.cancelable && (drag || mode === 0)) event.preventDefault();
+    },
+    { passive: false },
+  );
+}
 function local(e: PointerEvent): Point {
   const v = stage.worldToLocal(
     new T.Vector3(
