@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <pattern id="fiber" width="90" height="70" patternUnits="userSpaceOnUse">
+      <path d="M10 14 q8 -6 16 0 M52 46 q8 -6 16 0 M70 12 q6 -4 12 0" stroke="#a9803f" stroke-width="2" fill="none" opacity="0.35"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="#d9b98a"/>
+  <rect width="800" height="500" fill="url(#fiber)"/>
+  <!-- tag body (white with torn right edge) -->
+  <path d="M170 140 L520 140 L560 160 L540 190 L574 220 L536 250 L566 290 L530 320 L560 360 L170 360 Q130 360 130 320 L130 180 Q130 140 170 140 Z" fill="#fffdf6" stroke="#8c6a3a" stroke-width="4"/>
+  <!-- hole and string -->
+  <circle cx="176" cy="250" r="12" fill="#d9b98a" stroke="#8c6a3a" stroke-width="3"/>
+  <!-- perforation tear line -->
+  <line x1="520" y1="140" x2="560" y2="160" stroke="#c0392b" stroke-width="3" stroke-dasharray="6 6"/>
+  <!-- torn-off strip flying away -->
+  <g transform="translate(600 40) rotate(18)">
+    <path d="M0 0 L120 0 L110 60 L130 120 L0 120 Z" fill="#fffdf6" stroke="#8c6a3a" stroke-width="4"/>
+    <line x1="30" y1="36" x2="96" y2="36" stroke="#c0392b" stroke-width="5" stroke-linecap="round"/>
+    <line x1="30" y1="62" x2="84" y2="62" stroke="#c0392b" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <!-- price text -->
+  <text x="290" y="262" font-family="Arial, sans-serif" font-size="92" font-weight="900" fill="#c0392b">$0</text>
+  <text x="290" y="318" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#8c6a3a">-100%</text>
+  <!-- scissors-like scratch marks / residue -->
+  <g fill="none" stroke="#8c6a3a" stroke-width="4" stroke-linecap="round" opacity="0.5">
+    <path d="M540 420 q20 -18 40 0 t40 0"/>
+    <path d="M120 440 q14 -10 28 0 t28 0"/>
+  </g>
+  <circle cx="660" cy="420" r="18" fill="#ffffff" opacity="0.5"/>
+  <circle cx="660" cy="420" r="6" fill="#d9b98a"/>
+</svg>

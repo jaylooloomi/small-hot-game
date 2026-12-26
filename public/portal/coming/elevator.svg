@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a4252"/>
+      <stop offset="1" stop-color="#1b2029"/>
+    </linearGradient>
+    <pattern id="hazard" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+      <rect width="20" height="40" fill="#ffd166"/>
+      <rect x="20" width="20" height="40" fill="#1b2029"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <!-- elevator frame -->
+  <rect x="200" y="50" width="400" height="390" fill="#59616f"/>
+  <!-- doors closing: almost shut -->
+  <rect x="216" y="66" width="182" height="358" fill="#8c95a6"/>
+  <rect x="402" y="66" width="182" height="358" fill="#8c95a6"/>
+  <rect x="398" y="66" width="4" height="358" fill="#2b313c"/>
+  <rect x="256" y="120" width="40" height="250" fill="#a9b2c2" opacity="0.6"/>
+  <rect x="510" y="120" width="40" height="250" fill="#a9b2c2" opacity="0.6"/>
+  <!-- thin gap with light -->
+  <rect x="396" y="66" width="8" height="358" fill="#ffd166"/>
+  <!-- floor indicator -->
+  <rect x="330" y="18" width="140" height="28" rx="6" fill="#0c0f14"/>
+  <text x="400" y="39" text-anchor="middle" font-family="Arial, sans-serif" font-size="20" font-weight="700" fill="#39ff88">B1 ▼</text>
+  <!-- runner in motion lines on the left -->
+  <g transform="translate(90 300)">
+    <circle cx="0" cy="-70" r="20" fill="#f2b880"/>
+    <path d="M-16 -44 L14 -44 L18 14 L-12 14 Z" fill="#e63946"/>
+    <line x1="-14" y1="14" x2="-40" y2="56" stroke="#f2b880" stroke-width="12" stroke-linecap="round"/>
+    <line x1="14" y1="14" x2="48" y2="50" stroke="#f2b880" stroke-width="12" stroke-linecap="round"/>
+    <line x1="-4" y1="-26" x2="-46" y2="-8" stroke="#f2b880" stroke-width="10" stroke-linecap="round"/>
+    <line x1="-4" y1="-26" x2="30" y2="-36" stroke="#f2b880" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.5">
+    <line x1="40" y1="200" x2="110" y2="200"/><line x1="30" y1="240" x2="100" y2="240"/><line x1="46" y1="280" x2="110" y2="280"/>
+  </g>
+  <!-- hazard stripes -->
+  <rect x="0" y="446" width="800" height="54" fill="url(#hazard)"/>
+</svg>

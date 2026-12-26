@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="og" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22345e"/>
+      <stop offset="1" stop-color="#0d1426"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#og)"/>
+  <!-- office tower windows -->
+  <g fill="#ffd166" opacity="0.85">
+    <rect x="520" y="60" width="28" height="22" rx="3"/><rect x="560" y="60" width="28" height="22" rx="3" fill="#2b3b66"/>
+    <rect x="600" y="60" width="28" height="22" rx="3"/><rect x="640" y="60" width="28" height="22" rx="3"/>
+    <rect x="520" y="100" width="28" height="22" rx="3" fill="#2b3b66"/><rect x="560" y="100" width="28" height="22" rx="3"/>
+    <rect x="600" y="100" width="28" height="22" rx="3" fill="#2b3b66"/><rect x="640" y="100" width="28" height="22" rx="3"/>
+    <rect x="520" y="140" width="28" height="22" rx="3"/><rect x="560" y="140" width="28" height="22" rx="3"/>
+    <rect x="600" y="140" width="28" height="22" rx="3" fill="#2b3b66"/><rect x="640" y="140" width="28" height="22" rx="3"/>
+    <rect x="520" y="180" width="28" height="22" rx="3" fill="#2b3b66"/><rect x="560" y="180" width="28" height="22" rx="3" fill="#2b3b66"/>
+    <rect x="600" y="180" width="28" height="22" rx="3"/><rect x="640" y="180" width="28" height="22" rx="3" fill="#2b3b66"/>
+  </g>
+  <rect x="500" y="40" width="200" height="460" fill="none" stroke="#3a4d7d" stroke-width="2"/>
+  <!-- wall clock showing 17:59 -->
+  <circle cx="290" cy="230" r="150" fill="#f7efe0" stroke="#e7b860" stroke-width="14"/>
+  <g stroke="#3b3346" stroke-width="5" stroke-linecap="round">
+    <line x1="290" y1="92" x2="290" y2="108"/><line x1="428" y1="230" x2="412" y2="230"/>
+    <line x1="290" y1="368" x2="290" y2="352"/><line x1="152" y1="230" x2="168" y2="230"/>
+  </g>
+  <!-- hour hand near 6 (17:) and minute hand at 59 (near 12) -->
+  <line x1="290" y1="230" x2="290" y2="150" stroke="#3b3346" stroke-width="12" stroke-linecap="round" transform="rotate(150 290 230)"/>
+  <line x1="290" y1="230" x2="290" y2="112" stroke="#ef476f" stroke-width="7" stroke-linecap="round" transform="rotate(-6 290 230)"/>
+  <circle cx="290" cy="230" r="9" fill="#3b3346"/>
+  <!-- sneaking figure on the right heading to the EXIT -->
+  <g transform="translate(610 300)">
+    <circle cx="0" cy="-70" r="22" fill="#f2b880"/>
+    <path d="M-30 -46 Q0 -60 30 -46 L34 40 L-34 40 Z" fill="#3d5a80"/>
+    <rect x="-24" y="40" width="20" height="84" rx="8" fill="#20283d"/>
+    <rect x="4" y="40" width="20" height="84" rx="8" fill="#20283d"/>
+    <rect x="-52" y="-22" width="22" height="30" rx="4" fill="#c58b3e"/>
+  </g>
+  <!-- EXIT sign -->
+  <rect x="56" y="390" width="150" height="50" rx="8" fill="#1f8a5b"/>
+  <text x="131" y="424" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="#e9fff4">EXIT</text>
+  <!-- time chip -->
+  <rect x="48" y="44" width="150" height="44" rx="22" fill="#ffffff" opacity="0.12"/>
+  <text x="123" y="74" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" font-weight="700" fill="#ffd166">17:59</text>
+</svg>

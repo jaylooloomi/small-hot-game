@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd3e0"/>
+      <stop offset="1" stop-color="#eaf8f4"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="500" fill="url(#sky)"/>
+  <!-- layered hills -->
+  <path d="M0 330 Q140 260 300 320 T620 300 T800 310 L800 500 L0 500 Z" fill="#8fd1c4"/>
+  <path d="M0 390 Q200 330 380 388 T800 380 L800 500 L0 500 Z" fill="#4f9e97"/>
+  <path d="M0 440 Q260 410 520 445 T800 430 L800 500 L0 500 Z" fill="#2f7470"/>
+  <!-- sun -->
+  <circle cx="620" cy="110" r="46" fill="#ffe6a6"/>
+  <!-- progress ring 100% -->
+  <circle cx="190" cy="200" r="110" fill="none" stroke="#ffffff" stroke-width="16" opacity="0.6"/>
+  <circle cx="190" cy="200" r="110" fill="none" stroke="#ff7f6b" stroke-width="16" stroke-dasharray="691 691" transform="rotate(-90 190 200)"/>
+  <!-- up arrow (upload) -->
+  <g fill="#ffffff">
+    <rect x="182" y="170" width="16" height="66" rx="8"/>
+    <path d="M190 118 L226 166 L154 166 Z"/>
+  </g>
+  <text x="190" y="290" text-anchor="middle" font-family="Arial, sans-serif" font-size="30" font-weight="900" fill="#1d4f4b">100%</text>
+  <!-- phone with a single signal bar -->
+  <g transform="translate(470 60)">
+    <rect x="0" y="0" width="210" height="380" rx="30" fill="#1f3d3a"/>
+    <rect x="16" y="36" width="178" height="306" rx="10" fill="#f2fbf8"/>
+    <g fill="#c9e6df">
+      <rect x="34" y="210" width="20" height="22" rx="4"/><rect x="62" y="210" width="20" height="22" rx="4"/>
+      <rect x="90" y="210" width="20" height="22" rx="4"/><rect x="118" y="210" width="20" height="22" rx="4"/>
+    </g>
+    <!-- signal bars: only the first one lit -->
+    <g transform="translate(28 22)">
+      <rect x="0" y="12" width="8" height="8" rx="2" fill="#ff7f6b"/>
+      <rect x="12" y="8" width="8" height="12" rx="2" fill="#c9e6df"/>
+      <rect x="24" y="4" width="8" height="16" rx="2" fill="#c9e6df"/>
+      <rect x="36" y="0" width="8" height="20" rx="2" fill="#c9e6df"/>
+    </g>
+    <rect x="70" y="260" width="70" height="26" rx="13" fill="#ff7f6b"/>
+  </g>
+  <!-- lone signal wave -->
+  <g fill="none" stroke="#ff7f6b" stroke-width="6" stroke-linecap="round">
+    <path d="M430 190 A34 34 0 0 1 430 240"/>
+  </g>
+</svg>

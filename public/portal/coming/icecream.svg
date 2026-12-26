@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd6e0"/>
+      <stop offset="1" stop-color="#ffeccd"/>
+    </linearGradient>
+    <pattern id="dots" width="34" height="34" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r="2.2" fill="#ffffff" opacity="0.6"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#bg)"/>
+  <rect width="800" height="500" fill="url(#dots)"/>
+  <!-- sun -->
+  <circle cx="130" cy="120" r="58" fill="#ffd23f"/>
+  <g stroke="#ffd23f" stroke-width="10" stroke-linecap="round">
+    <line x1="130" y1="36" x2="130" y2="14"/><line x1="54" y1="120" x2="32" y2="120"/>
+    <line x1="72" y1="62" x2="56" y2="46"/><line x1="188" y1="62" x2="204" y2="46"/>
+  </g>
+  <!-- cone -->
+  <path d="M300 250 L500 250 L400 480 Z" fill="#e7a85a"/>
+  <g stroke="#c9843a" stroke-width="5" opacity="0.8">
+    <line x1="330" y1="270" x2="410" y2="400"/><line x1="370" y1="265" x2="440" y2="380"/>
+    <line x1="470" y1="270" x2="390" y2="400"/><line x1="430" y1="265" x2="360" y2="380"/>
+  </g>
+  <!-- melting scoop with drips -->
+  <path d="M276 262 C268 170 330 110 400 110 C470 110 532 170 524 262 Z" fill="#9ff0d0"/>
+  <path d="M276 262 C262 282 290 300 300 290 C312 280 318 330 332 326 C346 322 346 262 348 262 L276 262 Z" fill="#9ff0d0"/>
+  <path d="M452 262 C460 300 470 330 486 320 C500 312 506 282 524 262 Z" fill="#9ff0d0"/>
+  <path d="M400 110 C372 110 340 130 330 170 C356 150 380 150 396 160 C410 150 430 146 448 156 C440 130 420 110 400 110 Z" fill="#ffffff" opacity="0.55"/>
+  <!-- drips falling off -->
+  <path d="M330 326 L330 380 A8 8 0 0 0 346 380 L346 326 Z" fill="#9ff0d0"/>
+  <path d="M478 316 L478 360 A7 7 0 0 0 492 360 L492 316 Z" fill="#9ff0d0"/>
+  <ellipse cx="338" cy="396" rx="10" ry="13" fill="#9ff0d0"/>
+  <!-- cherry -->
+  <circle cx="400" cy="92" r="16" fill="#e63946"/>
+  <path d="M400 76 Q404 56 424 52" fill="none" stroke="#3a6b35" stroke-width="5" stroke-linecap="round"/>
+  <!-- puddle -->
+  <ellipse cx="400" cy="470" rx="170" ry="18" fill="#ffffff" opacity="0.55"/>
+</svg>
