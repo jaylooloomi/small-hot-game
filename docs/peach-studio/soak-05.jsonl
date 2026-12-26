@@ -1,0 +1,8 @@
+{"started":"2026-12-26T22:11:23.897Z","renderer":"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)","minutes":3}
+{"seconds":30,"modes":["點一下貼上貼紙","向下拖曳刮板，推走氣泡","拖曳筆刷，自由上色"],"lost":0,"frames":793,"fps":26.5,"p95ms":83,"heapMB":6,"nodes":157,"errors":[]}
+{"seconds":60,"modes":["點一下貼上貼紙","向下拖曳刮板，推走氣泡","拖曳筆刷，自由上色"],"lost":0,"frames":979,"fps":32.4,"p95ms":83,"heapMB":6,"nodes":155,"errors":[]}
+{"seconds":90,"modes":["點一下貼上貼紙","向下拖曳刮板，推走氣泡"],"lost":0,"frames":917,"fps":30.3,"p95ms":83,"heapMB":6,"nodes":154,"errors":[]}
+{"seconds":121,"modes":["拖曳筆刷，自由上色","點一下貼上貼紙","向下拖曳刮板，推走氣泡"],"lost":0,"frames":992,"fps":33.1,"p95ms":100,"heapMB":6,"nodes":179,"errors":[]}
+{"seconds":151,"modes":["拖曳筆刷，自由上色","點一下貼上貼紙"],"lost":0,"frames":741,"fps":24.6,"p95ms":117,"heapMB":6,"nodes":166,"errors":[]}
+{"seconds":180,"modes":["向下拖曳刮板，推走氣泡","拖曳筆刷，自由上色"],"lost":0,"frames":805,"fps":27.3,"p95ms":83,"heapMB":6,"nodes":166,"errors":[]}
+{"finished":"2026-12-26T22:14:23.913Z","transitions":15}
