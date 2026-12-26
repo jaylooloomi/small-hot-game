@@ -5,6 +5,7 @@
 > - 🐾 **喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/vtuber-playbox/games/pawty-crasher/
 > - 🐍 **SERPENT//APEX 雙人／人機 3D 搶分貪食蛇**：https://jaylooloomi.github.io/vtuber-playbox/serpent-apex/
 > - 🍪 **上課偷吃零食（Snack Sneak）**：https://jaylooloomi.github.io/vtuber-playbox/games/snack-sneak/
+> - 🌀 **陀螺擂台（Last Top Spinning）3D 陀螺對戰**：https://jaylooloomi.github.io/vtuber-playbox/games/spin-arena/
 > - 🧰 **2am VTuber 直播配件庫**：https://github.com/jaylooloomi/vtuber-kit
 
 採用 **Vite 多頁（MPA）獨立打包架構** 的免費網頁小遊戲大廳（首頁零 Three.js 秒開，各遊戲擁有獨立 URL、獨立 OG 分享圖與自由技術棧，可隨時擴充全新玩法作品）：
@@ -35,6 +36,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
+- **試玩陀螺擂台**：打開 `/games/spin-arena/`（單人、同機雙人；`?demo=1` 為無人值守展示；[規格](docs/game-spec-spin-arena.md)）
 
 ## 程式與資產結構
 
