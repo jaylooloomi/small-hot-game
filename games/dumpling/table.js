@@ -1,3 +1,9 @@
+import { renderer, showFallback } from "./boot.js";
+import {
+  displaySettings,
+  adaptiveQuality,
+  trayIndices,
+} from "./performance.js";
 import {
   readStamps,
   stampKey,
@@ -15,17 +21,28 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { judge, cursor } from "./timing.js";
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 0.1, 80);
-const renderer = new T.WebGLRenderer({ antialias: true });
 document.body.append(renderer.domElement);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
+const quality = adaptiveQuality(
+  new URLSearchParams(location.search).get("quality"),
+);
+function settings() {
+  return displaySettings(
+    quality.tier,
+    innerWidth,
+    innerHeight,
+    devicePixelRatio,
+  );
+}
 function resize() {
+  quality.reset();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   const d = Math.max(13, 11.8 / camera.aspect);
   camera.position.set(0, d * 0.84, d * 0.54);
   camera.lookAt(0, 0.45, -0.55);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+  renderer.setPixelRatio(settings().ratio);
   renderer.setSize(innerWidth, innerHeight);
   renderer.render(scene, camera);
 }
@@ -39,7 +56,7 @@ const sun = new T.DirectionalLight(0xffedd5, 2.03);
 sun.position.set(-5, 9, -4);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -8 });
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.setScalar(settings().shadow);
 sun.shadow.normalBias = 0.014;
 scene.add(sun);
 const { sin, cos, PI, random: R } = Math;
@@ -133,15 +150,18 @@ function dish(x, z, r) {
 }
 const bowl = dish(-5.65, 0.25, 1.95),
   stack = dish(5.65, 0.25, 1.88);
+const wrappers = new T.InstancedMesh(
+  new T.CylinderGeometry(1.48, 1.49, 0.047, 80),
+  new T.MeshStandardMaterial({ color: ivory }),
+  15,
+);
+wrappers.castShadow = wrappers.receiveShadow = true;
 for (let i = 0; i < 15; i++)
-  mesh(
-    stack,
-    new T.CylinderGeometry(1.48, 1.49, 0.047, 80),
-    ivory,
-    R() * 0.08,
-    0.65 + i * 0.052,
-    R() * 0.08,
+  wrappers.setMatrixAt(
+    i,
+    new T.Matrix4().makeTranslation(R() * 0.08, 0.65 + i * 0.052, R() * 0.08),
   );
+stack.add(wrappers);
 const recipes = [
   ["韭菜鮮肉", ivory, 0xa9543d],
   ["菠菜鮮蝦", 0xb5d580, 0xff8654],
@@ -154,7 +174,7 @@ const baseFilling = oval(bowl, ivory, 0, 0.635, 0, 1.61, 0.96, 1.61);
 const ingredients = filling(bowl, 1650, 1.62);
 ingredients.position.y = 0.59;
 const flour = new T.InstancedMesh(
-  new T.IcosahedronGeometry(0.009),
+  new T.PlaneGeometry(0.014, 0.014).rotateX(-PI / 2),
   new T.MeshBasicMaterial({ color: ivory, transparent: true, opacity: 0.53 }),
   2200,
 );
@@ -295,6 +315,7 @@ function wrapper(parent) {
   if (parent === tray) sheet.userData.shadow = contact(sheet);
   return sheet;
 }
+const coarseTray = new T.Uint16BufferAttribute(trayIndices(N, M), 1);
 const activePattern = createPattern(),
   trayPattern = createPattern();
 function fold(m, s, f) {
@@ -309,12 +330,33 @@ function fold(m, s, f) {
     shape(pattern, s);
   deform(pattern, pos.array, f);
   pos.needsUpdate = true;
+  // Normals are also used by the high-detail result plate after a quality switch.
+  const coarse = g.index === coarseTray;
+  if (coarse) g.setIndex(fullIndices[slots.indexOf(m)]);
   g.computeVertexNormals();
+  if (coarse) g.setIndex(coarseTray);
   g.computeBoundingSphere();
   updateEdge(m, f);
 }
 const skin = wrapper(work),
   slots = Array.from({ length: 8 }, () => wrapper(tray));
+const fullIndices = slots.map((slot) => slot.geometry.index);
+function applyQuality() {
+  const tier = quality.tier;
+  const { shadow, ratio } = settings();
+  if (sun.shadow.mapSize.x !== shadow) {
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    sun.shadow.mapSize.setScalar(shadow);
+  }
+  if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+  slots.forEach((item, i) => {
+    item.geometry.setIndex(tier === 0 ? fullIndices[i] : coarseTray);
+    item.userData.lip.castShadow = tier === 0;
+  });
+  ingredients.userData.setDetail(tier);
+}
+applyQuality();
 function sample(i) {
   return {
     round: R() < 0.48,
@@ -775,7 +817,15 @@ canvas.onclick = (e) => {
   if (hit) choose(servings.indexOf(hit.object));
 };
 canvas.onpointerdown = (e) => {
-  if (!run?.waiting || gesture || !e.isPrimary || e.button !== 0) return;
+  if (
+    lost ||
+    document.hidden ||
+    !run?.waiting ||
+    gesture ||
+    !e.isPrimary ||
+    e.button !== 0
+  )
+    return;
   e.preventDefault();
   if (run.stage === 0) return tap();
   canvas.setPointerCapture(e.pointerId);
@@ -793,6 +843,7 @@ function resetGesture() {
   gesture = null;
   $("tap").disabled = false;
   $("instruction").textContent = instructions[run.stage];
+  if (lost) return;
   frame(time);
   renderer.render(scene, camera);
 }
@@ -814,6 +865,7 @@ canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
 };
 window.addEventListener("blur", resetGesture);
 function tap(byGesture = false) {
+  if (lost || document.hidden) return;
   if (!run) return;
   if (run.done) return start(run.code);
   if (!run.waiting || gesture) return;
@@ -890,11 +942,46 @@ $("exit").onclick = () => {
 };
 begin();
 const clock = new T.Clock();
+let lost = false,
+  wasRendered = false,
+  recovery;
+function restartClock() {
+  clock.start();
+  wasRendered = false;
+  quality.reset();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) resetGesture();
+  restartClock();
+});
+canvas.addEventListener("webglcontextlost", (e) => {
+  e.preventDefault();
+  lost = true;
+  $("graphics").hidden = false;
+  $("graphics").querySelector("span").textContent = "正在恢復 3D 場景…";
+  $("graphics").querySelector("div").hidden = true;
+  recovery = setTimeout(showFallback, 8000);
+  resetGesture();
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  clearTimeout(recovery);
+  lost = false;
+  if (!run?.done) frame(time);
+  restartClock();
+  resize();
+  $("graphics").hidden = true;
+});
+
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.08);
-  if (paused || $("album").open) return;
+  const elapsed = clock.getDelta();
+  const dt = Math.min(elapsed, 0.08);
+  const active = wasRendered;
+  wasRendered = false;
+  if (lost || document.hidden || paused || $("album").open) return;
+  const changed = active && quality.sample(elapsed);
+  if (changed) applyQuality();
   if (run?.done) {
-    if (run.reveal < 1) {
+    if (changed || run.reveal < 1) {
       reveal(dt);
       renderer.render(scene, camera);
     }
@@ -911,11 +998,15 @@ renderer.setAnimationLoop(() => {
   }
   if (gesture) {
     const preview = previewTime(run.stage, run.position);
+    wasRendered = true;
     frame(preview);
     renderer.render(scene, camera);
     return;
   }
-  if (holding) return;
+  if (holding) {
+    if (changed) renderer.render(scene, camera);
+    return;
+  }
   if (run && !run.done && time >= 0.98 && run.piece === 4) {
     time = 0.98;
     finish();
@@ -934,6 +1025,7 @@ renderer.setAnimationLoop(() => {
       $("tap").textContent = "取皮中…";
     }
   }
+  wasRendered = true;
   if (!run?.done) frame(time);
   renderer.render(scene, camera);
 });
@@ -951,7 +1043,7 @@ ondblclick = (e) => {
   if (!run && e.target === renderer.domElement) toggle();
 };
 onkeydown = (e) => {
-  if ($("album").open) return;
+  if (lost || $("album").open) return;
   if (run) {
     if (
       e.code === "Space" &&

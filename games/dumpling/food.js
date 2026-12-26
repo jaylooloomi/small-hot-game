@@ -79,6 +79,17 @@ export function filling(parent, n, r) {
     0.36,
   );
   const shrimp = pieces(group, new T.SphereGeometry(1, 16, 10), 7, 0.3);
+  const detailedCuts = cuts.geometry;
+  let smallCuts, smallMince;
+  group.userData.setDetail = (tier) => {
+    if (tier > 0) {
+      smallCuts ??= new T.BoxGeometry(1.72, 1.72, 1.72);
+      smallMince ??= new T.IcosahedronGeometry(1, 0);
+    }
+    cuts.geometry = tier ? smallCuts : detailedCuts;
+    mince.geometry = tier ? smallMince : g;
+    cuts.castShadow = mince.castShadow = tier === 0;
+  };
   const o = new T.Object3D(),
     color = new T.Color();
   function add(batch, tint, brightness = 1) {

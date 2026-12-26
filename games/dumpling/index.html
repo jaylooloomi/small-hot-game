@@ -4,6 +4,10 @@
     name="viewport"
     content="width=device-width,initial-scale=1"
   />
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect rx='12' width='64' height='64' fill='%23ad391b'/%3E%3Ctext x='6' y='49' font-size='46'%3E🥟%3C/text%3E%3C/svg%3E"
+  />
   <title>日日餃子｜手作食堂</title>
   <style>
     body {
@@ -531,7 +535,27 @@
         font-size: 12px;
       }
     }
+    #graphics:not([hidden]) {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+      z-index: 10;
+      background: #311b10f5;
+    }
+    #graphics a {
+      color: #ffda88;
+      margin: 10px;
+    }
   </style>
+  <div id="graphics" role="status" hidden>
+    <span></span>
+    <div hidden><a id="preview">觀看 11 秒預覽</a><a href="">重新載入</a></div>
+  </div>
   <header>
     <b>手作</b>
     <div>
@@ -586,5 +610,5 @@
       ><button id="retry">同題再挑戰</button>
     </div>
   </section>
-  <script type="module" src="./table.js"></script>
+  <script type="module" src="./boot.js"></script>
 </html>
