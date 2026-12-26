@@ -7,11 +7,11 @@ export const palettes = [
   ['#addbea', '#407fc5', '#ff9772', '#184875', '#fffad8'],
   ['#ffd9a2', '#dc7944', '#ffbd43', '#984031', '#fff9ed'],
 ];
-export function surface(w: number, h: number) {
+export function surface(w: number, h: number, readback = false) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  return canvas.getContext('2d')!;
+  return canvas.getContext('2d', { willReadFrequently: readback })!;
 }
 type Brush = CanvasRenderingContext2D;
 export function dot(c: Brush, x: number, y: number, r: number, color: string) {

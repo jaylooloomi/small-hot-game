@@ -1,4 +1,5 @@
 import { Collage, type Decal, type Edit } from './collage';
+import { Workbench } from './workbench';
 import {
   manicure,
   decorate,
@@ -26,12 +27,21 @@ document.body.prepend(renderer.domElement);
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 5000);
 camera.position.z = 3000;
-scene.environment = new T.PMREMGenerator(renderer).fromScene(
-  new RoomEnvironment(),
-).texture;
+function roomLighting() {
+  const generator = new T.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const target = generator.fromScene(room);
+  room.dispose();
+  generator.dispose();
+  return target;
+}
+let lighting = roomLighting();
+scene.environment = lighting.texture;
 const sun = new T.DirectionalLight(0xfff6eb, 1.6);
 sun.position.set(-4, 6, 9);
 scene.add(sun);
+sun.layers.enable(1);
+const workbench = new Workbench(renderer, scene, camera);
 const desk = surface(512, 512);
 desk.fillStyle = '#eed4c9';
 desk.fillRect(0, 0, 512, 512);
@@ -160,9 +170,28 @@ shadow.beginPath();
 shadow.roundRect(120, 120, 660, 1260, 70);
 shadow.fill();
 plane(phone, shadow, 900, 1500, -150);
-const art = surface(600, 1200),
-  base = surface(600, 1200);
+const art = surface(600, 1200, true),
+  base = surface(600, 1200, true);
 const sheet = plane(stage, art, 600, 1200, 1);
+const artwork = sheet.material.map!;
+const reduced = surface(300, 600, true);
+artwork.generateMipmaps = false;
+artwork.minFilter = T.LinearFilter;
+// Keep the editable source at full resolution. Match the upload to the
+// projected footprint at low pixel densities instead of generating mipmaps.
+function uploadArtwork() {
+  const small = (renderer.domElement.height / span) * 600 <= 250;
+  const source = small ? reduced.canvas : art.canvas;
+  if (artwork.image !== source) {
+    artwork.dispose();
+    artwork.image = source;
+  }
+  if (small) {
+    reduced.globalCompositeOperation = 'copy';
+    reduced.drawImage(art.canvas, 0, 0, 300, 600);
+  }
+  artwork.needsUpdate = true;
+}
 const hand = manicure(stage, sheet.material.map!);
 const reflection = sheen();
 let finish: Finish = 'gel';
@@ -232,6 +261,22 @@ for (const s of [-1, 1]) {
   print.rotation.z = -0.27;
 }
 let dirty = true;
+let contextLost = false;
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  contextLost = true;
+  // Release listeners tied to the original context before Three replaces it.
+  workbench.release();
+  artwork.dispose();
+  lighting.dispose();
+});
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  lighting = roomLighting();
+  scene.environment = lighting.texture;
+  artwork.needsUpdate = true;
+  contextLost = false;
+  workbench.invalidate();
+  dirty = true;
+});
 let span = 0,
   center = 0.48;
 let manual = false,
@@ -276,6 +321,7 @@ let pointer: number | undefined;
 
 function resize() {
   dirty = true;
+  workbench.invalidate();
   const landscape = innerHeight <= 510 && innerWidth > innerHeight;
   const top = landscape ? 8 : 78,
     bottom = landscape ? 8 : manual && !finished && mode !== 1 ? 174 : 112;
@@ -295,6 +341,7 @@ function resize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.setSize(innerWidth, innerHeight);
+  uploadArtwork();
 }
 resize();
 window.onresize = resize;
@@ -349,6 +396,7 @@ function sprite(kind: number) {
 }
 function drawCase(c: CanvasRenderingContext2D) {
   for (const d of collage.layers) {
+    if (collage.moving && d === collage.current) continue;
     const size = (d.r * 512) / 184;
     c.save();
     c.translate(d.x, d.y);
@@ -357,7 +405,12 @@ function drawCase(c: CanvasRenderingContext2D) {
     c.restore();
   }
   const d = collage.current;
-  if (!finished && d && !document.body.classList.contains('clean')) {
+  if (
+    !finished &&
+    !collage.moving &&
+    d &&
+    !document.body.classList.contains('clean')
+  ) {
     c.save();
     c.strokeStyle = '#96384a';
     c.lineWidth = 4;
@@ -397,6 +450,7 @@ el('theme').onclick = () => {
 function reset() {
   collage = new Collage();
   spriteCache.clear();
+  carried = undefined;
 
   time = front = lastFront = tilt = remaining = 0;
   sweepPhase = random(Math.PI * 2);
@@ -408,12 +462,14 @@ function reset() {
   tools[2].scale.x = 1;
   tools[2].rotation.z = 0;
   applied = 0;
+  painted = 0;
   drag = false;
   p = pick(palettes.filter((v) => v !== p));
   frame.material.color.set(mode === 1 ? '#393548' : p[1]);
   brush.material.color.set(p[1]);
   stage.rotation.z = (Math.random() - 0.5) * 0.22;
   phone.visible = sheet.visible = mode !== 2;
+  sheet.layers.set(mode === 0 ? 0 : 1);
   hand.visible = mode === 2;
   lenses.visible = mode === 0;
   tools.forEach((t) => (t.visible = false));
@@ -564,11 +620,33 @@ function bindSticker(button: HTMLButtonElement, k: number) {
 const airborne = surface(512, 512);
 const flying = plane(stage, airborne, 1, 1, 116);
 let carried: Decal | undefined;
+function carry(d: Decal, lift: number) {
+  flying.visible = true;
+  flying.position.set(d.x - 300 + lift * 360, 600 - d.y + lift * 350, 116);
+  flying.rotation.z = -d.a;
+  flying.scale.setScalar(((d.r * 512) / 184) * (1 + 0.25 * lift));
+  if (carried?.k !== d.k) {
+    airborne.clearRect(0, 0, 512, 512);
+    airborne.drawImage(sprite(d.k), 0, 0);
+    flying.material.map!.needsUpdate = true;
+  }
+  carried = d;
+}
 const coatingTime = 8;
+let painted = 0;
+function coverColumn(pass: number, y: number) {
+  base.fillStyle = lacquer;
+  base.beginPath();
+  base.roundRect(64 + pass * 118 - 74, y - 25, 148, 1140 - y, 36);
+  base.fill();
+}
 function autoNail(t: number) {
   const brushTool = tools[2],
     tweezers = tools[0];
   tweezers.visible = false;
+  // Complete any stroke whose lift-off fell between animation frames.
+  while (painted < Math.min(5, Math.floor(t / 1.6)))
+    coverColumn(painted++, 130);
   if (t < coatingTime) {
     const pass = Math.floor(t / 1.6);
     const phase = t / 1.6 - pass;
@@ -578,10 +656,7 @@ function autoNail(t: number) {
     const x = 64 + pass * 118,
       y = 1070 - ease * 940;
     if (phase < 0.8) foley.rub(10, true);
-    base.fillStyle = lacquer;
-    base.beginPath();
-    base.roundRect(x - 74, y - 25, 148, 1140 - y, 36);
-    base.fill();
+    coverColumn(pass, y);
     brushTool.rotation.z = Math.PI - 0.24;
     brushTool.position.set(
       x - 300 + 118 * lift,
@@ -640,6 +715,7 @@ function update() {
     p = palettes[collage.theme];
     frame.material.color.set(p[1]);
     spriteCache.clear();
+    carried = undefined;
     background();
     controls();
   }
@@ -712,26 +788,25 @@ function update() {
   } else {
     if (!manual) autoNail(t);
   }
+  if (mode === 0 && collage.moving) {
+    carry(collage.current, 0);
+    flying.scale.multiplyScalar(1.08);
+  } else if (mode === 0 && pieces.length && !manual) {
+    const d = pieces[0],
+      lift = (1 - ((t / interval) % 1)) ** 3;
+    const unchanged = carried === d;
+    carry(d, lift);
+    if (unchanged) return;
+  }
   art.clearRect(0, 0, 600, 1200);
   art.save();
   art.beginPath();
   art.roundRect(0, 0, 600, 1200, 56);
   art.clip();
   art.drawImage(base.canvas, 0, 0);
-  if (mode === 0) drawCase(art);
-  if (mode === 0 && pieces.length && !manual) {
-    const d = pieces[0],
-      lift = (1 - ((t / interval) % 1)) ** 3;
-    if (carried !== d) {
-      carried = d;
-      airborne.clearRect(0, 0, 512, 512);
-      airborne.drawImage(sprite(d.k), 0, 0);
-      flying.material.map!.needsUpdate = true;
-    }
-    flying.visible = true;
-    flying.position.set(d.x - 300 + lift * 360, 600 - d.y + lift * 350, 116);
-    flying.rotation.z = -d.a;
-    flying.scale.setScalar(((d.r * 512) / 184) * (1 + 0.25 * lift));
+  if (mode === 0) {
+    drawCase(art);
+    workbench.invalidate();
   }
   if (mode === 1) {
     art.save();
@@ -787,7 +862,7 @@ function update() {
   }
   if (mode === 2) art.drawImage(reflection, 0, 0);
   art.restore();
-  sheet.material.map!.needsUpdate = true;
+  uploadArtwork();
 }
 
 // Render glints in front of the curved nail and glass without re-uploading the artwork.
@@ -805,6 +880,9 @@ glint.fill(
 const stars = Array.from({ length: 7 }, () =>
   plane(stage, glint, 138, 138, 210),
 );
+for (const object of [...tools, flying, ...stars]) {
+  object.traverse((child) => child.layers.set(1));
+}
 let elapsed = 0;
 function reveal(dt: number) {
   const complete = finished || (!manual && time >= duration);
@@ -925,12 +1003,13 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   if (pointer === e.pointerId && mode === 0) {
     collage.move(local(e));
+    flying.position.set(collage.current.x - 300, 600 - collage.current.y, 116);
     tools[0].position.set(
       collage.current.x - 300,
       600 - collage.current.y,
       130,
     );
-    update();
+    dirty = true;
     return;
   }
   if (
@@ -1020,7 +1099,7 @@ el('finish').onclick = () => {
 };
 el('save').onclick = () => {
   stars.forEach((s) => (s.visible = false));
-  renderer.render(scene, camera);
+  workbench.render();
   const a = document.createElement('a');
   a.download = 'Peach-Studio-' + Date.now() + '.png';
   a.href = canvas.toDataURL();
@@ -1072,15 +1151,21 @@ if (new URLSearchParams(location.search).get('clean') === '1')
 reset();
 update();
 let last = performance.now();
+document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+  if (!document.hidden) dirty = true;
+});
 renderer.setAnimationLoop((now) => {
+  if (document.hidden || contextLost) return;
+  const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
   if (!manual && !paused && !drag) {
-    time += Math.max(0, Math.min(0.1, (now - last) / 1000)) * speed;
+    const previous = time;
+    time += dt * speed;
     if (time > duration + 2.8) next();
-    else if (time <= duration + 0.21) update();
+    else if (previous < duration) update();
   }
-  reveal(Math.max(0, Math.min(0.1, (now - last) / 1000)));
+  reveal(Math.min(0.1, dt));
   last = now;
-  if ((!manual && !paused) || (elapsed > 0 && elapsed < 1.5) || dirty)
-    renderer.render(scene, camera);
+  if ((elapsed > 0 && elapsed < 1.5) || dirty) workbench.render();
   dirty = false;
 });

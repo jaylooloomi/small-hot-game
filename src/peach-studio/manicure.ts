@@ -105,6 +105,7 @@ export function manicure(stage: T.Group, map: T.Texture) {
     }),
   );
   const hand = new T.Group();
+  lacquer.layers.set(1);
   hand.add(finger, lacquer);
   stage.add(hand);
   return hand;
