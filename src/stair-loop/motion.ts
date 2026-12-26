@@ -3,15 +3,34 @@ export function smooth(t: number) {
   const x = clamp(t);
   return x * x * (3 - 2 * x);
 }
+// Keep both endpoints fixed. Even opposite offsets leave at least 1.12
+// steps of phase separation in a full queue.
+export function travelTime(
+  phase: number,
+  seed: number,
+  variation: number,
+  id: number,
+  count: number,
+) {
+  const envelope = variation * Math.sin((Math.PI * phase) / 10);
+  if (phase >= 10) return phase + 0.14 * envelope * Math.sin(seed);
+  const room = Math.min(0.42, (20 / count - 1.12) / 2);
+  const rhythm = (id % 2 ? -0.55 : 0.55) + 0.45 * Math.sin(seed + phase * 0.65);
+  return phase + room * envelope * rhythm;
+}
+
 export function climb(t: number, seed: number, variation: number) {
   const step = Math.floor(t);
   const f = t - step;
   // Hold the feet through compression. Let the toes clear the riser
   // before the body crosses the front edge.
-  const flight = clamp((f - 0.14) / 0.86);
+  const planted = 0.24;
+  const flight = clamp((f - planted) / (1 - planted));
   const swing = 4 * flight * (1 - flight);
   const side = step % 2 === 0 ? 1 : -1;
-  const squash = f < 0.14 ? Math.sin((Math.PI * f) / 0.14) ** 2 : 0;
+  const squash = f < planted ? Math.sin((Math.PI * f) / planted) ** 2 : 0;
+  // A delayed rebound at the hat, followed by a smaller counter-swing.
+  const flutter = Math.sin(4 * Math.PI * f) * (1 - f) ** 2;
   return {
     x: -4 + 0.8 * (step + smooth((flight - 0.16) / 0.84)),
     y:
@@ -22,6 +41,7 @@ export function climb(t: number, seed: number, variation: number) {
     side,
     squash,
     flight,
+    flutter,
   };
 }
 export const tricks = ["旋風轉", "海豚跳", "飛行秀"] as const;

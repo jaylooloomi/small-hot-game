@@ -13,6 +13,7 @@ import { StarHunt, names, hatFor, hats, colors } from "./stars";
 import { createLake } from "./lake";
 import {
   climb,
+  travelTime,
   smooth,
   stunt,
   chooseTrick,
@@ -284,6 +285,7 @@ function penguin(i: number) {
   oval(body, c, 0, 0.986, 0, 0.285, 0.162, 0.274);
   oval(body, c, 0, 0.966, 0, 0.316, 0.06, 0.312);
   // Every hat uses two instances so picking stays aligned with the flock.
+  const trimStart = body.children.length;
   for (const side of [-1, 1]) {
     switch (hatFor(i)) {
       case 0:
@@ -318,6 +320,11 @@ function penguin(i: number) {
     id: i,
     wave: 0,
     eyes,
+    trim: body.children.slice(trimStart).map((part) => ({
+      part,
+      y: part.position.y,
+      angle: part.rotation.z,
+    })),
     queued: undefined as Trick | undefined,
     performing: undefined as Trick | undefined,
     root,
@@ -1114,6 +1121,7 @@ for (const event of [
 book.addEventListener("close", invalidate);
 canvas.addEventListener("webglcontextrestored", invalidate);
 const clock = new T.Clock();
+let cadence = Number(el("variation").value) / 100;
 renderer.setAnimationLoop(() => {
   const seconds = Math.min(clock.getDelta(), 0.1);
   if (document.hidden || book.open || handoff.open || (paused && !dirty))
@@ -1126,14 +1134,21 @@ renderer.setAnimationLoop(() => {
         ? s.advance(seconds)
         : seconds * (paused ? 0 : s ? 1.7 : +el("speed").value / 52),
     r = s ? 0 : +el("variation").value / 100;
+  // Limit timing changes even at 0.3x so dragging the slider cannot reverse a hop.
+  if (!s && !paused)
+    cadence += T.MathUtils.clamp(r - cadence, -seconds * 0.8, seconds * 0.8);
   for (const b of birds) {
     if (!b.root.visible) continue;
     const old = b.phase;
     b.phase = (old + dt) % 20;
     if (b.phase < old) b.seed = Math.random() * 6;
-    const t =
-      b.phase +
-      0.14 * r * Math.sin(b.seed) * Math.sin((Math.PI * b.phase) / 10);
+    const t = travelTime(
+      b.phase,
+      b.seed,
+      b.phase < 10 && !s ? cadence : r,
+      b.id,
+      count,
+    );
     if (b.lastTime < launch && t >= launch && !s) {
       b.performing = b.queued;
       b.queued = undefined;
@@ -1150,6 +1165,8 @@ renderer.setAnimationLoop(() => {
     const { root, body, wings, feet, seed } = b;
     let spread = 0.45;
     let stride = 0;
+    let flutter = 0;
+    let sweep = 0;
     body.scale.setScalar(1);
     if (t < 10) {
       const p = climb(t, seed, r);
@@ -1166,6 +1183,8 @@ renderer.setAnimationLoop(() => {
         0.105 * p.side * p.swing,
       );
       stride = p.swing * p.side;
+      flutter = p.flutter;
+      sweep = 0.55 * Math.sin(2 * Math.PI * p.flight) - 0.32 * p.squash;
       spread += p.swing * (0.86 + r * 0.24 * Math.cos(seed + 7 * t));
     } else {
       const a = (t - 10) / 10;
@@ -1194,6 +1213,10 @@ renderer.setAnimationLoop(() => {
       );
       spread += blend * (0.86 + r * 0.18 * Math.cos(seed + 7 * t) + pose.flap);
     }
+    for (const { part, y, angle } of b.trim) {
+      part.position.y = y - 0.038 * flutter;
+      part.rotation.z = angle + 0.29 * flutter * Math.sign(part.position.x);
+    }
     const blink = Math.min(
       1,
       Math.abs(Math.sin(((t + b.id * 0.39) * Math.PI) / 5)) * 13,
@@ -1205,11 +1228,19 @@ renderer.setAnimationLoop(() => {
     if (!paused) b.wave = Math.max(0, b.wave - seconds);
     for (let j = 0; j < 2; j++) {
       const sign = j ? 1 : -1;
+      wings[j].rotation.x = sweep;
       wings[j].rotation.z =
         sign *
         (b.wave > 0 && j === 1 ? 1.6 + 0.6 * Math.sin(b.wave * 17) : spread);
-      feet[j].position.z = 0.093 + 0.09 * sign * stride;
-      feet[j].position.y = 0.07 + 0.035 * Math.abs(stride);
+      // Undo torso compression at the planted feet so the toes don't skid.
+      feet[j].scale.set(
+        0.119 / body.scale.x,
+        0.07 / body.scale.y,
+        0.195 / body.scale.z,
+      );
+      feet[j].position.x = (sign * 0.132) / body.scale.x;
+      feet[j].position.z = (0.093 + 0.09 * sign * stride) / body.scale.z;
+      feet[j].position.y = (0.07 + 0.035 * Math.abs(stride)) / body.scale.y;
       feet[j].rotation.x = -0.24 * stride * sign;
     }
   }
