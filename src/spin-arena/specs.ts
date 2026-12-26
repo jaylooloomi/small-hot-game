@@ -30,18 +30,18 @@ export const TOP_IDS: readonly TopId[] = ['ember', 'wok', 'lotus', 'heart'];
 
 export const TOPS: Record<TopId, TopSpec> = {
   ember: {
-    id: 'ember', special: 'rush', mass: 1.0, radius: 0.72, blade: 3.4, attack: 1.36, defense: 0.96,
+    id: 'ember', special: 'rush', mass: 1.0, radius: 0.72, blade: 3.4, attack: 1.39, defense: 0.96,
     armor: 100, decay: 0.0118, critical: 0.2, steer: 10.5, drag: 0.75, swirl: 1.5, dash: 7.4,
     card: { power: 5, weight: 2, stamina: 2, speed: 5 },
   },
   wok: {
     id: 'wok', special: 'quake', mass: 1.75, radius: 0.82, blade: 1.7, attack: 0.97, defense: 1.38,
-    armor: 135, decay: 0.0123, critical: 0.19, steer: 6.6, drag: 1.0, swirl: 0.5, dash: 5.4,
+    armor: 135, decay: 0.0119, critical: 0.19, steer: 6.6, drag: 1.0, swirl: 0.5, dash: 5.4,
     card: { power: 3, weight: 5, stamina: 3, speed: 2 },
   },
   lotus: {
-    id: 'lotus', special: 'siphon', mass: 0.95, radius: 0.76, blade: 1.3, attack: 0.8, defense: 0.95,
-    armor: 95, decay: 0.0102, critical: 0.16, steer: 8.4, drag: 1.05, swirl: 0.3, dash: 6.4,
+    id: 'lotus', special: 'siphon', mass: 0.95, radius: 0.76, blade: 1.3, attack: 0.86, defense: 1.02,
+    armor: 112, decay: 0.0092, critical: 0.16, steer: 8.4, drag: 1.05, swirl: 0.3, dash: 6.4,
     card: { power: 2, weight: 1, stamina: 5, speed: 3 },
   },
   heart: {

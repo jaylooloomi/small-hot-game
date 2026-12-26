@@ -55,8 +55,8 @@ function floorGeometry(height: (r: number) => number): THREE.BufferGeometry {
 }
 
 /** Wall cross-section swept around the arena, leaving the gates open and capping their ends. */
-function wallGeometry(id: ArenaId, profile: readonly (readonly [number, number])[]): THREE.BufferGeometry {
-  const arena = ARENAS[id];
+function wallGeometry(id: ArenaId, profile: readonly (readonly [number, number])[], doors = false): THREE.BufferGeometry {
+  const open = (a: number) => inGap(ARENAS[id], a) !== doors;
   const seg = 180;
   const pos: number[] = [];
   const idx: number[] = [];
@@ -64,12 +64,12 @@ function wallGeometry(id: ArenaId, profile: readonly (readonly [number, number])
   for (let j = 0; j < seg; j++) {
     const a0 = (j / seg) * Math.PI * 2;
     const a1 = ((j + 1) / seg) * Math.PI * 2;
-    if (inGap(arena, (a0 + a1) / 2)) continue;
+    if (open((a0 + a1) / 2)) continue;
     const base = pos.length / 3;
     for (const a of [a0, a1]) for (const [r, y] of profile) pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
     for (let i = 0; i < n - 1; i++) idx.push(base + i, base + n + i, base + i + 1, base + i + 1, base + n + i, base + n + i + 1);
     for (const [side, mid] of [[0, a0 - Math.PI / seg], [1, a1 + Math.PI / seg]] as const) {
-      if (!inGap(arena, mid)) continue;
+      if (!open(mid)) continue;
       const b = pos.length / 3;
       const a = side ? a1 : a0;
       for (const [r, y] of profile) pos.push(Math.cos(a) * r, y, Math.sin(a) * r);
@@ -129,6 +129,10 @@ export function buildArena(id: ArenaId): ArenaModel {
     add(lathe([[ARENA_R - 0.9, -1.15], [ARENA_R - 0.2, -1.2], [ARENA_R - 0.1, -1.6], [ARENA_R - 0.7, -1.75], [ARENA_R - 0.9, -4.2]].reverse() as [number, number][]), wood);
   }
 
+  let doors: THREE.Mesh | null = null;
+  if (spec.gaps.length) {
+    doors = add(wallGeometry(id, [[ARENA_R + 0.06, edge - 0.5], [ARENA_R + 0.06, edge + 0.4], [ARENA_R + 0.12, edge + 0.46], [ARENA_R + 0.22, edge + 0.46], [ARENA_R + 0.28, edge + 0.4], [ARENA_R + 0.28, edge - 0.5]], true), brass, true);
+  }
   let halo: THREE.Mesh | null = null;
   if (spec.bumpers) {
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0dfba, roughness: 0.7 });
@@ -154,6 +158,11 @@ export function buildArena(id: ArenaId): ArenaModel {
     root, drums,
     beat: (i) => { kicks[i] = 1; },
     update(dt, time) {
+      if (doors) {
+        const sunk = THREE.MathUtils.smoothstep(time, spec.gatesOpenAt - 0.12, spec.gatesOpenAt + 0.35);
+        doors.position.y = -1.1 * sunk;
+        doors.visible = sunk < 1;
+      }
       const b = spec.bumpers;
       if (!b) return;
       drums.forEach((g, i) => {
@@ -176,13 +185,16 @@ export function buildSurroundings(): THREE.Group {
   const rng = new Rng(2024);
   // The plaza fills most of the frame, so its lighting is baked into vertex colours: a warm pool
   // around the stage fading to night. Lighting it per pixel cost a quarter of the frame on old GPUs.
-  const gg = new THREE.RingGeometry(0.1, 34, 64, 24).rotateX(-Math.PI / 2);
+  const gg = new THREE.RingGeometry(0.1, 34, 88, 28).rotateX(-Math.PI / 2);
   const gp = gg.attributes.position;
   const gc = new Float32Array(gp.count * 3);
   for (let i = 0; i < gp.count; i++) {
     const r = Math.hypot(gp.getX(i), gp.getZ(i));
     const pool = Math.exp(-(((r - 5) / 8.5) ** 2)) * (r < 6.4 ? 0.3 + 0.7 * Math.max(0, (r - 4) / 2.4) : 1);
-    gc.set([0.09 + pool * 0.62, 0.075 + pool * 0.46, 0.1 + pool * 0.36], i * 3);
+    // Red light spilling from the lantern ring overhead.
+    const a = Math.atan2(gp.getZ(i), gp.getX(i));
+    const spill = Math.exp(-(((r - 13.5) / 3) ** 2)) * (0.55 + 0.45 * Math.cos(a * 11));
+    gc.set([0.07 + pool * 0.6 + spill * 0.5, 0.06 + pool * 0.43 + spill * 0.13, 0.09 + pool * 0.33 + spill * 0.08], i * 3);
   }
   gg.setAttribute('color', new THREE.BufferAttribute(gc, 3));
   const ground = new THREE.Mesh(gg, new THREE.MeshBasicMaterial({ map: plazaMap(), vertexColors: true }));
@@ -204,7 +216,18 @@ export function buildSurroundings(): THREE.Group {
     const p = new THREE.Vector3(Math.cos(a) * r, -2.65, Math.sin(a) * r);
     seat.setMatrixAt(i, m.compose(p, q, new THREE.Vector3(1, 1, 1)));
   }
-  g.add(seat);
+  // Drinks left on a few stools: somebody is watching.
+  const cupBits = [new THREE.CylinderGeometry(0.2, 0.15, 0.5, 12), new THREE.CylinderGeometry(0.21, 0.21, 0.05, 12).translate(0, 0.27, 0), new THREE.CylinderGeometry(0.025, 0.025, 0.55, 5).rotateZ(-0.25).translate(0.07, 0.45, 0)];
+  const cupTint = [[0.72, 0.5, 0.33], [0.96, 0.9, 0.78], [0.9, 0.35, 0.5]];
+  cupBits.forEach((b, k) => { const n = b.attributes.position.count; b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, j) => cupTint[k][j % 3]), 3)); });
+  const cups = new THREE.InstancedMesh(mergeGeometries(cupBits), new THREE.MeshLambertMaterial({ vertexColors: true }), 9);
+  cupBits.forEach((b) => b.dispose());
+  for (let i = 0; i < 9; i++) {
+    seat.getMatrixAt((i * 5 + 1) % N, m);
+    const p = new THREE.Vector3().setFromMatrixPosition(m);
+    cups.setMatrixAt(i, m.makeTranslation(p.x + rng.range(-0.2, 0.2), p.y + 0.32, p.z + rng.range(-0.2, 0.2)));
+  }
+  g.add(seat, cups);
 
   // Lantern strings: lit paper, not light sources. The env map already carries their light.
   const L = 44;

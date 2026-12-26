@@ -23,7 +23,7 @@ export interface Copy {
   round: (n: number) => string; finalRound: string;
   pullKey: (k: string) => string; pullTouch: string; release: string; aimHint: string; perfect: string; ready: string;
   ends: Record<EndReason, string>;
-  overtime: string; interrupted: string; specialReady: (k: string) => string; windupTip: string;
+  overtime: string; gatesOpen: string; interrupted: string; specialReady: (k: string) => string; windupTip: string;
   tips: readonly string[];
   win: string; lose: string; pWins: (name: string) => string;
   next: string; rematch: string; change: string; home: string;
@@ -40,7 +40,7 @@ const zh: Copy = {
   diff: { easy: '簡單', normal: '普通', hard: '困難' },
   arenas: {
     bowl: { name: '廟口銅盤', note: '深碗有牆，拚碰撞和耐力' },
-    gates: { name: '三門擂台', note: '三個缺口，掉出去就輸' },
+    gates: { name: '三門擂台', note: '8 秒後開門，掉出去就輸' },
     drums: { name: '鼓山', note: '山頂集氣快，大鼓會彈人' },
   },
   tops: {
@@ -60,7 +60,7 @@ const zh: Copy = {
   round: (n) => `第 ${n} 局`, finalRound: '決勝局',
   pullKey: (k) => `按住 ${k} 拉繩`, pullTouch: '按住畫面拉繩', release: '亮區放手！', aimHint: '左右移動可瞄準', perfect: '完美發射', ready: '就緒',
   ends: { stop: '停轉', out: '出場', burst: '擊破', time: '時間到' },
-  overtime: '加速衰減！', interrupted: '打斷！', specialReady: (k) => `必殺好了！按 ${k}`, windupTip: '衝刺撞它可打斷',
+  overtime: '加速衰減！', gatesOpen: '閘門開了！', interrupted: '打斷！', specialReady: (k) => `必殺好了！按 ${k}`, windupTip: '衝刺撞它可打斷',
   tips: ['走位撞過去，主動撞的人占便宜', '衝刺撞得更重，但會耗轉速'],
   win: '你贏了', lose: '你輸了', pWins: (n) => `${n} 獲勝`,
   next: '下一位挑戰者', rematch: '再戰一場', change: '換陀螺', home: '回標題',
@@ -77,7 +77,7 @@ const en: Copy = {
   diff: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
   arenas: {
     bowl: { name: 'Temple Gong', note: 'Deep walled bowl. Trade hits and outlast' },
-    gates: { name: 'Three Gates', note: 'Three exits. Fall out and you lose' },
+    gates: { name: 'Three Gates', note: 'Gates drop at 8 s. Fall out and you lose' },
     drums: { name: 'Drum Hill', note: 'Hilltop fills your gauge. Drums bounce' },
   },
   tops: {
@@ -97,7 +97,7 @@ const en: Copy = {
   round: (n) => `Round ${n}`, finalRound: 'Final round',
   pullKey: (k) => `Hold ${k} to pull`, pullTouch: 'Hold the screen to pull', release: 'Let go in the bright zone!', aimHint: 'Move sideways to aim', perfect: 'Perfect launch', ready: 'Ready',
   ends: { stop: 'Stalled', out: 'Ring out', burst: 'Smashed', time: 'Time up' },
-  overtime: 'Spin fades faster!', interrupted: 'Broken!', specialReady: (k) => `Special ready! ${k}`, windupTip: 'Dash into it to break it',
+  overtime: 'Spin fades faster!', gatesOpen: 'Gates open!', interrupted: 'Broken!', specialReady: (k) => `Special ready! ${k}`, windupTip: 'Dash into it to break it',
   tips: ['Steer into your rival. The rammer wins the clash', 'Dashing hits harder but costs spin'],
   win: 'You win', lose: 'You lose', pWins: (n) => `${n} wins`,
   next: 'Next challenger', rematch: 'Rematch', change: 'Change top', home: 'Title',
@@ -114,7 +114,7 @@ const ja: Copy = {
   diff: { easy: 'やさしい', normal: 'ふつう', hard: '強い' },
   arenas: {
     bowl: { name: '銅鑼の皿', note: '深い皿と壁。打ち合いと粘り' },
-    gates: { name: '三門の台', note: '切れ目が三つ。落ちたら負け' },
+    gates: { name: '三門の台', note: '8秒で門が開く。落ちたら負け' },
     drums: { name: '太鼓山', note: '頂上でゲージ加速。太鼓が弾く' },
   },
   tops: {
@@ -134,7 +134,7 @@ const ja: Copy = {
   round: (n) => `第${n}番`, finalRound: '決着の一番',
   pullKey: (k) => `${k} 長押しで紐を引く`, pullTouch: '画面を長押しで紐を引く', release: '光る所で離せ！', aimHint: '左右で狙いを変える', perfect: '会心の投げ', ready: '準備よし',
   ends: { stop: '停止', out: '場外', burst: '粉砕', time: '時間切れ' },
-  overtime: '回転が急減！', interrupted: '崩した！', specialReady: (k) => `必殺OK！ ${k}`, windupTip: 'ダッシュで崩せる',
+  overtime: '回転が急減！', gatesOpen: '門が開いた！', interrupted: '崩した！', specialReady: (k) => `必殺OK！ ${k}`, windupTip: 'ダッシュで崩せる',
   tips: ['相手へ向かって動こう。先に当てた方が有利', 'ダッシュは強いが回転を使う'],
   win: 'あなたの勝ち', lose: 'あなたの負け', pWins: (n) => `${n} の勝ち`,
   next: '次の挑戦者', rematch: 'もう一番', change: 'コマを変える', home: 'タイトル',
@@ -151,7 +151,7 @@ const ko: Copy = {
   diff: { easy: '쉬움', normal: '보통', hard: '어려움' },
   arenas: {
     bowl: { name: '징 그릇', note: '깊은 그릇과 벽. 난타와 지구력' },
-    gates: { name: '세 문 경기장', note: '출구 셋. 떨어지면 진다' },
+    gates: { name: '세 문', note: '8초 뒤 문이 열린다. 떨어지면 진다' },
     drums: { name: '북산', note: '정상은 게이지 가속, 북은 튕긴다' },
   },
   tops: {
@@ -171,7 +171,7 @@ const ko: Copy = {
   round: (n) => `${n}라운드`, finalRound: '결승 라운드',
   pullKey: (k) => `${k} 길게 눌러 줄 당기기`, pullTouch: '화면을 길게 눌러 줄 당기기', release: '밝은 곳에서 놓기!', aimHint: '좌우로 조준', perfect: '완벽한 발사', ready: '준비',
   ends: { stop: '멈춤', out: '장외', burst: '파괴', time: '시간 종료' },
-  overtime: '회전 급감!', interrupted: '끊었다!', specialReady: (k) => `필살기 준비! ${k}`, windupTip: '돌진하면 끊을 수 있다',
+  overtime: '회전 급감!', gatesOpen: '문이 열렸다!', interrupted: '끊었다!', specialReady: (k) => `필살기 준비! ${k}`, windupTip: '돌진하면 끊을 수 있다',
   tips: ['상대에게 달려들자. 먼저 받는 쪽이 유리', '돌진은 강하지만 회전을 쓴다'],
   win: '승리', lose: '패배', pWins: (n) => `${n} 승리`,
   next: '다음 도전자', rematch: '한판 더', change: '팽이 바꾸기', home: '처음으로',

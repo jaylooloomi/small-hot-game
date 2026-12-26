@@ -16,6 +16,7 @@ export class SpinAudio {
   private music!: GainNode;
   private noise!: AudioBuffer;
   private hums: { osc: OscillatorNode; osc2: OscillatorNode; gain: GainNode; pan: StereoPannerNode }[] = [];
+  private built = false;
   private nextBeat = 0;
   private beat = 0;
   private playing = false;
@@ -31,40 +32,48 @@ export class SpinAudio {
     if (!this.ctx) {
       if (typeof AudioContext === 'undefined') return;
       this.ctx = new AudioContext();
-      const comp = this.ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
-      comp.connect(this.ctx.destination);
-      this.master = this.ctx.createGain();
-      this.master.gain.value = this.muted ? 0 : 0.6;
-      this.master.connect(comp);
-      this.music = this.ctx.createGain();
-      this.music.gain.value = 0.32;
-      this.music.connect(this.master);
-      const len = this.ctx.sampleRate;
-      this.noise = this.ctx.createBuffer(1, len, len);
-      const d = this.noise.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      for (let i = 0; i < 2; i++) {
-        const osc = this.ctx.createOscillator();
-        const osc2 = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        const pan = this.ctx.createStereoPanner();
-        const lp = this.ctx.createBiquadFilter();
-        lp.type = 'lowpass'; lp.frequency.value = 900;
-        osc.type = 'sawtooth'; osc2.type = 'triangle';
-        gain.gain.value = 0;
-        osc.connect(lp); osc2.connect(lp); lp.connect(gain); gain.connect(pan); pan.connect(this.master);
-        osc.start(); osc2.start();
-        this.hums.push({ osc, osc2, gain, pan });
-      }
+      // Without a user gesture the context stays suspended; build the graph once it may play.
+      this.ctx.onstatechange = () => { if (this.ctx?.state === 'running' && !this.built) this.build(); };
+      if (this.ctx.state === 'running') this.build();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+  }
+
+  private build(): void {
+    if (!this.ctx) return;
+    this.built = true;
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.connect(this.ctx.destination);
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.6;
+    this.master.connect(comp);
+    this.music = this.ctx.createGain();
+    this.music.gain.value = 0.32;
+    this.music.connect(this.master);
+    const len = this.ctx.sampleRate;
+    this.noise = this.ctx.createBuffer(1, len, len);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    for (let i = 0; i < 2; i++) {
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const pan = this.ctx.createStereoPanner();
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 900;
+      osc.type = 'sawtooth'; osc2.type = 'triangle';
+      gain.gain.value = 0;
+      osc.connect(lp); osc2.connect(lp); lp.connect(gain); gain.connect(pan); pan.connect(this.master);
+      osc.start(); osc2.start();
+      this.hums.push({ osc, osc2, gain, pan });
+    }
   }
 
   setMuted(m: boolean): void {
     this.muted = m;
     try { localStorage.setItem(KEY, m ? '1' : '0'); } catch { /* storage blocked */ }
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02);
+    if (this.ctx && this.built) this.master.gain.setTargetAtTime(m ? 0 : 0.6, this.ctx.currentTime, 0.02);
   }
 
   suspend(on: boolean): void {
@@ -74,7 +83,7 @@ export class SpinAudio {
   }
 
   private get live(): boolean {
-    return !!this.ctx && !this.muted && this.ctx.state === 'running';
+    return !!this.ctx && this.built && !this.muted && this.ctx.state === 'running';
   }
 
   private tone(f: number, f2: number, dur: number, vol: number, type: OscillatorType = 'sine', at = 0, out: AudioNode = this.master): void {
@@ -153,7 +162,7 @@ export class SpinAudio {
 
   /** Spin is audible: pitch follows speed, and a dying top throbs with its wobble. */
   hum(i: number, spin: number, lean: number, pan: number, on: boolean): void {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.built) return;
     const h = this.hums[i];
     const t = this.ctx.currentTime;
     const throb = 1 + Math.sin(t * (6 + 10 * (1 - spin))) * Math.min(0.7, lean * 1.4);

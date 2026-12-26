@@ -75,6 +75,7 @@ export type DuelEvent =
   | { type: 'gaugeFull'; who: number }
   | { type: 'wobble'; who: number }
   | { type: 'overtime' }
+  | { type: 'gates' }
   | { type: 'end'; loser: number; reason: EndReason };
 
 export function pullQuality(pull: number): number {
@@ -126,6 +127,10 @@ export class Duel {
     t.leanZ = Math.sin(dir) * wobble;
   }
 
+  get gatesOpen(): boolean {
+    return this.time >= this.arena.gatesOpenAt;
+  }
+
   drainEvents(): DuelEvent[] {
     return this.events.splice(0);
   }
@@ -140,6 +145,7 @@ export class Duel {
       return;
     }
     if (this.time >= OVERTIME_AT && this.time - DT < OVERTIME_AT) this.events.push({ type: 'overtime' });
+    if (this.arena.gaps.length && this.gatesOpen && this.time - DT < this.arena.gatesOpenAt) this.events.push({ type: 'gates' });
     this.control(0, inputs[0]);
     this.control(1, inputs[1]);
     this.fields();
@@ -389,7 +395,7 @@ export class Duel {
     const t = this.tops[who];
     const nx = t.x / r;
     const nz = t.z / r;
-    if (inGap(this.arena, Math.atan2(nz, nx))) return;
+    if (this.gatesOpen && inGap(this.arena, Math.atan2(nz, nx))) return;
     // The wall is a rail: if the hub is already beyond it, the top has left through a gate.
     if (r > ARENA_R) return;
     const lim = ARENA_R - t.spec.radius;

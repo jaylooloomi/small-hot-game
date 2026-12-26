@@ -484,6 +484,7 @@ class App {
           if (this.mode === 'solo') this.cue(t.specialReady(document.body.classList.contains('touch') ? '' : 'E').trim(), 1.4, 'p0');
         }
         break;
+      case 'gates': this.audio.gong(false); this.cue(t.gatesOpen, 1.6, 'warn'); break;
       case 'overtime': this.audio.gong(false); this.audio.heat = 1; this.cue(t.overtime, 1.5, 'warn'); break;
       case 'end': this.verdict(e.reason); break;
     }
@@ -592,7 +593,8 @@ class App {
     const real = Math.min(0.25, (now - this.last) / 1000);
     this.last = now;
     if (this.paused) return;
-    const dt = Math.min(real, 0.05) * SPEED;
+    // Below 10 fps the match slows down rather than skipping ahead.
+    const dt = Math.min(real, 0.1) * SPEED;
     let sim = 0;
     if (this.phase === 'launch') this.updateLaunch(dt);
     if (this.phase === 'verdict') this.updateVerdict(dt);

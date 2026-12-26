@@ -432,19 +432,35 @@ export class ArenaView {
     if (realDt > 0.12 || this.warm < 2.5) return;
     this.frameAvg += (realDt * 1000 - this.frameAvg) * 0.04;
     if (!this.autoQuality) return;
-    this.slowFor = this.frameAvg > 19.5 ? this.slowFor + realDt : 0;
+    if (this.trial > 0) {
+      // Judge the last step down by what it bought. If resolution was not the bottleneck,
+      // take the sharper picture back and stop trying.
+      this.trial -= realDt;
+      if (this.trial <= 0 && this.frameAvg > 18.1 && this.frameAvg > this.beforeStep * 0.93) {
+        this.step--;
+        this.autoQuality = false;
+        this.applyStep();
+      }
+      return;
+    }
+    this.slowFor = this.frameAvg > 18.1 ? this.slowFor + realDt : 0;
     if (this.slowFor > 1.6 && this.step < STEPS.length - 1) {
+      this.beforeStep = this.frameAvg;
+      this.trial = 2.5;
+      this.slowFor = 0;
       this.step++;
-      this.slowFor = -1.5;
       this.applyStep();
     }
   }
+  private trial = 0;
+  private beforeStep = 0;
 
   setQuality(q: Quality | 'auto'): void {
     this.autoQuality = q === 'auto';
     this.step = q === 'auto' ? 0 : STEPS.findIndex((s) => s.q === q);
     this.frameAvg = 16;
     this.slowFor = 0;
+    this.trial = 0;
     this.applyStep();
   }
   get stats(): { fps: number; step: number; quality: Quality; calls: number; triangles: number; geometries: number; textures: number } {

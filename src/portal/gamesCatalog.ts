@@ -53,6 +53,67 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
+    id: 'spin-arena',
+    status: 'playable',
+    size: 'half',
+    route: 'games/spin-arena/',
+    coverImage: 'portal/thumb-spin.jpg',
+    copy: {
+      'zh-TW': {
+        title: '陀螺擂台',
+        description:
+          '廟口銅盤上，兩顆陀螺只能留一顆！拉繩抓準亮區發射，走位衝撞、放必殺，把對手撞停、撞出場、或直接撞碎。可以打電腦，也能兩個人同機對戰。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '按住空白鍵（手機按住畫面）拉繩，指針到亮區放手，陀螺轉得最久。',
+          '方向鍵／WASD 或拖曳走位，空白鍵衝刺。主動撞上去的一方占便宜，但會耗轉速。',
+          '氣條滿了按 E 放必殺。對手蓄力時衝刺撞他，可以打斷！三戰兩勝。',
+        ],
+        tip: '三門擂台的閘門 8 秒後才打開。先搶中間，等鑼一響再把對手往缺口撞！',
+      },
+      en: {
+        title: 'Last Top Spinning',
+        description:
+          'Two tops drop into a temple gong and only one stays up! Rip the cord in the bright zone, then ram, dodge and unleash your special to stall, shove out or smash your rival. Play the CPU or a friend on the same device.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Hold Space (or hold the screen) to pull the cord. Let go in the bright zone for the longest spin.',
+          'Steer with arrows / WASD or by dragging, and dash with Space. Ramming first hits harder but costs spin.',
+          'Press E when the gauge is full. Dash into a charging rival to break their special. Best of three!',
+        ],
+        tip: 'At Three Gates the exits only open after 8 seconds. Take the middle, wait for the gong, then shove!',
+      },
+      ja: {
+        title: 'けんかゴマ土俵',
+        description:
+          '銅鑼の上で二つのコマがぶつかり合う！光る所で紐を離して放ち、体当たりと必殺技で相手を止める、落とす、砕く。CPU戦も、一台でのふたり対戦もできます。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          'スペース長押し（スマホは画面長押し）で紐を引き、光る所で離すと一番長く回ります。',
+          '矢印・WASD・ドラッグで移動、スペースでダッシュ。先にぶつけた方が有利ですが回転を使います。',
+          'ゲージが満タンならEで必殺技。ため中の相手はダッシュで崩せます。二本先取！',
+        ],
+        tip: '三門の台は8秒たつと門が開きます。真ん中を取って、銅鑼が鳴ったら押し出そう！',
+      },
+      ko: {
+        title: '팽이 한판',
+        description:
+          '징 위에서 두 팽이가 맞붙고 하나만 남는다! 밝은 곳에서 줄을 놓아 발사하고, 들이받고 필살기를 써서 상대를 멈추거나 밀어내거나 부숴 보세요. CPU전도, 한 기기 2인 대결도 됩니다.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '스페이스(또는 화면)를 길게 눌러 줄을 당기고 밝은 곳에서 놓으면 가장 오래 돕니다.',
+          '방향키·WASD·드래그로 이동, 스페이스로 돌진. 먼저 받는 쪽이 유리하지만 회전을 씁니다.',
+          '게이지가 차면 E로 필살기! 기 모으는 상대는 돌진으로 끊을 수 있어요. 3판 2선승.',
+        ],
+        tip: '세 문 경기장은 8초 뒤에 문이 열립니다. 가운데를 지키다 징이 울리면 밀어내세요!',
+      },
+    },
+  },
+  {
     id: 'mrt-dash',
     status: 'playable',
     size: 'half',

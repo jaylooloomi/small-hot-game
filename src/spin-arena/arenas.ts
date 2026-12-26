@@ -13,6 +13,8 @@ export interface ArenaSpec {
   slope(r: number): number;
   /** Openings in the wall: centre angle and half width, in radians. */
   gaps: readonly { angle: number; half: number }[];
+  /** Gates stay shut until this second, so every round gets a real exchange first. */
+  gatesOpenAt: number;
   bumpers: { count: number; orbit: number; radius: number; speed: number } | null;
   /** Standing inside this radius fills the special gauge faster. */
   chargeRadius: number;
@@ -27,6 +29,7 @@ export const ARENAS: Record<ArenaId, ArenaSpec> = {
     height: (r) => 0.046 * r * r,
     slope: (r) => 0.092 * r,
     gaps: [],
+    gatesOpenAt: 0,
     bumpers: null,
     chargeRadius: 0,
   },
@@ -40,6 +43,7 @@ export const ARENAS: Record<ArenaId, ArenaSpec> = {
       { angle: (Math.PI * 7) / 6, half: 0.31 },
       { angle: (Math.PI * 11) / 6, half: 0.31 },
     ],
+    gatesOpenAt: 8,
     bumpers: null,
     chargeRadius: 0,
   },
@@ -48,6 +52,7 @@ export const ARENAS: Record<ArenaId, ArenaSpec> = {
     height: (r) => HILL_H * Math.exp(-((r / HILL_W) ** 2)) + 0.03 * r * r,
     slope: (r) => ((-2 * r) / (HILL_W * HILL_W)) * HILL_H * Math.exp(-((r / HILL_W) ** 2)) + 0.06 * r,
     gaps: [],
+    gatesOpenAt: 0,
     bumpers: { count: 2, orbit: 2.75, radius: 0.45, speed: 0.42 },
     chargeRadius: 0.95,
   },

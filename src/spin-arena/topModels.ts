@@ -83,7 +83,7 @@ export function buildTop(id: TopId, alt: boolean): TopModel {
     g.rotateX(Math.PI / 2).translate(0, 0.4, 0);
     const m = fade({ color: skin.metal, metalness: 0.75, roughness: 0.34, envMapIntensity: 1.6 });
     for (let i = 0; i < 3; i++) part(g, m).rotation.y = (i * Math.PI * 2) / 3;
-    blur([[0.42, 0.44, 0.9], [0.56, 0.43, 0.62], [0.68, 0.4, 0.34], [0.73, 0.36, 0.16], [0.68, 0.3, 0.34], [0.44, 0.29, 0.8]], blurMat(skin.metal, 1, 0.26));
+    blur([[0.42, 0.44, 0.9], [0.56, 0.43, 0.62], [0.68, 0.4, 0.34], [0.73, 0.36, 0.16], [0.68, 0.3, 0.34], [0.44, 0.29, 0.8]], blurMat(skin.metal, 0.55, 0.34));
   } else if (id === 'wok') {
     const iron = std({ color: skin.main, metalness: 0.85, roughness: 0.5, normalMap: shared.cast, normalScale: new THREE.Vector2(0.55, 0.55), side: THREE.DoubleSide });
     body(lathe([[0, 0], [0.05, 0.01], [0.09, 0.06], [0.2, 0.1], [0.42, 0.17], [0.62, 0.29], [0.74, 0.44], [0.78, 0.47]]), iron);

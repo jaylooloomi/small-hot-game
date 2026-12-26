@@ -36,6 +36,8 @@ export class DuelAi {
   private memory: Seen[] = [];
   private seenAt = 0;
   private nextThink = 0;
+  private hits = 0;
+  private lastClash = 0;
   private out: TopInput = { x: 0, z: 0, dash: false, special: false };
   private reading = false;
   private readRoll = false;
@@ -90,15 +92,18 @@ export class DuelAi {
     let dash = false;
 
     // Baseline plan by temperament.
+    if (me.hits !== this.hits) { this.hits = me.hits; this.lastClash = duel.time; }
+    // Running or waiting is only a breather; nobody gets to stall the match.
+    const restless = duel.time - this.lastClash > (me.spec.id === 'lotus' ? 2.4 : 1.8);
     const spinLead = me.spin - me.spec.critical - (foe.spin - foeSpec.critical);
-    if (me.spec.id === 'lotus' && spinLead > -0.12) {
+    if (me.spec.id === 'lotus' && spinLead > -0.12 && !restless && me.gauge < 1) {
       // Outlast: circle away, keep near the middle.
       const away = dist < 2.6 ? 1 : 0.2;
       const centre = duel.arena.bumpers ? (r < 2 ? -0.5 : 0) : 0.22;
       wx = -dx * away - dz * this.orbit * 0.7 - me.x * centre;
       wz = -dz * away + dx * this.orbit * 0.7 - me.z * centre;
       dash = dist < 1.9 && closing > 3 && this.rng.next() < sk.dashWill * 0.55;
-    } else if (me.spec.id === 'wok') {
+    } else if (me.spec.id === 'wok' && !restless) {
       // Hold the centre, let them come, then lean in.
       if (dist > 2.6) { wx = dx * 0.5 - me.x * 0.3; wz = dz * 0.5 - me.z * 0.3; }
       dash = dist < 2.6 && this.rng.next() < sk.dashWill * 0.6;
@@ -149,7 +154,7 @@ export class DuelAi {
     x /= m; z /= m;
 
     // Stay away from exits and drums.
-    const gates = duel.arena.gaps.length > 0;
+    const gates = duel.arena.gaps.length > 0 && duel.time > duel.arena.gatesOpenAt - 1;
     if (gates && r > 2.7) {
       const ang = Math.atan2(me.z, me.x);
       const near = duel.arena.gaps.some((g) => Math.abs(angleDiff(ang, g.angle)) < g.half + 0.35);

@@ -65,8 +65,9 @@ describe('physics', () => {
     expect(d.time).toBeLessThan(12);
   });
   it('lets a top leave through a gate but never through the wall', () => {
-    const shoot = (angle: number) => {
+    const shoot = (angle: number, open = true) => {
       const d = make('ember', 'wok', 'gates');
+      d.time = open ? ARENAS.gates.gatesOpenAt : 0;
       still(d, 1.9);
       const t = d.tops[0];
       t.x = Math.cos(angle) * 3; t.z = Math.sin(angle) * 3;
@@ -74,6 +75,7 @@ describe('physics', () => {
       return d;
     };
     expect(shoot(Math.PI / 2).reason).toBe('out');
+    expect(shoot(Math.PI / 2, false).reason).not.toBe('out');
     const blocked = shoot(-Math.PI / 2);
     // Grinding a wall flat out may stall the top, but it stays inside.
     expect(blocked.reason).not.toBe('out');

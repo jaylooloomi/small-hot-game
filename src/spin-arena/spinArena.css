@@ -21,6 +21,7 @@ button, a { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; touch-action: manipulation; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
 h1, h2, p, dl, dd, ol { margin: 0; }
+:lang(ko) { word-break: keep-all; }
 .p0 { --c: var(--p0); }
 .p1 { --c: var(--p1); }
 
@@ -79,7 +80,7 @@ body.touch:not([data-mode='demo']) .keys { display: none; }
 
 /* ---- launch meter ---- */
 .meter { position: absolute; bottom: calc(58px + var(--safe-b)); left: 50%; width: min(420px, calc(100% - 40px)); transform: translateX(-50%); display: none; gap: 6px; text-align: center; text-shadow: 0 1px 4px #000; }
-.meter.on { display: grid; }
+body[data-phase='launch'] .meter.on { display: grid; }
 .meter p { font-size: 22px; font-weight: 900; line-height: 1.3; }
 .meter small { font-size: 14px; font-weight: 700; }
 .track { position: relative; height: 26px; background: linear-gradient(90deg, #231a26, #6d3420 80%, #3a1712); border: 2px solid var(--paper); border-radius: 4px; }
@@ -98,7 +99,8 @@ body.touch[data-mode='duo'][data-phase='fight'] .pad.p1 { display: flex; }
 .pad { position: absolute; right: 16px; bottom: calc(20px + var(--safe-b)); gap: 12px; align-items: flex-end; --cd: 1; --gauge: 0; }
 .act { pointer-events: auto; position: relative; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font-size: 17px; font-weight: 900; line-height: 1.1; touch-action: none; background: conic-gradient(var(--c) calc(var(--cd) * 360deg), #2b2230 0); }
 .act::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: #17111d; }
-.act span { position: relative; max-width: 66px; }
+.act span { position: relative; max-width: 72px; }
+.act.dash span { white-space: nowrap; font-size: 15px; }
 .act:active { transform: scale(0.93); }
 .act.special { width: 96px; height: 96px; color: #a89c86; background: conic-gradient(var(--brass) calc(var(--gauge) * 360deg), #2b2230 0); }
 .pad.full .special { color: #241204; }
@@ -185,7 +187,7 @@ body[data-mode='duo'] .sheet h2 { color: var(--c); }
 .portrait .mid small { font-size: 11px; }
 .portrait .cue { top: 19%; width: max-content; font-size: 17px; }
 .portrait .cue.warn { font-size: 20px; }
-.portrait .hero { left: 20px; right: 20px; width: auto; top: auto; bottom: calc(28px + var(--safe-b)); transform: none; gap: 12px; justify-items: stretch; text-align: center; }
+.portrait .hero { left: 0; right: 0; width: auto; top: auto; bottom: 0; padding: 90px 20px calc(24px + var(--safe-b)); background: linear-gradient(transparent, rgb(13 10 18 / 0.86) 34%); transform: none; gap: 12px; justify-items: stretch; text-align: center; }
 .portrait .hero h1 { font-size: clamp(50px, 17vw, 92px); }
 .portrait .hero .lead { font-size: 17px; }
 .portrait .hero .cta { flex-direction: column; }
@@ -198,7 +200,7 @@ body[data-mode='duo'] .sheet h2 { color: var(--c); }
 .portrait .feel { font-size: 15px; }
 .portrait .sp { font-size: 14px; }
 .portrait .opt { gap: 8px; }
-.portrait .seg button { font-size: 13px; }
+.portrait .seg button { font-size: 13px; letter-spacing: -0.02em; }
 .portrait .meter { bottom: calc(110px + var(--safe-b)); }
 .portrait[data-mode='duo'] .meter { width: calc(100% - 90px); left: 50%; }
 .portrait[data-mode='duo'] .meter.p1 { bottom: auto; top: 128px; transform: translateX(-50%) rotate(180deg); }
@@ -218,7 +220,10 @@ body:not(.portrait)[data-mode='duo'] .pad.p0 { right: auto; left: 16px; }
   .card img { width: 46px; }
   .result { padding: 12px 22px; gap: 6px; max-height: calc(100% - 12px); overflow-y: auto; pointer-events: auto; }
   .result h2 { font-size: 30px; }
-  .cue { top: 27%; }
+  .cue, .cue.warn { top: 23%; padding: 4px 12px; font-size: 16px; }
+  .card b { font-size: 13px; }
+  .sheet .row { position: sticky; bottom: -12px; margin-top: auto; padding: 6px 0; background: #0f0b14; }
+  .sheet .row .btn { min-height: 44px; }
   .meter { bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -226,3 +231,11 @@ body:not(.portrait)[data-mode='duo'] .pad.p0 { right: auto; left: 16px; }
   .cue { transform: translateX(-50%); }
   .hud { transform: translateX(-50%); }
 }
+
+/* Large monitors: scale the interface with the picture instead of leaving it phone-sized. */
+@media (min-width: 1700px) and (min-height: 900px) {
+  .hud, .tools, .hero, .sheet, .result, .box, .cue, .keys, .meter { zoom: 1.3; }
+  .tag { font-size: 17px; }
+  .sheet { width: 40vw; }
+}
+body:not([data-phase='launch'], [data-phase='fight']) .tag { display: none; }
