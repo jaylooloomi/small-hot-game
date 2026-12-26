@@ -13,7 +13,6 @@ export interface SkinCountryBenchmark {
   code: string;
   flag: string;
   names: Record<Locale, string>;
-  avgScore: number;
 }
 
 export type PettingStyle = 'mochi_cheeks' | 'back_ruffle' | 'belly_huff';

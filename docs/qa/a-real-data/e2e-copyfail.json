@@ -1,0 +1,10 @@
+{
+  "round": {
+    "fps": 28.6,
+    "seconds": 10
+  },
+  "toast": "無法自動複製，請在下方手動選取複製",
+  "manualBoxValue": "我在《上課偷吃零食》偷吃了 6 片 被老師抓包！個人最佳 6 片 🍪\nhttp://localhost:4180/games/snack-sneak/",
+  "errors": [],
+  "eventPosts": 4
+}

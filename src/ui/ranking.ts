@@ -1,22 +1,39 @@
 import { InputEvent, replayRound } from '../engine';
 import { SkinId } from '../i18n/locales';
-import { GameSkinDefinition, SkinCountryBenchmark } from '../skins/types';
+import { GameSkinDefinition } from '../skins/types';
+import { getAnonId } from './analytics';
+
+/**
+ * The percentile to DISPLAY. Real values below 1 (0 = nobody scored lower yet) are not shown as
+ * "beats 0%"; callers fall back to the personal best instead. Returns null when nothing should be shown.
+ */
+export function displayPercentile(percentile: number | null | undefined): number | null {
+  return typeof percentile === 'number' && percentile >= 1 ? percentile : null;
+}
 
 export interface RankingResponse {
   verified: boolean;
   verifiedScore: number;
-  percentile: number;
+  /**
+   * Real global percentile. `null` until the skin has at least 1,000 runs, so the UI
+   * falls back to showing the personal best. An estimate is never returned.
+   */
+  percentile: number | null;
+  /**
+   * Real regional averages only: country code -> average score. A country is present only
+   * after it has at least 20 runs. Missing keys mean "not enough data yet".
+   */
+  countryAverages: Partial<Record<string, number>>;
   isNewBest: boolean;
   isNewEnding: boolean;
   personalBest: number;
   totalRoundsPlayed: number;
   collectedEndings: string[];
-  countryBenchmarks: readonly SkinCountryBenchmark[];
 }
 
 /**
- * Calibrated log-normal-like monotonic percentile curve centered on medianScore.
- * Matches docs/game-spec-cat.md §0 (median NT$25,000 -> ~50%, NT$80,000 -> ~90%).
+ * Legacy log-normal curve kept only for offline comparison tests. It is NOT used for any
+ * displayed value (see docs/status.md: 排名只用真實資料).
  */
 export function estimateGlobalPercentile(score: number, medianScore = 25_000): number {
   if (score <= 0) return 1;
@@ -99,8 +116,9 @@ function recordLocalStats(
 }
 
 /**
- * Verifies the round via shared deterministic replayRound(), submits to same-origin /api/score
- * (or VITE_RANKING_API) if available, and seamlessly falls back to calibrated local estimation.
+ * Verifies the round via shared deterministic replayRound(), submits it (with the anonymous
+ * random ID) to the ranking API when one is configured, and falls back to local-only results
+ * without any percentile or regional average when the API is unavailable.
  */
 export async function submitRoundAndRank(params: {
   skin: GameSkinDefinition;
@@ -123,25 +141,22 @@ export async function submitRoundAndRank(params: {
           skinId: skin.id,
           seed,
           inputs,
+          anonId: getAnonId(),
         }),
       });
       if (res.ok) {
         const data = (await res.json()) as {
           verified: boolean;
           score: number;
-          percentile: number;
+          percentile?: number | null;
           countryAverages?: Record<string, number>;
         };
-        const benchmarks = skin.countryBenchmarks.map((c) => ({
-          ...c,
-          avgScore: data.countryAverages?.[c.code] ?? c.avgScore,
-        }));
         return {
           verified: data.verified,
           verifiedScore: data.score,
-          percentile: data.percentile,
+          percentile: typeof data.percentile === 'number' ? data.percentile : null,
+          countryAverages: data.countryAverages ?? {},
           ...localStats,
-          countryBenchmarks: benchmarks,
         };
       }
     } catch {
@@ -152,8 +167,8 @@ export async function submitRoundAndRank(params: {
   return {
     verified: localReplay.valid,
     verifiedScore: authoritativeScore,
-    percentile: estimateGlobalPercentile(authoritativeScore, skin.medianScore),
+    percentile: null,
+    countryAverages: {},
     ...localStats,
-    countryBenchmarks: skin.countryBenchmarks,
   };
 }

@@ -1,0 +1,43 @@
+{
+  "round": {
+    "fps": 25.2,
+    "seconds": 10
+  },
+  "result": {
+    "damage": "4 片",
+    "percentileBanner": "🏆 個人最佳 4 片",
+    "countryStripPresent": false
+  },
+  "toastAfterCopy": "已複製戰績文案！",
+  "toastAfterCard": "已下載 9:16 戰績圖！",
+  "afterPlayAgainStatus": "overlay-backdrop result-backdrop hidden",
+  "api": [
+    "OPTIONS http://localhost:8787/api/event",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "POST http://localhost:8787/api/event",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "OPTIONS http://localhost:8787/api/score",
+    "  -> FAILED http://localhost:8787/api/score net::ERR_CONNECTION_REFUSED",
+    "POST http://localhost:8787/api/score",
+    "  -> FAILED http://localhost:8787/api/score net::ERR_CONNECTION_REFUSED",
+    "POST http://localhost:8787/api/event",
+    "OPTIONS http://localhost:8787/api/event",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "POST http://localhost:8787/api/event",
+    "OPTIONS http://localhost:8787/api/event",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "OPTIONS http://localhost:8787/api/event",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED",
+    "POST http://localhost:8787/api/event",
+    "  -> FAILED http://localhost:8787/api/event net::ERR_CONNECTION_REFUSED"
+  ],
+  "errors": [
+    "console: Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "console: Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "console: Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "console: Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "console: Failed to load resource: net::ERR_CONNECTION_REFUSED"
+  ]
+}
