@@ -1,6 +1,7 @@
 import type { MarbleAudio } from './audio';
 import { RAILS } from './layout';
-import { DEFAULT_NAMES, MarbleRace, RACE_COLORS, RaceEvent, Racer, cleanNames, fillNames } from './race';
+import { LAP, MarbleRace, RACE_COLORS, RaceEvent, Racer, cleanNames, fillNames } from './race';
+import { S } from './strings';
 import type { MarbleScene } from './scene3d';
 import { PACE, type MarbleSimulation } from './simulation';
 import { ChatMessage, TwitchChat, channelId, parseCommand } from './twitch';
@@ -31,8 +32,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
 export class RaceUi {
   active = false;
   private race: MarbleRace | null = null;
-  private names = DEFAULT_NAMES.slice(0, 8) as string[];
+  private names = S.names.slice(0, 8);
   private readonly joined: string[] = [];
+  private readonly banned = new Set<string>();
+  private readonly kickList = el('div', 'mr-kick');
+  private armed: Racer | null = null;
   private pick: string | null = null;
   private laps: number;
   private chat: TwitchChat | null = null;
@@ -44,14 +48,14 @@ export class RaceUi {
   private directorAt = 0;
   private winnerSeen = false;
   private winAt = -Infinity;
-  private readonly goal = el('span', 'mr-tag mr-goal', '終點');
+  private readonly goal = el('span', 'mr-tag mr-goal', S.goal);
 
   private readonly root = el('div', 'mr');
   private readonly setup = el('section', 'mr-setup');
   private readonly lineup = el('div', 'mr-lineup');
   private readonly edit = el('textarea');
   private readonly chatState = el('p', 'mr-chat');
-  private readonly startBtn = el('button', 'mr-main', '開始比賽');
+  private readonly startBtn = el('button', 'mr-main', S.start);
   private readonly board = el('ol', 'mr-board');
   private readonly head = el('p', 'mr-head');
   private readonly ticker = el('p', 'mr-ticker');
@@ -59,7 +63,7 @@ export class RaceUi {
   private readonly push = el('button', 'mr-main mr-push');
   private readonly result = el('section', 'mr-result');
   private readonly bar = el('div', 'mr-bar');
-  private readonly director = el('button', '', '回到導播');
+  private readonly director = el('button', '', S.toDirector);
   private readonly labels = new Map<Racer, HTMLElement>();
   private tickerTimer = 0;
 
@@ -74,13 +78,27 @@ export class RaceUi {
     this.laps = options.laps;
     this.buildSetup();
     this.ticker.setAttribute('role', 'status');
-    const quit = el('button', '', '離開比賽');
+    const quit = el('button', '', S.quit);
     quit.onclick = () => this.exit();
     this.director.onclick = () => {
       scene.setMode('director');
       onChange();
     };
     this.push.onclick = () => this.boostPick();
+    // 直播中遇到不雅名稱：點排行榜上的觀眾兩下就換掉
+    this.board.addEventListener('pointerdown', (e) => {
+      const li = (e.target as Element).closest('li');
+      const r = li && this.race?.order[Array.from(this.board.children).indexOf(li)];
+      if (!r || !this.joined.includes(r.name)) return;
+      if (this.armed === r) this.kick(r.name);
+      this.armed = this.armed === r ? null : r;
+      this.lastOrder = '';
+      setTimeout(() => {
+        if (this.armed !== r) return;
+        this.armed = null;
+        this.lastOrder = '';
+      }, 3000);
+    });
     this.bar.append(this.push, this.director, quit);
     this.root.append(this.goal, this.setup, this.head, this.board, this.ticker, this.count, this.bar, this.result);
     host.append(this.root);
@@ -127,7 +145,7 @@ export class RaceUi {
     if (this.timerEnd) {
       const left = Math.max(0, Math.ceil((this.timerEnd - performance.now()) / 1000));
       const t = this.root.querySelector('.mr-wait');
-      if (t) t.textContent = `${left} 秒後開始`;
+      if (t) t.textContent = S.startsIn(left);
     }
     const race = this.race;
     if (!race) return;
@@ -140,6 +158,8 @@ export class RaceUi {
         this.audio.chime('tick');
       }
     }
+    const total = LAP * this.laps;
+    this.audio.music(race.phase === 'running' && !this.winnerSeen ? Math.max(0, Math.min(1, 1 - race.order[0].eta / total)) : null);
     this.paintBoard(race);
     this.paintLabels(race);
     this.aimDirector(race);
@@ -179,6 +199,7 @@ export class RaceUi {
     this.labels.forEach((t) => t.remove());
     this.labels.clear();
     this.scene.setColors(null);
+    this.audio.music(null);
     this.scene.finishShot = false;
     this.count.textContent = '';
     this.ticker.classList.remove('is-on');
@@ -186,20 +207,20 @@ export class RaceUi {
 
   private handle(e: RaceEvent, race: MarbleRace): void {
     if (e.type === 'go') {
-      this.count.textContent = '放！';
+      this.count.textContent = S.go;
       this.audio.chime('go');
       this.paintPush();
       setTimeout(() => {
         if (this.race === race) this.count.textContent = '';
       }, 900);
     } else if (e.type === 'lead') {
-      this.say(`${e.racer.name} 超過 ${e.passed.name}，衝上第一！`, e.racer);
+      this.say(S.lead(e.racer.name, e.passed.name), e.racer);
       this.audio.chime('lead');
-    } else if (e.type === 'climb') this.say(`${e.racer.name} 一口氣追到第 ${e.rank}`, e.racer);
-    else if (e.type === 'lastLap') this.say(`最後一圈！${e.racer.name} 領先`, e.racer);
-    else if (e.type === 'boost') this.say(`${e.racer.name} 被推了一把！`, e.racer);
+    } else if (e.type === 'climb') this.say(S.climb(e.racer.name, e.rank), e.racer);
+    else if (e.type === 'lastLap') this.say(S.lastLap(e.racer.name), e.racer);
+    else if (e.type === 'boost') this.say(S.boosted(e.racer.name), e.racer);
     else if (e.type === 'finish') {
-      this.say(e.rank === 1 ? `${e.racer.name} 奪冠！` : `${e.racer.name} 第 ${e.rank} 名`, e.racer);
+      this.say(e.rank === 1 ? S.wins(e.racer.name) : S.place(e.racer.name, e.rank), e.racer);
       if (e.rank === 1) {
         this.winnerSeen = true;
         this.winAt = performance.now();
@@ -248,15 +269,15 @@ export class RaceUi {
 
   private paintBoard(race: MarbleRace): void {
     const lap = Math.min(this.laps, Math.max(...race.racers.map((r) => r.laps)) + 1);
-    this.head.textContent = `第 ${lap}／${this.laps} 圈　${(race.elapsed / PACE).toFixed(0)} 秒`;
+    this.head.textContent = `${S.lapOf(lap, this.laps)}　${(race.elapsed / PACE).toFixed(0)} ${S.sec}`;
     const key = race.order.map((r, i) => `${r.name}${r.boosts}${r.finish ?? ''}${this.gap(race, i)}`).join();
     if (key === this.lastOrder) return;
     this.lastOrder = key;
     this.board.replaceChildren(
       ...race.order.map((r, i) => {
-        const li = el('li', r.name === this.pick ? 'is-pick' : '');
+        const li = el('li', `${r.name === this.pick ? 'is-pick ' : ''}${this.joined.includes(r.name) ? 'is-viewer' : ''}`);
         li.style.setProperty('--c', r.color);
-        li.append(el('i'), el('b', '', r.name), el('span', '', this.gap(race, i)));
+        li.append(el('i'), el('b', '', this.armed === r ? S.kick(r.name) : r.name), el('span', '', this.gap(race, i)));
         return li;
       })
     );
@@ -264,9 +285,9 @@ export class RaceUi {
 
   private gap(race: MarbleRace, i: number): string {
     const r = race.order[i];
-    if (r.finish !== null) return i === 0 ? '冠軍' : `+${((r.finish - race.order[0].finish!) / PACE).toFixed(1)}`;
+    if (r.finish !== null) return i === 0 ? S.champion : `+${((r.finish - race.order[0].finish!) / PACE).toFixed(1)}`;
     if (race.elapsed < 9) return '';
-    return i === 0 ? '領先' : `+${Math.max(0, (r.eta - race.order[0].eta) / PACE).toFixed(0)}`;
+    return i === 0 ? S.leader : `+${Math.max(0, (r.eta - race.order[0].eta) / PACE).toFixed(0)}`;
   }
 
   private paintLabels(race: MarbleRace): void {
@@ -287,7 +308,7 @@ export class RaceUi {
     const me = this.race?.racers.find((r) => r.name === this.pick);
     this.push.hidden = !me;
     if (!me) return;
-    this.push.textContent = me.boosts > 0 ? `推 ${me.name} 一把` : '已經推過了';
+    this.push.textContent = me.boosts > 0 ? S.push(me.name) : S.pushed;
     this.push.disabled = me.boosts <= 0 || this.race?.phase !== 'running';
     this.push.style.setProperty('--c', me.color);
   }
@@ -300,7 +321,7 @@ export class RaceUi {
       const streak = hit ? this.streak() + 1 : 0;
       this.saveStreak(streak);
       const rank = race.order.findIndex((r) => r.name === this.pick) + 1;
-      verdict = hit ? (streak > 1 ? `你押對了！連續 ${streak} 場` : '你押對了！') : `你押的 ${this.pick} 拿到第 ${rank} 名`;
+      verdict = hit ? (streak > 1 ? S.streak(streak) : S.right) : S.wrong(this.pick, rank);
     }
     const title = el('h2', '', first.name);
     title.style.setProperty('--c', first.color);
@@ -308,24 +329,24 @@ export class RaceUi {
     race.order.slice(0, 3).forEach((r) => {
       const li = el('li');
       li.style.setProperty('--c', r.color);
-      li.append(el('i'), el('b', '', r.name), el('span', '', `${((r.finish ?? 0) / PACE).toFixed(1)} 秒`));
+      li.append(el('i'), el('b', '', r.name), el('span', '', `${((r.finish ?? 0) / PACE).toFixed(1)} ${S.sec}`));
       list.append(li);
     });
-    const again = el('button', 'mr-main', '再來一場');
+    const again = el('button', 'mr-main', S.again);
     again.onclick = () => this.open();
-    const copy = el('button', '', '複製戰績');
+    const copy = el('button', '', S.copy);
     copy.onclick = () => {
-      const text = `彈珠大賽冠軍：${race.order.slice(0, 3).map((r, i) => `${i + 1}. ${r.name}`).join('　')}${verdict ? `\n${verdict}` : ''}\n${location.origin}${location.pathname}?race=1`;
+      const text = `${S.share}${race.order.slice(0, 3).map((r, i) => `${i + 1}. ${r.name}`).join('　')}${verdict ? `\n${verdict}` : ''}\n${location.origin}${location.pathname}?race=1`;
       navigator.clipboard.writeText(text).then(
-        () => (copy.textContent = '已複製'),
-        () => (copy.textContent = '瀏覽器不允許複製')
+        () => (copy.textContent = S.copied),
+        () => (copy.textContent = S.noCopy)
       );
     };
-    const back = el('button', '', '回沙盒');
+    const back = el('button', '', S.sandbox);
     back.onclick = () => this.exit();
     const actions = el('div', 'mr-actions');
     actions.append(again, copy, back);
-    this.result.replaceChildren(el('p', 'mr-kicker', '冠軍'), title);
+    this.result.replaceChildren(el('p', 'mr-kicker', S.champion), title);
     if (verdict) this.result.append(el('p', 'mr-verdict', verdict));
     this.result.append(list, actions);
     // 先讓觀眾看完衝線，再蓋上頒獎卡
@@ -352,17 +373,17 @@ export class RaceUi {
   // ───────── 報名 ─────────
 
   private roster(): string[] {
-    if (!this.joined.length) return fillNames(this.names, 2);
-    return fillNames(cleanNames(this.joined), 6);
+    if (!this.joined.length) return fillNames(this.names, 2, S.names);
+    return fillNames(this.joined, 6, S.names);
   }
 
   private buildSetup(): void {
-    const title = el('h2', '', '押誰會贏？');
-    const hint = el('p', '', '點一顆幫它加油，比賽中可以推它一把。撥片會偏袒落後的珠子，最後一刻都可能翻盤。');
+    const title = el('h2', '', S.title);
+    const hint = el('p', '', S.hint);
     const laps = el('div', 'mr-laps');
     laps.setAttribute('role', 'group');
-    laps.setAttribute('aria-label', '圈數');
-    for (const [n, t] of [[2, '2 圈，約 2 分半'], [3, '3 圈，約 4 分']] as const) {
+    laps.setAttribute('aria-label', S.lapCount);
+    for (const [n, t] of [[2, S.laps2], [3, S.laps3]] as const) {
       const b = el('button', '', t);
       b.setAttribute('aria-pressed', String(n === this.laps));
       b.onclick = () => {
@@ -379,30 +400,30 @@ export class RaceUi {
       this.names = cleanNames(this.edit.value.split('\n'));
       this.renderLineup();
     };
-    const editLabel = el('label', '', '一行一個名字，2 到 12 顆');
+    const editLabel = el('label', '', S.nameHint);
     editLabel.htmlFor = 'mr-names';
-    names.append(el('summary', '', '改名字'), editLabel, this.edit);
+    names.append(el('summary', '', S.rename), editLabel, this.edit);
 
     const chat = el('details');
     const row = el('div', 'mr-row');
     const input = el('input');
     input.id = 'mr-channel';
-    input.placeholder = 'Twitch 頻道名稱';
-    input.setAttribute('aria-label', 'Twitch 頻道名稱');
+    input.placeholder = S.channel;
+    input.setAttribute('aria-label', S.channel);
     input.autocomplete = 'off';
     input.value = this.options.channel;
-    const go = el('button', '', '連線');
+    const go = el('button', '', S.connect);
     go.onclick = () => {
       const id = channelId(input.value);
       if (id) this.connect(id);
-      else this.chatState.textContent = '頻道名稱不對，請填 3 到 25 個英數字或底線。';
+      else this.chatState.textContent = S.badChannel;
     };
     row.append(input, go);
-    this.chatState.textContent = '觀眾打 !join 報名，比賽中打 !推 幫自己加速。只讀聊天室，不需登入。';
-    chat.append(el('summary', '', '讓聊天室觀眾參賽'), row, this.chatState);
+    this.chatState.textContent = S.chatHint;
+    chat.append(el('summary', '', S.chat), row, this.chatState, this.kickList);
 
     this.startBtn.onclick = () => this.start();
-    const close = el('button', '', '回沙盒');
+    const close = el('button', '', S.sandbox);
     close.onclick = () => this.exit();
     const actions = el('div', 'mr-actions');
     actions.append(this.startBtn, close);
@@ -410,7 +431,35 @@ export class RaceUi {
     this.setup.append(title, hint, this.lineup, laps, names, chat, ...(wait ? [wait] : []), actions);
   }
 
+  /** 移除觀眾：這次開著頁面期間不能再報名；比賽中則立刻換成預設名字 */
+  private kick(name: string): void {
+    this.banned.add(name);
+    const i = this.joined.indexOf(name);
+    if (i >= 0) this.joined.splice(i, 1);
+    if (this.pick === name) this.pick = null;
+    const r = this.race?.racers.find((o) => o.name === name);
+    if (r && this.race) {
+      r.name = S.names.find((n) => !this.race!.racers.some((o) => o.name === n)) ?? '—';
+      const tag = this.labels.get(r);
+      if (tag) tag.textContent = r.name;
+      this.ticker.classList.remove('is-on');
+      this.lastOrder = '';
+      this.paintPush();
+    }
+    if (this.root.dataset.view === 'setup') this.renderLineup();
+  }
+
   private renderLineup(): void {
+    this.kickList.replaceChildren();
+    if (this.joined.length) {
+      this.kickList.append(el('p', '', S.kickHint));
+      for (const name of this.joined) {
+        const b = el('button', '', name);
+        b.setAttribute('aria-label', S.kick(name));
+        b.onclick = () => this.kick(name);
+        this.kickList.append(b);
+      }
+    }
     this.lineup.replaceChildren(
       ...this.roster().map((name, i) => {
         const b = el('button', '', name);
@@ -424,7 +473,7 @@ export class RaceUi {
         return b;
       })
     );
-    this.startBtn.textContent = this.pick ? `押 ${this.pick}，開始比賽` : '開始比賽';
+    this.startBtn.textContent = this.pick ? S.startWith(this.pick) : S.start;
   }
 
   private connect(channel: string): void {
@@ -432,9 +481,9 @@ export class RaceUi {
     this.joined.length = 0;
     this.chat = new TwitchChat(channel, (m) => this.onChat(m), (s) => {
       this.chatState.textContent =
-        s === 'online' ? `已連上 ${channel}，觀眾打 !join 就會出現在名單。`
-        : s === 'connecting' ? `正在連線到 ${channel}…`
-        : '連線中斷，正在重試…';
+        s === 'online' ? S.online(channel)
+        : s === 'connecting' ? S.connecting(channel)
+        : S.offline;
     });
   }
 
@@ -447,12 +496,12 @@ export class RaceUi {
       if (r && this.race?.boost(r)) this.paintPush();
       return;
     }
-    if (this.joined.includes(name)) return;
+    if (this.joined.includes(name) || this.banned.has(name)) return;
     this.joined.push(name);
     // 名額滿了就讓最早報名的人讓位，下一場大家都有機會
     if (this.joined.length > RACE_COLORS.length) this.joined.shift();
     if (this.root.dataset.view === 'setup') this.renderLineup();
-    else if (this.race) this.say(`${name} 報名了下一場`, this.race.order[0]);
+    else if (this.race) this.say(S.joinedNext(name), this.race.order[0]);
   }
 
   private streak(): number {

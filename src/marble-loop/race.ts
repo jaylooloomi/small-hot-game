@@ -27,7 +27,7 @@ const LEFT: Record<string, readonly [atStart: number, atEnd: number]> = {
   feed: [19.7, 17.6], cup0: [17.6, 16.2], mid: [16.2, 9.4], cup1: [9.4, 8], upper: [8, 1.4], cup2: [1.4, 0],
   top: [47.5, 46],
 };
-const LAP = 47.5;
+export const LAP = 47.5;
 
 function secondsLeft(m: Marble): number {
   const q = m.motion;
@@ -42,7 +42,7 @@ function secondsLeft(m: Marble): number {
 
 export interface Racer {
   readonly marbleId: number;
-  readonly name: string;
+  name: string;
   readonly color: string;
   laps: number;
   boosts: number;
@@ -199,9 +199,9 @@ export function cleanNames(raw: readonly string[]): string[] {
 }
 
 /** 人數不足時用預設選手補滿 */
-export function fillNames(names: readonly string[], target: number): string[] {
+export function fillNames(names: readonly string[], target: number, spare: readonly string[] = DEFAULT_NAMES): string[] {
   const out = [...names];
-  for (const n of DEFAULT_NAMES) {
+  for (const n of spare) {
     if (out.length >= target) break;
     if (!out.includes(n)) out.push(n);
   }

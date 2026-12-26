@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_NAMES, MAX_RACERS, MarbleRace, RACE_COLORS, RaceEvent, cleanNames, fillNames } from './race';
 import { MarbleSimulation } from './simulation';
+import { STRINGS } from './strings';
 import { channelId, parseChatLine, parseCommand } from './twitch';
 
 function play(seed: number, count: number, laps: number, onTick?: (r: MarbleRace) => void) {
@@ -55,6 +56,12 @@ describe('marble race', () => {
 });
 
 describe('names and chat', () => {
+  it('gives every language 12 usable default names and no leftover Chinese in English', () => {
+    for (const s of Object.values(STRINGS)) expect(cleanNames(s.names)).toEqual(s.names);
+    const en = Object.values(STRINGS.en).map((v) => (typeof v === 'function' ? (v as (...a: unknown[]) => string)('A', 2) : String(v)));
+    expect(en.join()).not.toMatch(/[一-龥ぁ-ヶ가-힣]/);
+  });
+
   it('cleans, dedupes and caps names', () => {
     expect(cleanNames([' 小美 ', '小美', '', '\u202e壞人\u0000', 'a'.repeat(40)])).toEqual(['小美', '壞人', 'a'.repeat(12)]);
     expect(cleanNames(Array.from({ length: 50 }, (_, i) => `n${i}`))).toHaveLength(MAX_RACERS);

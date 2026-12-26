@@ -565,3 +565,28 @@ body {
   border-bottom: 4px dashed #1d1008;
   color: #1d1008;
 }
+
+.mr-kick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mr-kick p {
+  flex-basis: 100%;
+  margin-top: 8px;
+}
+.mr-board .is-viewer {
+  cursor: pointer;
+  pointer-events: auto;
+}
+/* 小螢幕也一定看得到開始鍵 */
+.mr-setup {
+  padding-bottom: 0;
+}
+.mr-setup .mr-actions {
+  position: sticky;
+  bottom: 0;
+  margin: 0 -20px;
+  padding: 12px 20px 16px;
+  background: #1d110a;
+}
