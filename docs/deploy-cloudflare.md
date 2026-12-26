@@ -65,7 +65,7 @@ VITE_RANKING_API=http://localhost:8787 npm run build   # 另一終端機建置�
 
 ### 上線前待辦（需主人決定／提供）
 
-- 正式網域：`index.html`、`games/*/index.html` 的 `og:url`／`og:image`／`canonical` 目前指向 GitHub Pages（`https://jaylooloomi.github.io/small-hot-game/`）；改用 Cloudflare 網域時需同步修改。
+- 正式網域：`index.html`、`games/*/index.html` 的 `og:url`／`og:image`／`canonical` 目前指向 GitHub Pages（`https://jaylooloomi.github.io/stream-playbox/`）；改用 Cloudflare 網域時需同步修改。
 - `ALLOWED_ORIGINS` 設為正式網域。
 - D1 資料庫建立與遷移（見上方）。
 
