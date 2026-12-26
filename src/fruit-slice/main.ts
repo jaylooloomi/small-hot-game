@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { generateSeed } from '../engine/prng';
 import { SliceAudio } from './audio';
 import { FRUITS } from './catalog';
-import { MAX_SCORE, rankTitle, ratioText, shareText, SHOTS, TIME_LIMIT, verdict, type Shot } from './challenge';
+import { dailyId, duelUrl, MAX_SCORE, parseDuel, rankTitle, ratioText, shareText, SHOTS, TIME_LIMIT, verdict, type Shot } from './challenge';
 import { loadProgress, recordFruit, saveProgress } from './progress';
 import { FruitSandbox } from './sandbox';
 
@@ -103,9 +103,16 @@ async function start(): Promise<void> {
   const book = $<HTMLDialogElement>('fruit-book');
   const challengeButton = $<HTMLButtonElement>('btn-challenge');
   let lastShots: Shot[] = [];
+  /** 朋友下的戰帖；打完一次就收起來 */
+  let duel = parseDuel(params);
+  let puzzleId = 0;
+  const playedToday = () => progress.daily.id === dailyId(Date.now());
+  const idleLabel = () => (duel ? '接受戰帖' : playedToday() ? '平分挑戰' : '今日挑戰');
+  challengeButton.textContent = idleLabel();
+  if (duel) setHint(`朋友切了 ${duel.score} 分，按「接受戰帖」切同一組水果`);
   function leaveChallenge(): void {
     document.body.classList.remove('is-challenge');
-    challengeButton.textContent = '平分挑戰';
+    challengeButton.textContent = idleLabel();
     $('challenge-hud').hidden = true;
     setHint('');
   }
@@ -119,30 +126,38 @@ async function start(): Promise<void> {
     document.body.classList.add('is-challenge');
     challengeButton.textContent = '結束挑戰';
     setHint('');
-    box.startChallenge();
+    puzzleId = duel?.id ?? (playedToday() ? 1 + (generateSeed() % 9_999_999) : dailyId(Date.now()));
+    box.startChallenge(puzzleId);
   }
   function showResult(shots: Shot[]): void {
     lastShots = shots;
     const total = shots.reduce((sum, s) => sum + s.score, 0);
     const record = total > progress.best;
-    if (record) {
-      progress.best = total;
-      saveProgress(localStorage, progress);
-    }
+    if (record) progress.best = total;
+    const daily = puzzleId === dailyId(Date.now()) && !playedToday();
+    if (daily) progress.daily = { id: puzzleId, score: total };
+    saveProgress(localStorage, progress);
     $('result-title').textContent = rankTitle(total);
     $('result-score').innerHTML = `<b>${total}</b> / ${MAX_SCORE}`;
-    $('result-best').textContent = record ? '個人新紀錄！' : `個人最佳 ${progress.best}`;
+    const notes = [record ? '個人新紀錄！' : `個人最佳 ${progress.best}`];
+    if (duel) {
+      const gap = total - duel.score;
+      notes.unshift(gap > 0 ? `贏朋友 ${gap} 分！` : gap < 0 ? `輸朋友 ${-gap} 分` : '跟朋友平手');
+      duel = null;
+    } else if (daily) notes.unshift('今日挑戰完成，明天換新題');
+    challengeButton.textContent = idleLabel();
+    $('result-best').textContent = notes.join('　');
     $('result-list').innerHTML = shots
       .map((s) => `<li><b>${s.kind.zh}</b><span>目標 ${ratioText(s.target)}</span><span>${s.actual === null ? '沒切' : ratioText(s.actual, 1)}</span><i>${s.score}</i></li>`)
       .join('');
-    $('result-copy').textContent = '複製戰績';
+    $('result-copy').textContent = '複製戰帖';
     if (!result.open) result.showModal();
   }
   challengeButton.onclick = toggleChallenge;
   $('result-again').onclick = toggleChallenge;
   $('result-close').onclick = () => result.close();
   $('result-copy').onclick = async () => {
-    const text = shareText(lastShots, location.origin + location.pathname);
+    const text = shareText(lastShots, duelUrl(location.origin + location.pathname, { id: puzzleId, score: lastShots.reduce((sum, s) => sum + s.score, 0) }));
     try {
       await navigator.clipboard.writeText(text);
       $('result-copy').textContent = '已複製';

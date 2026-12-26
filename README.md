@@ -40,7 +40,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **遊戲大廳首頁**：打開 `/`（約 18 KB gzip，秒開不載入 Three.js）
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
-- **無限切水果沙盒**：打開 `/games/fruit-slice/`（自動循環；按 `C` 玩平分挑戰、`B` 看圖鑑；拖曳畫線自己切、點水果堆指定下一顆、空白鍵換下一顆、`H` 隱藏介面。直播疊圖用 `?ui=0`，重現同一串隨機用 `?seed=數字`）
+- **無限切水果沙盒**：打開 `/games/fruit-slice/`（自動循環；按 `C` 玩每日同題的平分挑戰、`B` 看圖鑑；拖曳畫線自己切、點水果堆指定下一顆、空白鍵換下一顆、`H` 隱藏介面。直播疊圖用 `?ui=0`，重現同一串隨機用 `?seed=數字`）
 - **試玩貓貓存錢屋**：打開 `/games/cat-bank/`（預設無限自動循環；`?clean=1` 隱藏介面給 OBS 用、`?seed=數字` 重現同一串演出；每次進場隨機換房子，可用 `?house=cottage|castle|mushroom|cat`、`?color=lime|pink|sky|grape|tangerine|cherry|mint|midnight` 固定）
 - **試玩疊環大師**：打開 `/games/ring-sort/`（直播待機背景：`?auto=1&ui=0&speed=2`，自動無限過關、隱藏介面）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）

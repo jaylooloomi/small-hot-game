@@ -1,5 +1,6 @@
-import type { SeededRng } from '../engine/prng';
+import { SeededRng } from '../engine/prng';
 import type { FruitKind } from './catalog';
+import { FruitBag } from './director';
 
 /** 平分挑戰：一刀把水果切成指定比例，依真實體積計分。 */
 export const SHOTS = 5;
@@ -19,6 +20,44 @@ export interface Shot {
 export function makeTargets(rng: SeededRng): number[] {
   const pool = [50, 40, 30, 25];
   return Array.from({ length: SHOTS }, (_, i) => (i === 0 || i === SHOTS - 1 ? 50 : pool[rng.int(0, pool.length - 1)]));
+}
+
+export interface Puzzle {
+  kind: FruitKind;
+  /** 水果外形種子 */
+  seed: number;
+  /** 擺放角度 */
+  yaw: number;
+  target: number;
+}
+
+/** 題號決定五顆水果、外形、角度與比例：同題號在任何裝置都是同一份考題。 */
+export function makePuzzles(id: number): Puzzle[] {
+  const rng = new SeededRng(id);
+  const bag = new FruitBag(rng);
+  return makeTargets(rng).map((target) => ({ kind: bag.next(), seed: rng.int(1, 0x7ffffffe), yaw: rng.range(-1.1, 1.1), target }));
+}
+
+/** 每日題號：以台灣時間換日，例如 20261226 */
+export function dailyId(now: number): number {
+  return Number(new Date(now + 8 * 3600_000).toISOString().slice(0, 10).replaceAll('-', ''));
+}
+
+export interface Duel {
+  id: number;
+  score: number;
+}
+
+/** 解析戰帖連結；格式不對就當作沒有戰帖。 */
+export function parseDuel(params: URLSearchParams): Duel | null {
+  const [id, score] = [params.get('duel') ?? '', params.get('score') ?? ''];
+  if (!/^\d{1,9}$/.test(id) || !/^\d{1,3}$/.test(score)) return null;
+  const duel = { id: Number(id), score: Number(score) };
+  return duel.id > 0 && duel.score <= MAX_SCORE ? duel : null;
+}
+
+export function duelUrl(base: string, { id, score }: Duel): string {
+  return `${base}?duel=${id}&score=${score}`;
 }
 
 export function smallerShare(a: number, b: number): number {
@@ -60,5 +99,5 @@ export function rankTitle(total: number): string {
 export function shareText(shots: readonly Shot[], url: string): string {
   const total = shots.reduce((sum, s) => sum + s.score, 0);
   const lines = shots.map((s) => `${s.kind.zh}　目標 ${ratioText(s.target)}　→ ${s.actual === null ? '沒切' : ratioText(s.actual, 1)}`);
-  return [`平分挑戰 ${total}/${MAX_SCORE}「${rankTitle(total)}」`, ...lines, url].join('\n');
+  return [`平分挑戰 ${total}/${MAX_SCORE}「${rankTitle(total)}」`, ...lines, `同一組題目，換你切：${url}`].join('\n');
 }

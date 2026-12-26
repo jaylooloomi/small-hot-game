@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const DROPS = 150;
+const DROPS = 220;
 const STAINS = 46;
 
 /** 飛濺果汁與砧板上的汁漬；全部用固定物件池，長時間播放不會累積記憶體。 */
@@ -48,18 +48,19 @@ export class Juice {
     }
   }
 
-  spray(from: THREE.Vector3, along: THREE.Vector3, span: number, color: number, count: number): void {
+  spray(from: THREE.Vector3, along: THREE.Vector3, span: number, color: number, count: number, scale = 1): void {
     this.fading = false;
     for (let i = 0; i < count; i++) {
       const index = this.cursor++ % DROPS;
       const s = this.state[index];
       const side = Math.random() < 0.5 ? -1 : 1;
       s.live = true;
-      s.size = 0.012 + Math.random() ** 3 * 0.034;
+      s.size = (0.012 + Math.random() ** 3 * 0.034) * scale;
       s.p.copy(from).addScaledVector(along, (Math.random() - 0.5) * span);
       s.v.set(-along.z * side, 0, along.x * side).multiplyScalar(0.4 + Math.random() * 1.7);
       s.v.addScaledVector(along, (Math.random() - 0.5) * 1.4);
       s.v.y = 0.8 + Math.random() * 2.3;
+      s.v.multiplyScalar(0.7 + scale * 0.3);
       this.drops.setColorAt(index, this.color.set(color));
     }
     this.drops.instanceColor!.needsUpdate = true;

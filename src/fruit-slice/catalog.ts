@@ -18,6 +18,15 @@ export interface FruitKind {
   tune?: readonly [number, number, number];
 }
 
+/** 切下去的聲音：脆、軟、多汁、硬殼 */
+export type Texture = 'crisp' | 'soft' | 'juicy' | 'shell';
+const TEXTURES: Record<string, Texture> = {
+  apple: 'crisp', starfruit: 'crisp', waxapple: 'crisp', guava: 'crisp', persimmon: 'crisp',
+  avocado: 'soft', mango: 'soft', banana: 'soft', papaya: 'soft', fig: 'soft', sugarapple: 'soft', loquat: 'soft', dragon: 'soft', kiwi: 'soft',
+  coconut: 'shell', durian: 'shell', pineapple: 'shell', mangosteen: 'shell',
+};
+export const textureOf = (kind: FruitKind): Texture => TEXTURES[kind.family] ?? 'juicy';
+
 const WHEEL = [['slices', 'lie'], ['slices', 'lie'], ['halves', 'lie'], ['quarters', 'lie']] as const;
 const LONG = [['halves', 'away'], ['quarters', 'away'], ['slices', 'away']] as const;
 const SMALL = [['halves', 'away'], ['halves', 'lie'], ['quarters', 'away'], ['slices', 'lie']] as const;

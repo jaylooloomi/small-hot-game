@@ -8,6 +8,8 @@ export interface Progress {
   /** 每種金色水果切過幾顆 */
   gold: Record<string, number>;
   best: number;
+  /** 最近一次每日挑戰；同一天只記第一次 */
+  daily: { id: number; score: number };
 }
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -26,9 +28,11 @@ export function loadProgress(store: Store): Progress {
   try {
     const raw = JSON.parse(store.getItem(KEY) ?? '{}') as Partial<Progress> | null;
     const best = typeof raw?.best === 'number' && Number.isFinite(raw.best) ? raw.best : 0;
-    return { seen: counts(raw?.seen), gold: counts(raw?.gold), best };
+    const { id, score } = (raw?.daily ?? {}) as Partial<Progress['daily']>;
+    const daily = Number.isFinite(id) && Number.isFinite(score) ? { id: id!, score: score! } : { id: 0, score: 0 };
+    return { seen: counts(raw?.seen), gold: counts(raw?.gold), best, daily };
   } catch {
-    return { seen: {}, gold: {}, best: 0 };
+    return { seen: {}, gold: {}, best: 0, daily: { id: 0, score: 0 } };
   }
 }
 

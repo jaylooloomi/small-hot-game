@@ -2,8 +2,8 @@ import type RapierType from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { SeededRng } from '../engine/prng';
 import type { SliceAudio } from './audio';
-import { FRUITS, type FruitKind } from './catalog';
-import { makeTargets, scoreShot, SHOTS, smallerShare, TIME_LIMIT, type Shot } from './challenge';
+import { FRUITS, type FruitKind, textureOf } from './catalog';
+import { makePuzzles, scoreShot, SHOTS, smallerShare, TIME_LIMIT, type Puzzle, type Shot } from './challenge';
 import { FruitBag, planRound, type CutStep, type RoundPlan } from './director';
 import { buildFruit, finishFruit, isGolden, poseQuaternion, soupBounds, soupGeometry, warmupFruit, type FruitData, type FruitModel } from './fruitMesh';
 import { Juice } from './juice';
@@ -41,6 +41,21 @@ const MAX_PIECES = 60;
 const GRAVITY = -14;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
+
+interface Challenge {
+  puzzles: Puzzle[];
+  shots: Shot[];
+}
+
+/** 剖開整顆時的專屬驚喜 */
+const SURPRISES: Record<string, { color: number; count: number; size: number; puddle: number }> = {
+  coconut: { color: 0xe6f1f3, count: 110, size: 2.4, puddle: 1.5 },
+  pomegranate: { color: 0xc4082a, count: 60, size: 2.2, puddle: 0.6 },
+  passion: { color: 0xffb52a, count: 50, size: 2.1, puddle: 0.9 },
+  watermelon: { color: 0, count: 60, size: 2.1, puddle: 1.1 },
+};
+/** 殼太硬，第一刀會先彈開 */
+const HARD = new Set(['coconut', 'durian']);
 
 export interface SandboxOptions {
   seed: number;
@@ -85,7 +100,7 @@ export class FruitSandbox {
   private serving = false;
   private readonly manual: { point: THREE.Vector3; yaw: number }[] = [];
   private skipRequested = false;
-  private challenge: { targets: number[]; shots: Shot[] } | null = null;
+  private challenge: Challenge | null = null;
   /** 挑戰剩餘秒數；null 代表沒在計時 */
   timeLeft: number | null = null;
   /** 挑戰切完後，要標示百分比的水果塊 */
@@ -174,8 +189,13 @@ export class FruitSandbox {
   }
 
   private refill(slot: PileSlot): void {
-    if (!this.worker) return this.fillSlot(slot);
     this.reserve(slot);
+    this.build(slot);
+  }
+
+  /** 交給背景執行緒；沒有就當場算 */
+  private build(slot: PileSlot): void {
+    if (!this.worker) return this.placeFruit(slot, buildFruit(slot.kind!, slot.seed));
     slot.pending = true;
     this.jobs.set(++this.jobId, slot);
     this.worker.postMessage({ id: this.jobId, kind: slot.kind!.id, seed: slot.seed });
@@ -328,12 +348,22 @@ export class FruitSandbox {
       }
     }
     if (!hit) return;
+    const whole = this.pieces.length === 1;
+    const texture = textureOf(this.kind);
     this.cutting = true;
     const above = point.clone().setY(top + 0.32).addScaledVector(along, 0.55);
     const down = point.clone().setY(0.005).addScaledVector(along, -0.25);
     yield* this.moveKnife(above, yaw, 0.1, 0.3 * tempo);
+    if (whole && !this.challenge && HARD.has(this.kind.family)) {
+      const hitAt = point.clone().setY(top - 0.03).addScaledVector(along, 0.1);
+      yield* this.moveKnife(hitAt, yaw, 0.02, 0.09);
+      this.audio.crack();
+      this.stage.shake(0.6);
+      this.freeze = 0.06;
+      yield* this.moveKnife(above, yaw, 0.16, 0.32, easeOut);
+    }
     const drop = (0.17 + top * 0.07) * tempo;
-    this.audio.slice(drop);
+    this.audio.slice(drop, texture);
     let sprayed = false;
     const from = above.clone();
     yield* this.tween(drop, (t) => {
@@ -361,6 +391,13 @@ export class FruitSandbox {
       this.juice.spray(point.clone().setY(0.25), along, 1.3, this.kind.juice, 10);
       this.juice.stain(point.x + 0.1, point.z + this.rng.range(-0.35, 0.35), this.rng.range(0.35, 0.75), this.kind.juice, 0.24);
       this.audio.plop(0.24);
+      const surprise = whole && SURPRISES[this.kind.family];
+      if (surprise) {
+        const color = surprise.color || this.kind.juice;
+        this.audio.gush();
+        this.juice.spray(point.clone().setY(top * 0.5), along, 1.1, color, surprise.count, surprise.size);
+        this.juice.stain(point.x, point.z + 0.15, surprise.puddle, color, 0.3);
+      }
     }
     yield* this.moveKnife(point.clone().setY(top + 0.4).addScaledVector(along, 0.3), yaw, 0.06, 0.18 * tempo, easeOut);
     this.cutting = false;
@@ -451,9 +488,18 @@ export class FruitSandbox {
     return from[this.rng.int(0, from.length - 1)];
   }
 
+  /** 挑戰指定的水果：不佔水果堆的位置，從後方跳進來 */
+  private order({ kind, seed }: Puzzle): PileSlot {
+    const slot: PileSlot = { position: new THREE.Vector3(0, 0, -6), mesh: null, model: null, kind, seed, pending: true, age: 0 };
+    this.build(slot);
+    return slot;
+  }
+
   private *round(): Script {
-    while (!this.slots.some((s) => s.kind && s.age >= 0.5)) yield;
-    const slot = this.pickSlot();
+    const aim = this.challenge;
+    const puzzle = aim?.puzzles[aim.shots.length];
+    while (!puzzle && !this.slots.some((s) => s.kind && s.age >= 0.5)) yield;
+    const slot = puzzle ? this.order(puzzle) : this.pickSlot();
     while (!slot.mesh) yield;
     this.wanted = null;
     const { mesh, model, kind, seed } = slot as { mesh: THREE.Mesh; model: FruitModel; kind: FruitKind; seed: number };
@@ -470,9 +516,8 @@ export class FruitSandbox {
     };
     const plan = planRound(kind, probe, seed);
     // 挑戰模式：水果斜著放，不能靠砧板對齊
-    const aim = this.challenge;
-    const q = aim
-      ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.rng.range(-1.1, 1.1)).multiply(poseQuaternion(kind, 'lie', plan.roll))
+    const q = puzzle
+      ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), puzzle.yaw).multiply(poseQuaternion(kind, 'lie', plan.roll))
       : poseQuaternion(kind, plan.pose, plan.roll);
     const box = soupBounds(model.soup, q);
     const slices = !aim && plan.steps[0].type === 'slice';
@@ -483,6 +528,8 @@ export class FruitSandbox {
     );
 
     // 從水果堆跳上砧板
+    mesh.visible = true;
+    mesh.scale.setScalar(1);
     const start = mesh.position.clone();
     const q0 = mesh.quaternion.clone();
     this.audio.whoosh();
@@ -519,9 +566,9 @@ export class FruitSandbox {
   }
 
   /** 平分挑戰的一題：限時內一刀定生死 */
-  private *challengeTurn(game: { targets: number[]; shots: Shot[] }): Script {
+  private *challengeTurn(game: Challenge): Script {
     const index = game.shots.length;
-    const target = game.targets[index];
+    const target = game.puzzles[index].target;
     this.manual.length = 0;
     this.skipRequested = false;
     this.options.onAim(index, target, this.kind);
@@ -686,8 +733,8 @@ export class FruitSandbox {
 
   // ───── 對外操作 ─────
 
-  startChallenge(): void {
-    this.challenge = { targets: makeTargets(this.rng), shots: [] };
+  startChallenge(id: number): void {
+    this.challenge = { puzzles: makePuzzles(id), shots: [] };
     this.wanted = null;
     this.manual.length = 0;
     if (!this.serving) this.skipRequested = true;

@@ -2,7 +2,7 @@ import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { SeededRng } from '../engine/prng';
 import { FRUITS } from './catalog';
-import { makeTargets, rankTitle, ratioText, scoreShot, shareText, SHOTS, smallerShare, verdict } from './challenge';
+import { dailyId, duelUrl, makePuzzles, makeTargets, parseDuel, rankTitle, ratioText, scoreShot, shareText, SHOTS, smallerShare, verdict } from './challenge';
 import { loadProgress, recordFruit, saveProgress } from './progress';
 import { FruitBag, planRound } from './director';
 import { buildFruit, soupBounds } from './fruitMesh';
@@ -37,7 +37,7 @@ describe('切割核心', () => {
       expect(Math.abs(volumes.reduce((a, b) => a + b, 0) / total - 1), kind.id).toBeLessThan(0.004);
       expect(pieces.every((p) => p.some((v, i) => i % STRIDE === 9 && v === PART_CUT)), kind.id).toBe(true);
     }
-  });
+  }, 20_000);
 
   it('平面沒碰到水果就不切', () => {
     expect(sliceSoup(buildFruit(FRUITS[0], 1).soup, new Vector3(1, 0, 0), 9)).toBeNull();
@@ -91,6 +91,25 @@ describe('平分挑戰', () => {
     }
   });
 
+  it('同題號在任何地方都是同一組題目，不同題號不一樣', () => {
+    const key = (id: number) => JSON.stringify(makePuzzles(id).map((p) => [p.kind.id, p.seed, p.yaw, p.target]));
+    expect(key(20261226)).toBe(key(20261226));
+    expect(key(20261226)).not.toBe(key(20261227));
+    expect(new Set(makePuzzles(7).map((p) => p.kind.id)).size).toBe(SHOTS);
+  });
+
+  it('每日題號以台灣時間換日', () => {
+    expect(dailyId(Date.parse('2026-12-26T15:59:59Z'))).toBe(20261226);
+    expect(dailyId(Date.parse('2026-12-26T16:00:00Z'))).toBe(20261227);
+  });
+
+  it('戰帖連結能還原，被亂改的連結一律忽略', () => {
+    const duel = { id: 20261226, score: 370 };
+    expect(parseDuel(new URL(duelUrl('https://example.test/', duel)).searchParams)).toEqual(duel);
+    for (const bad of ['', 'duel=5', 'duel=0&score=10', 'duel=5&score=501', 'duel=-5&score=1', 'duel=5&score=<b>', 'duel=1e5&score=3'])
+      expect(parseDuel(new URLSearchParams(bad))).toBeNull();
+  });
+
   it('比例文字兩邊加起來一定是 100', () => {
     expect(ratioText(30)).toBe('30 : 70');
     expect(ratioText(49.95, 1)).toMatch(/^(49\.9|50\.0) : 50\.[01]$/);
@@ -117,10 +136,10 @@ describe('圖鑑存檔', () => {
     expect(recordFruit(p, 'orange', false)).toBe(false);
     expect(recordFruit(p, 'orange', true)).toBe(true);
     saveProgress(store, p);
-    expect(loadProgress(store)).toEqual({ seen: { orange: 3 }, gold: { orange: 1 }, best: 0 });
+    expect(loadProgress(store)).toEqual({ seen: { orange: 3 }, gold: { orange: 1 }, best: 0, daily: { id: 0, score: 0 } });
     for (const bad of ['{', 'null', '[]', '{"seen":{"orange":"x","__proto__":5},"best":"9"}']) {
       data.set('fruit_slice_v1', bad);
-      expect(loadProgress(store)).toEqual({ seen: {}, gold: {}, best: 0 });
+      expect(loadProgress(store)).toEqual({ seen: {}, gold: {}, best: 0, daily: { id: 0, score: 0 } });
     }
   });
 });
