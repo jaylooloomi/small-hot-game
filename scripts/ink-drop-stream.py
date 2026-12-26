@@ -54,6 +54,56 @@ def check_codec(image, source, expected):
                 video.release()
 
 
+def solo_smoke(page, output):
+    """Use the same seeded stream page and its manual animation clock."""
+    def click(selector):
+        page.locator(selector).evaluate("button => button.click()")
+
+    def advance(n=1):
+        page.evaluate("(n) => step(n, 100)", n)
+
+    def first_clear():
+        for taps in range(1, 61):
+            click("nav button.suggested")
+            advance(2)
+            score = int(page.locator(".stats b").first.text_content())
+            if score >= 100:
+                return taps, score
+        raise AssertionError("No first clear after following 60 suggestions")
+
+    page.keyboard.press("h")
+    click("footer button:nth-child(2)")
+    advance(150)
+    assert page.locator("#time").text_content() == "1:00"
+    assert page.locator(".stats b").all_text_contents() == ["00000", "00000"]
+    click("#options button:first-child")
+    advance()
+    assert page.locator("#landing i").count()
+    page.keyboard.press("g")
+    advance()
+    assert page.locator("#landing i").count() == 0
+    assert page.locator("nav .suggested").count() == 0
+    page.keyboard.press("g")
+    advance()
+    if output:
+        page.screenshot(path=output / "practice.png")
+    first = first_clear()
+    if output:
+        page.screenshot(path=output / "first-clear.png")
+    page.evaluate("""for(let i=0;i<65 && !document.querySelector('#result').textContent;i++)
+                       step(1,1000)""")
+    advance(50)
+    assert page.locator("#result .retry").is_visible()
+    if output:
+        page.screenshot(path=output / "solo-result.png")
+    score = int(page.locator(".stats b").first.text_content())
+    assert int(page.evaluate("localStorage.getItem('orbit-clash.v1.best.0')")) == score
+    click("#result .retry")
+    advance()
+    assert first_clear() == first
+    print("Practice and retry matched", first)
+
+
 def run(browser, output, codec):
     errors = []
     host = browser.new_page(viewport={"width": 540, "height": 960})
@@ -112,6 +162,7 @@ def run(browser, output, codec):
     viewer.locator("nav button").last.tap()
     viewer.wait_for_function("document.querySelector('.stats b').textContent === '00005'")
     assert host.locator("#round").text_content() == "ROUND 02"
+    solo_smoke(host, output)
     assert not errors, errors
     print("Shared move solved and single-player started.")
 

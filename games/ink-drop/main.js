@@ -1,3 +1,4 @@
+import { createSolo, difficulties, summary, verdict } from './solo.js';
 import { createBroadcast } from './broadcast';
 import { faces } from './mascot';
 import { controlsFor } from './controls';
@@ -79,6 +80,11 @@ let mode = 0,
   delay,
   particles = [];
 const hud = createHud(palette);
+const solo = createSolo();
+let waiting = false,
+  roundSeed,
+  hints = true;
+
 const broadcast = createBroadcast();
 const challenge = createChallenge(palette, effect, () => {
   document.body.classList.remove('clean');
@@ -120,11 +126,40 @@ choices.forEach(
       }
     }),
 );
-$('#level').onclick = () => {
-  level = (level + 1) % 3;
-  $('#level').textContent = '難度 · ' + ['練習', '一般', '高手'][level];
-  select(1);
-};
+const levels = difficulties.map((label, index) => {
+  const choice = document.createElement('button');
+  choice.textContent = index === 0 ? '練習 · 有提示' : label;
+  choice.onclick = () => {
+    if (index === 0 && level === 0) {
+      hints = !hints;
+      solo.setHints(hints);
+      difficultyState();
+      return;
+    }
+    if (level === index || (!waiting && !delay && !paused)) return;
+    hints = true;
+    level = index;
+    select(1);
+  };
+  $('#options').append(choice);
+  return choice;
+});
+function difficultyState() {
+  levels.forEach((button, index) => {
+    button.setAttribute('aria-pressed', String(level === index));
+    const toggle = index === 0 && level === 0;
+    if (index === 0)
+      button.textContent = toggle
+        ? '練習 · 提示' + (hints ? '開' : '關')
+        : '練習 · 有提示';
+    button.disabled = !toggle && !waiting && !delay && !paused;
+    button.title = toggle
+      ? '切換提示 · G'
+      : button.disabled
+        ? '暫停後可換難度重開'
+        : '切換難度會重開';
+  });
+}
 $('#sound').onclick = () =>
   ($('#sound').textContent = toggleSound() ? '音效開' : '音效關');
 let updateFaces;
@@ -139,16 +174,22 @@ const replayLabel = $('#replay');
 function toggleReplay() {
   if (!clip || paused) return;
   autoReplay = false;
-  if ($('#result button')) $('#result button').textContent = '精彩回放 · R';
+  if ($('#result .watch')) $('#result .watch').textContent = '精彩回放 · R';
   replayTime = replayTime === null ? 0 : null;
-  delay = 1800;
+  delay = mode ? Infinity : 1800;
   particles = [];
   hud.reset();
   input.reset();
   document.body.classList.toggle('replaying', replayTime !== null);
 }
 replayLabel.onclick = toggleReplay;
-function start() {
+function start(seed = Math.floor(Math.random() * 4294967296)) {
+  roundSeed = seed;
+  waiting = mode !== 0;
+  solo.reset(mode, level, hints);
+  difficultyState();
+  $('#result').classList.toggle('human', waiting);
+
   replayTime = null;
   clip = null;
   autoReplay = false;
@@ -160,7 +201,7 @@ function start() {
   input.reset();
   hud.reset();
   cheer('加油');
-  boards = createPair(mode, Math.floor(Math.random() * 4294967296));
+  boards = createPair(mode, roundSeed);
   left = DURATION;
   history.record(boards, left, null);
   pick = -1;
@@ -185,7 +226,9 @@ function start() {
   updateFaces = faces();
 }
 function pause() {
+  if(!paused&&mode&&delay&&replayTime===null)return;
   paused = !paused;
+  difficultyState();
   document.body.classList.toggle('paused', paused);
   input.reset();
   $('#pause').textContent = paused ? '暫停中 · P 繼續' : '';
@@ -261,7 +304,9 @@ function finish(i) {
     broadcast.invite(clip.puzzle, '第 ' + round + ' 局 · ' + names[clip.side]);
   }
   autoReplay = !!clip && !mode && !reducedMotion.matches;
-  delay = autoReplay ? 1700 : 3500;
+  delay = mode ? Infinity : autoReplay ? 1700 : 3500;
+  solo.finish();
+  difficultyState();
   if (i >= 0) wins[i]++;
   if (!mode && pick >= 0 && i >= 0) streak = pick === i ? streak + 1 : 0;
   const outcome =
@@ -274,18 +319,57 @@ function finish(i) {
     : boards.some((b) => b.dead)
       ? '堆頂'
       : '時間到';
-  $('#result').innerHTML =
-    (i < 0 ? '平手！' : names[i] + ' 勝出！') +
-    '<small>' +
-    reason +
-    '　' +
-    boards[0].score +
-    ' : ' +
-    boards[1].score +
-    outcome +
-    '</small>';
+  if (!mode)
+    $('#result').innerHTML =
+      (i < 0 ? '平手！' : names[i] + ' 勝出！') +
+      '<small>' +
+      reason +
+      '　' +
+      boards[0].score +
+      ' : ' +
+      boards[1].score +
+      outcome +
+      '</small>';
+  if (mode) {
+    const result = $('#result');
+    const title =
+      i < 0
+        ? '平手！'
+        : mode === 1
+          ? i === 0
+            ? '你贏了！'
+            : '電腦勝出'
+          : names[i] + ' 勝出！';
+    result.textContent = title;
+    const details = document.createElement('small');
+    details.textContent =
+      (mode === 1 ? verdict(boards) : reason) +
+      '　' +
+      boards[0].score +
+      ' : ' +
+      boards[1].score;
+    result.append(details);
+    if (mode === 1) {
+      const stats = document.createElement('small');
+      stats.textContent = summary(boards[0], level);
+      result.append(stats);
+    }
+    for (const [label, style] of [
+      ['下一局', 'next'],
+      ['同牌重試', 'retry'],
+    ]) {
+      const button = document.createElement('button');
+      button.textContent = label;
+      button.className = style;
+      button.onclick = () => {
+        if (!paused) start(style === 'retry' ? roundSeed : undefined);
+      };
+      result.append(button);
+    }
+  }
   if (clip) {
     const watch = document.createElement('button');
+    watch.className = 'watch';
     watch.textContent = autoReplay ? '即將回放 · R' : '精彩回放 · R';
     watch.onclick = toggleReplay;
     $('#result').append(watch);
@@ -294,6 +378,12 @@ function finish(i) {
 function act(i, action) {
   const b = boards[i];
   if (paused || unavailable || delay || b.auto || drops[i]) return;
+  if (waiting) {
+    waiting = false;
+    solo.begin();
+    difficultyState();
+    previous = performance.now();
+  }
   if (action === 'left' || action === 'right')
     b.move(action === 'left' ? -1 : 1, 0);
   if (action === 'spin' && b.turn()) effect('spin');
@@ -303,9 +393,14 @@ function act(i, action) {
 addEventListener('keydown', (e) => {
   if (challenge.open) return;
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'KeyG' && mode === 1 && level === 0) levels[0].click();
   if (e.code === 'KeyH') document.body.classList.toggle('clean');
   if (e.code === 'KeyP') pause();
   if (e.code === 'KeyR') toggleReplay();
+  if (mode && delay && !paused && replayTime === null) {
+    if (e.code === 'KeyN') start();
+    if (e.code === 'KeyT') start(roundSeed);
+  }
 });
 if (new URLSearchParams(location.search).get('clean') === '1')
   document.body.classList.add('clean');
@@ -344,7 +439,7 @@ function frame(now) {
       else start();
     }
   } else {
-    accumulator += dt;
+    if (!waiting) accumulator += dt;
     while (accumulator >= STEP && !delay) {
       accumulator -= STEP;
       input.tick(STEP);
@@ -377,6 +472,7 @@ function frame(now) {
   hud.render(view, replay?.left ?? left, dt);
   broadcast.render(replay?.left ?? left);
   updateFaces(view, replay ? null : winner(boards, left), dt);
+  solo.render(boards[0], !delay);
   // Keep the composited WebGL image between board steps. The handwriting,
   // clock and HUD above are driven independently.
   if (

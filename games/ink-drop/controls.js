@@ -41,6 +41,17 @@ export function controlsFor(act, getMode) {
       for (const [action, label] of Object.entries(labels)) {
         const button = document.createElement('button');
         button.textContent = label;
+        button.dataset.action = action;
+        button.setAttribute(
+          'aria-label',
+          {
+            left: '左移',
+            right: '右移',
+            spin: '順時針旋轉',
+            down: '下移',
+            drop: '直落',
+          }[action],
+        );
         button.style.touchAction = 'none';
         button.onpointerdown = (e) => {
           button.setPointerCapture(e.pointerId);

@@ -48,15 +48,15 @@ function place(grid, shape, x, y) {
   grid.splice(0, H, ...Array.from({ length: lines }, empty), ...kept);
   return lines;
 }
-// Search only spawn-row positions reachable by legal player inputs.
-function plan(board) {
+// Search only placements reachable from the current row without moving upward.
+function plan(board, coaching = false) {
   const queue = [{ x: board.x, s: board.shape, path: [] }];
   const seen = new Set();
   let best = -Infinity,
     choice = [];
   for (const { x, s, path } of queue) {
     const key = x + ':' + s.map((row) => row.join('')).join('/');
-    if (seen.has(key) || !fits(board.grid, s, x, 0)) continue;
+    if (seen.has(key) || !fits(board.grid, s, x, board.y)) continue;
     seen.add(key);
     for (const [dx, shape] of [
       [-1, s],
@@ -65,7 +65,7 @@ function plan(board) {
     ]) {
       queue.push({ x: x + dx, s: shape, path: [...path, { dx, shape }] });
     }
-    let y = 0;
+    let y = board.y;
     while (fits(board.grid, s, x, y + 1)) y++;
     const grid = board.grid.map((row) => row.slice());
     const lines = place(grid, s, x, y);
@@ -81,17 +81,21 @@ function plan(board) {
     });
     heights.slice(1).forEach((h, i) => (rough += Math.abs(h - heights[i])));
     const score =
-      lines * 7 -
+      lines * (coaching ? 30 : 7) -
       holes * 10 -
       rough -
       2 * Math.max(...heights) +
-      board.random() * board.noise;
+      (coaching ? 0 : board.random() * board.noise);
     if (score > best) {
       best = score;
-      choice = path;
+      choice = coaching ? { path, x, y, shape: s, lines } : path;
     }
   }
   return choice;
+}
+export function suggest(board) {
+  if (board.dead) return null;
+  return plan(board, true);
 }
 export class Board {
   grid = Array.from({ length: H }, empty);

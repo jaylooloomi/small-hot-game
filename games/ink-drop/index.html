@@ -743,6 +743,7 @@
     }
   </style>
   <link rel="stylesheet" href="./broadcast.css" />
+  <link rel="stylesheet" href="./solo.css" />
   <main>
     <header>
       <div>
@@ -780,6 +781,8 @@
       <div class="message pink"></div>
       <div class="warning blue"></div>
       <div class="warning pink"></div>
+      <div id="opening" hidden></div>
+      <div id="landing" aria-hidden="true"></div>
       <div id="result" role="status"></div>
       <div id="pause"></div>
       <div id="graphics" role="status" hidden>正在恢復畫面，對局已暫停</div>
@@ -807,9 +810,12 @@
     <footer>
       <button>自動對戰</button><button>單人挑戰</button><button>雙人 PK</button
       ><button>暫停</button><button>全螢幕</button
-      ><button id="level" hidden>難度 · 一般</button
       ><button id="sound">音效關</button>
     </footer>
+    <section id="level" aria-label="單人難度" hidden>
+      <div id="options"></div>
+      <div id="personal"></div>
+    </section>
     <nav></nav>
   </main>
   <dialog id="challenge" aria-labelledby="objective">
