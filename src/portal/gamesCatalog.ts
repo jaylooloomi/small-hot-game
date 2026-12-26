@@ -490,6 +490,19 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'peach-studio',
+    status: 'playable',
+    size: 'half',
+    route: 'games/peach-studio/',
+    coverImage: 'portal/thumb-peach.jpg',
+    copy: {
+      'zh-TW': { title: '蜜桃手作室', description: '拼貼手機殼、推走膜下氣泡，或刷上一層亮晶晶的指彩。', playLabel: '開始手作', howToLabel: '玩法說明', howToSteps: ['點手機殼貼貼紙，往下滑貼膜，拖曳幫甲片上色。'], tip: '選輪播可自動換場，按 H 隱藏按鈕。' },
+      'en': { title: 'Peach Studio', description: 'Decorate cases, smooth out bubbles and paint glossy nails.', playLabel: 'Play', howToLabel: 'How to play', howToSteps: ['Tap to place stickers, swipe down to smooth film or drag to paint.'], tip: 'Press H to hide controls.' },
+      'ja': { title: 'ピーチ工房', description: 'スマホケースのデコ、フィルム貼り、ネイルを楽しもう。', playLabel: '遊ぶ', howToLabel: '遊び方', howToSteps: ['タップでシールを貼り、下にスワイプして気泡を取り、ドラッグで爪を塗ります。'], tip: 'Hで操作パネルを隠します。' },
+      'ko': { title: '복숭아 공방', description: '폰 케이스 꾸미기, 필름 붙이기, 네일 아트를 즐겨요.', playLabel: '시작', howToLabel: '게임 방법', howToSteps: ['탭해서 스티커를 붙이고 아래로 밀어 기포를 빼거나 드래그해서 칠하세요.'], tip: 'H로 메뉴를 숨겨요.' },
+    },
+  },
+  {
     id: 'marble-loop',
     status: 'playable',
     size: 'half',

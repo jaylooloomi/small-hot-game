@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>蜜桃手作室 · Peach Studio</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #573538;
+        font:
+          15px system-ui,
+          sans-serif;
+        background: #f7ded5;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+      }
+      header,
+      footer {
+        position: fixed;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        pointer-events: none;
+      }
+      header {
+        top: 4%;
+      }
+      footer {
+        bottom: 4%;
+        flex-direction: column;
+      }
+      nav,
+      button {
+        border: none;
+        border-radius: 30px;
+        background: #fffaf4;
+        color: inherit;
+        font: 600 15px system-ui;
+        cursor: pointer;
+      }
+      nav {
+        padding: 5px;
+        display: flex;
+        box-shadow: 0 5px 24px #713d4022;
+        pointer-events: auto;
+      }
+      button {
+        padding: 10px 18px;
+      }
+      button.active {
+        background: #a34351;
+        color: white;
+      }
+      button:hover:not(.active) {
+        background: #ffe6db;
+      }
+      aside {
+        position: fixed;
+        left: 4%;
+        top: 4%;
+        font: bold italic 26px Georgia;
+        color: #883f48;
+      }
+      small {
+        display: block;
+        font: 600 12px system-ui;
+        letter-spacing: 4px;
+      }
+      #hint {
+        background: #fff9;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-size: 13px;
+      }
+      .clean :is(header, footer, aside) {
+        display: none;
+      }
+      @media (max-width: 850px) {
+        aside {
+          display: none;
+        }
+        button {
+          padding: 10px 12px;
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>Peach Studio<small>蜜桃手作室</small></aside>
+    <header>
+      <nav>
+        <button class="active">手機殼</button><button>貼膜</button
+        ><button>美甲</button><button>輪播</button>
+      </nav>
+    </header>
+    <footer>
+      <div id="hint"></div>
+      <nav>
+        <button id="play">Ⅱ 暫停</button><button id="speed">1×</button
+        ><button id="next">換款 ↻</button><button id="hide">隱藏</button>
+      </nav>
+    </footer>
+    <script type="module" src="/src/peach-studio/main.ts"></script>
+  </body>
+</html>
