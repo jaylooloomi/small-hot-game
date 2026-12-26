@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="zh-Hant">
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -72,9 +72,57 @@
         gap: 1px;
       }
     }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      text-align: center;
+    }
+    #hud b,
+    #hud div {
+      position: absolute;
+      transform: translateX(-50%);
+      padding: 5px 10px;
+      background: #132022df;
+      border-radius: 18px;
+      white-space: nowrap;
+    }
+    #hud div {
+      top: 10px;
+      left: 50%;
+      line-height: 1.6;
+    }
+    #rice {
+      color: #aff2ff;
+    }
+    #corn {
+      color: #ffd47a;
+    }
+    body:has(#hud:not([hidden])) header {
+      display: none;
+    }
+    #play {
+      background: #b8dfd0;
+      color: #1c342a;
+    }
+    @media (max-width: 390px) {
+      nav {
+        font-size: 12px;
+        gap: 0;
+      }
+      button {
+        padding: 8px 4px;
+      }
+    }
   </style>
   <header><a href="../../">‹ 大廳</a>｜穀物慢時光　<span></span></header>
+  <section id="hud" hidden>
+    <div><strong id="score"></strong><br /><small id="hint"></small></div>
+    <b id="rice">白米</b><b id="corn">玉米</b>
+  </section>
   <nav>
+    <button id="play">挑戰</button><button id="exit" hidden>回到觀賞</button>
     <button id="next"></button><button id="pause">暫停</button
     ><button id="speed">1×</button><button id="sound">開聲音</button
     ><button id="hide">隱藏</button>

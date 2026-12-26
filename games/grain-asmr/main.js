@@ -1,3 +1,4 @@
+import { initPhysics, makeTray, dt, scoreGrain } from './physics.js';
 import * as T from 'three';
 
 const rand = Math.random,
@@ -67,7 +68,7 @@ const sticks = [-1, 1].map(() => {
     const m = mesh(new T.CylinderGeometry(r1, r2, len, 24), color, g, 0.32);
     m.position.y = -y - len / 2;
   }
-  section(0, 3.6, 0.037, 0.081, 0xc48a51);
+  section(0, 3.6, 0.046, 0.081, 0xc48a51);
   section(3.6, 10, 0.081, 0.126, 0x62261e);
   for (const d of [3.6, 3.72, 3.77, 4.4])
     section(d, 0.029, 0.087, 0.087, 0xefbb62);
@@ -93,8 +94,8 @@ const pairs = [
   [5, 6],
   [2, 3],
 ];
-const count = 1440,
-  batches = 24;
+const count = 560;
+
 const dummy = new T.Object3D();
 const grains = types.map(([, color], i) => {
   const geo = new T.SphereGeometry(1, 14, 10);
@@ -123,74 +124,144 @@ const grains = types.map(([, color], i) => {
   return m;
 });
 const el = (id) => document.getElementById(id);
-let arrival = 0,
-  round = 0,
-  time = 0,
-  particles = [],
-  paths = [],
+let round = 0,
   pace = 1,
   paused = false,
-  previous = -1;
+  tray,
+  particles,
+  stroke,
+  clock,
+  drag;
+const cursor = { x: 0, y: 0, z: 1, gap: 0.4 };
 function reset() {
-  arrival = round ? 1 : 0;
-  time = 0;
-  previous = -1;
-  const pair = pairs[round++ % pairs.length];
+  tray?.world.free();
+  tray = makeTray();
+  clock = 0;
+  stroke = null;
+  drag = null;
+  Object.assign(cursor, { x: 0, y: 0, z: 1, gap: 0.4 });
+  const pair = mode === 'watch' ? pairs[round++ % pairs.length] : pairs[0];
   el('next').textContent = pair.map((i) => types[i][0]).join('・') + ' ↻';
   document.querySelector('span').textContent = '第 ' + round + ' 輪';
   grains.forEach((m) => (m.count = 0));
-  const tilt = rand() * 0.32 - 0.16;
-  paths = Array.from({ length: batches }, (_, i) => {
-    const side = i % 2 ? 1 : -1,
-      row = Math.floor(i / 2);
-    return {
-      side,
-      x: side * (1.96 + rand() * 0.42),
-      y: -2.6 + row * 0.133 + rand() * 0.17,
-      bend: rand() * 0.6 - 0.3,
-    };
-  });
+  // Stagger the layers so the initial pour starts without interpenetration.
+  const cells = [];
+  for (let j = -5; j <= 5; j++)
+    for (let i = -10; i <= 10; i++)
+      if ((i / 10.5) ** 2 + (j / 5.5) ** 2 <= 1)
+        cells.push([i * 0.26, 1.96 + j * 0.26]);
   particles = Array.from({ length: count }, (_, i) => {
-    const side = i % 2,
-      k = pair[side],
+    const [x, y] = cells[i % cells.length],
+      layer = Math.floor(i / cells.length);
+    const k = pair[rand() < 0.54 ? 0 : 1],
       m = grains[k],
       index = m.count++;
-    m.setColorAt(index, new T.Color().setScalar(0.68 + rand() * 0.43));
-    const a = rand() * tau,
-      r = Math.sqrt(rand()),
-      x = 3.16 * r * cos(a),
-      y = 2.12 + 1.74 * r * sin(a) + tilt * x;
-    const b = rand() * tau,
-      s = Math.sqrt(rand());
-    return {
+    const scale = 0.88 + rand() * 0.2;
+    const size = types[k].slice(2).map((v) => v * scale);
+    const body = tray.add(
       k,
-      index,
-      x,
-      y,
-      z: (1 - r * r) * rand() * 0.34,
-      a: b,
-      scale: 0.84 + rand() * 0.28,
-      dx: s * cos(b) * 1.21,
-      dy: s * sin(b) * 0.84,
-      dz: (1 - s) * rand() * 0.31,
-      delay: rand() * 0.14,
-      spin: rand() * 5 - 2.5,
-      ox: 0,
-      oy: 0,
-    };
+      size,
+      [
+        x + 0.11 * sin(layer * 2),
+        y + 0.11 * cos(layer * 2),
+        0.16 + layer * 0.25 + rand() * 0.04,
+      ],
+      rand() * tau,
+    );
+    m.setColorAt(index, new T.Color().setScalar(0.68 + rand() * 0.43));
+    return { k, index, size, body };
   });
-  // Take matching grains from the exposed lower edge first.
-  for (let side = 0; side < 2; side++) {
-    particles
-      .filter((_, i) => i % 2 === side)
-      .sort((a, b) => a.y - b.y)
-      .forEach((p, i) => {
-        p.batch = 2 * Math.floor(i / (count / batches)) + side;
-      });
-  }
   for (const m of grains) if (m.count) m.instanceColor.needsUpdate = true;
 }
-reset();
+let mode = 'watch',
+  remaining = 30;
+const hud = el('hud'),
+  scoreboard = el('score');
+const zones = [-1, 1].map((side, i) => {
+  const zone = new T.Mesh(
+    new T.PlaneGeometry(3.82, 3.8),
+    new T.MeshBasicMaterial({
+      color: i ? 0xffac31 : 0x90dfec,
+      transparent: true,
+      opacity: 0.115,
+      depthWrite: false,
+    }),
+  );
+  zone.position.set(side * 2.11, -2.2, 0.003);
+  scene.add(zone);
+  return zone;
+});
+function tally() {
+  let good = 0,
+    bad = 0;
+  for (const p of particles) {
+    const { x, y } = p.body.translation();
+    const value = scoreGrain(p.k, x, y);
+    if (value > 0) good++;
+    if (value < 0) bad++;
+  }
+  return { good, bad, points: Math.max(0, good * 2 - bad) };
+}
+function report() {
+  const { good, bad, points } = tally();
+  scoreboard.textContent =
+    Math.ceil(remaining) +
+    ' 秒　✓ ' +
+    good +
+    '　× ' +
+    bad +
+    '　' +
+    points +
+    ' 分';
+  if (mode === 'finish') {
+    let best = points;
+    try {
+      best = Math.max(points, Number(localStorage.getItem('grainBest')) || 0);
+      localStorage.setItem('grainBest', String(best));
+    } catch {
+      /* Storage may be disabled in a stream overlay. */
+    }
+    el('hint').textContent =
+      '本局 ' + points + ' 分 · 個人最佳 ' + best + ' 分';
+  }
+}
+function changeMode(next) {
+  mode = next;
+  const watch = next === 'watch';
+  zones.forEach((z) => (z.visible = !watch));
+  hud.hidden = watch;
+  el('next').hidden = el('speed').hidden = el('hide').hidden = !watch;
+  el('exit').hidden = watch;
+  el('pause').hidden = next === 'finish';
+  el('play').textContent = watch
+    ? '挑戰'
+    : next === 'finish'
+      ? '再玩一次'
+      : '重來';
+  if (next === 'finish') {
+    drag = null;
+    report();
+    return;
+  }
+  paused = false;
+  el('pause').textContent = '暫停';
+  remaining = 30;
+  if (!watch) {
+    document.body.classList.remove('clean');
+    el('hint').textContent = '拖動筷子　左下白米 · 右下玉米　對 +2 錯 −1';
+  }
+  reset();
+  if (!watch) report();
+}
+el('play').onclick = () => changeMode('play');
+el('exit').onclick = () => changeMode('watch');
+
+el('play').disabled = true;
+initPhysics().then(() => {
+  el('play').disabled = false;
+  changeMode('watch');
+  renderer.setAnimationLoop(frame);
+});
 let audio,
   enabled = false;
 function rustle() {
@@ -213,63 +284,136 @@ function rustle() {
   source.connect(audio.destination);
   source.start();
 }
-function draw() {
-  const lift = camera.top + 5;
-  const step = Math.min(batches - 1, Math.floor(time)),
-    path = paths[step];
-  const f = time - step,
-    back = smooth((time - batches) / 2.35);
-  if (!paused && step !== previous && f > 0.22) {
-    rustle();
-    previous = step;
-  }
-  const progress = smooth((f - 0.21) / 0.61);
-  const reach = smooth(f / 0.18) - smooth((f - 0.76) / 0.24);
-  const edge = 0.39 + step * 0.125;
-  const cx = path.x * progress + sin(progress * Math.PI) * path.bend;
-  const cy = mix(edge, path.y, progress);
-  sticks.forEach((g, i) => {
-    const sign = i * 2 - 1;
-    g.position.set(
-      (cx + sign * (1.05 - 0.54 * reach)) * (1 - back),
-      mix(mix(-0.4, cy + 0.18, reach), -5, back),
-      0.12 + 0.59 * (1 - reach),
-    );
-    g.rotation.set(-0.13, 0, sign * 0.19 - cx * 0.073);
-  });
+// Plan only the chopsticks. Grains have no destination or scripted transforms.
+function chooseStroke() {
+  const side = rand() < 0.5 ? -1 : 1;
+  const kind = pairs[(round - 1) % pairs.length][side === 1 ? 1 : 0];
+  let score = Infinity,
+    goal;
+  const lane = side * (0.25 + rand() * 1.65);
   for (const p of particles) {
-    const target = paths[p.batch];
-    const t = smooth((time - p.batch - 0.14 - p.delay) / 0.61);
-    const wave = sin(Math.PI * t);
-    const u = smooth((time - batches - p.delay * 4) / 2.1);
-    const arc = sin(Math.PI * u);
-    const gather = smooth(t * 3) * (1 - smooth((t - 0.65) * 3));
-    let x = mix(p.x, target.x + p.dx, t);
-    x = mix(x, target.x * t + target.bend * wave + p.dx * 0.38, gather);
-    const y = mix(p.y, target.y + p.dy, t);
-    const [, , sx, sy, sz] = types[p.k];
-    if (!paused) {
-      p.ox *= 0.965;
-      p.oy *= 0.965;
+    const pos = p.body.translation();
+    if (
+      p.k !== kind ||
+      (pos.y < -0.3 && pos.x * side > 0.2) ||
+      pos.y < -2.95 ||
+      Math.abs(pos.x) > 3.25
+    )
+      continue;
+    const rank = pos.y + 0.68 * Math.abs(pos.x - lane) + rand() * 0.38;
+    if (rank < score) {
+      score = rank;
+      goal = pos;
     }
-    dummy.position.set(
-      mix(x, p.x, u) + arc * p.spin * 0.52 + p.ox,
-      mix(y, p.y, u) +
-        arc * p.dx +
-        p.oy +
-        lift * (smooth((time - batches - 2) / 0.8) + arrival),
-      sz * p.scale + mix(p.z, p.dz, t) * (1 - wave) + 0.09 * wave + 0.29 * arc,
-    );
-    dummy.rotation.set(
-      0.19 * sin(p.a + t * 6),
-      wave * p.spin * 0.34,
-      p.a + p.spin * (t + u),
-    );
-    dummy.scale.set(sx, sy, sz).multiplyScalar(p.scale);
+  }
+  const { x, y } = goal ?? { x: lane, y: 1 };
+  const dx = side * 2.55 - x,
+    dy = -2.85 - y,
+    length = Math.hypot(dx, dy) || 1;
+  return {
+    x: x - (0.18 * dx) / length,
+    y: y - (0.18 * dy) / length,
+    dx: dx / length,
+    dy: dy / length,
+    distance: Math.min(length + 0.25, 1.9 + rand() * 0.85),
+    age: 0,
+  };
+}
+function advance() {
+  let target;
+  if (drag && !tray.returning) {
+    // Lift between strokes, then lower at the press point, even on a fast swipe.
+    const start = drag.start;
+    const reached =
+      start && Math.hypot(start.x - cursor.x, start.y - cursor.y) < 0.05;
+    if (reached && cursor.z < 0.06) drag.start = null;
+    target = {
+      ...(drag.start || drag),
+      z: drag.start && !reached ? 0.76 : 0.05,
+      gap: 0.054,
+    };
+    if (
+      drag.released &&
+      !drag.start &&
+      Math.hypot(drag.x - cursor.x, drag.y - cursor.y) < 0.06
+    )
+      drag = null;
+  } else if (mode === 'play')
+    target = { x: cursor.x, y: cursor.y, z: 0.85, gap: 0.26 };
+  else {
+    if (!stroke) stroke = chooseStroke();
+    const s = stroke;
+    const f = s.age;
+    const d = s.distance * smooth((f - 0.22) / 0.83);
+    target = {
+      x: s.x + s.dx * d,
+      y: s.y + s.dy * d,
+      z: 0.052 + 0.78 * (1 - smooth(f / 0.22) + smooth((f - 1.05) / 0.19)),
+      gap: 0.06 + 0.25 * (1 - smooth(f / 0.21) + smooth((f - 1.02) / 0.2)),
+    };
+    if (f > 0 || Math.hypot(cursor.x - s.x, cursor.y - s.y) < 0.04) s.age += dt;
+    if (s.age > 1.26) stroke = null;
+    clock += dt;
+    if (clock > 37) {
+      reset();
+      return;
+    }
+    if (clock > 35) {
+      target = { x: 0, y: -3.8, z: 1, gap: 0.4 };
+      if (!tray.returning) {
+        tray.returning = true;
+        tray.world.gravity = { x: 0, y: 21, z: -20 };
+        particles.forEach((p) => p.body.wakeUp());
+      }
+    }
+  }
+  const distance = Math.hypot(target.x - cursor.x, target.y - cursor.y);
+  const speed = cursor.z > 0.62 ? 12 : 5.4;
+  const factor = Math.min(1, (speed * dt) / (distance || 1));
+  cursor.x = mix(cursor.x, target.x, factor);
+  cursor.y = mix(cursor.y, target.y, factor);
+  cursor.z += Math.max(-0.04, Math.min(0.04, target.z - cursor.z));
+  cursor.gap += Math.max(-0.018, Math.min(0.018, target.gap - cursor.gap));
+  tray.tips.forEach((body, i) => {
+    const sign = i * 2 - 1,
+      g = sticks[i];
+    g.rotation.set(-0.34, 0, sign * 0.16 - cursor.x * 0.05);
+    body.setNextKinematicTranslation({
+      x: cursor.x + sign * cursor.gap,
+      y: cursor.y,
+      z: cursor.z,
+    });
+    body.setNextKinematicRotation(g.quaternion);
+  });
+  tray.world.step();
+  if (enabled && audio.currentTime >= nextSound) {
+    let touching = false;
+    for (const tip of tray.tips)
+      tray.world.contactPairsWith(tip.collider(0), (other) => {
+        if (other.parent()?.isDynamic()) touching = true;
+      });
+    if (touching && distance > 0.01) {
+      rustle();
+      nextSound = audio.currentTime + 0.23;
+    }
+  }
+}
+let nextSound = 0;
+function draw() {
+  if (mode !== 'watch') {
+    for (const [i, zone] of zones.entries()) {
+      const label = el(i ? 'corn' : 'rice');
+      label.style.left = 50 + (50 * zone.position.x) / camera.right + '%';
+      label.style.top = 50 + (50 * 0.55) / camera.top + '%';
+    }
+  }
+  tray.tips.forEach((b, i) => sticks[i].position.copy(b.translation()));
+  for (const p of particles) {
+    dummy.position.copy(p.body.translation());
+    dummy.quaternion.copy(p.body.rotation());
+    dummy.scale.set(...p.size);
     dummy.updateMatrix();
     grains[p.k].setMatrixAt(p.index, dummy.matrix);
-    p.screenX = dummy.position.x;
-    p.screenY = dummy.position.y;
   }
   for (const m of grains) if (m.count) m.instanceMatrix.needsUpdate = true;
   renderer.render(scene, camera);
@@ -281,7 +425,9 @@ el('pause').onclick = () => {
   paused = !paused;
   el('pause').textContent = paused ? '繼續' : '暫停';
 };
-el('next').onclick = reset;
+el('next').onclick = () => {
+  if (tray) reset();
+};
 el('speed').onclick = () => {
   pace = pace === 1 ? 2 : pace === 2 ? 0.5 : 1;
   el('speed').textContent = pace + '×';
@@ -294,35 +440,58 @@ el('sound').onclick = () => {
   rustle();
 };
 onkeydown = (e) => {
-  if (e.key.toLowerCase() === 'h') clean();
+  if (mode === 'watch' && e.key.toLowerCase() === 'h') clean();
 };
-renderer.domElement.onpointerdown = (e) => {
+const canvas = renderer.domElement;
+function point(e) {
+  return {
+    x: Math.max(
+      -3.8,
+      Math.min(3.8, ((2 * e.clientX) / innerWidth - 1) * camera.right),
+    ),
+    y: Math.max(
+      -3.9,
+      Math.min(3.9, (1 - (2 * e.clientY) / innerHeight) * camera.top),
+    ),
+  };
+}
+canvas.onpointerdown = (e) => {
   if (document.body.classList.contains('clean')) clean();
-  stir(e);
-  rustle();
+  if (paused || !tray || tray.returning || mode === 'finish') return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = { ...point(e), start: point(e) };
+  stroke = null;
 };
-renderer.domElement.onpointermove = (e) => {
-  if (e.buttons) stir(e);
+canvas.onpointermove = (e) => {
+  if (drag && canvas.hasPointerCapture(e.pointerId))
+    Object.assign(drag, point(e));
 };
-function stir(e) {
-  for (const p of particles) {
-    const x = p.screenX - ((2 * e.clientX) / innerWidth - 1) * camera.right;
-    const y = p.screenY - (1 - (2 * e.clientY) / innerHeight) * camera.top;
-    const d = Math.hypot(x, y);
-    if (d < 0.86) {
-      p.ox += x * (1 - d / 0.86);
-      p.oy += y * (1 - d / 0.86);
+canvas.onlostpointercapture = () => {
+  if (drag) drag.released = true;
+};
+let last = performance.now(),
+  debt = 0;
+function frame(now) {
+  if (!paused && mode !== 'finish') {
+    if (mode === 'play') {
+      remaining = Math.max(0, remaining - Math.min(0.5, (now - last) * 0.001));
+      if (!remaining) {
+        changeMode('finish');
+        last = now;
+        draw();
+        return;
+      }
+      report();
+    }
+    debt = Math.min(
+      0.075,
+      debt + (now - last) * 0.001 * (mode === 'watch' ? pace : 1),
+    );
+    while (debt >= dt) {
+      advance();
+      debt -= dt;
     }
   }
-}
-let last = performance.now();
-renderer.setAnimationLoop((now) => {
-  if (!paused) {
-    const dt = Math.min(0.08, (now - last) / 1000) * pace;
-    if (arrival) arrival = Math.max(0, arrival - dt * 1.1);
-    else time += dt;
-  }
   last = now;
-  if (time > batches + 2.8) reset();
   draw();
-});
+}
