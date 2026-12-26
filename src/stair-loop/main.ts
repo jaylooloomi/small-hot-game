@@ -7,7 +7,7 @@ import {
   waveTiming,
   type Route,
 } from "./routes";
-import { batchStage, useDetailedGeometry } from "./rendering";
+import { batchStage, useDetailedGeometry, contactLighting } from "./rendering";
 import { createPortraits } from "./portraits";
 import { StarHunt, names, hatFor, hats, colors } from "./stars";
 import { createLake } from "./lake";
@@ -95,6 +95,7 @@ floor.rotation.x = -Math.PI / 2;
 floor.castShadow = false;
 const lamps = new T.MeshStandardMaterial({ color: 0xfff0af });
 const lake = createLake(scene, sun, sky, floor.material, lamps);
+const contacts = contactLighting(names.length);
 function buildStage(route: Route) {
   const stage = new T.Group();
 
@@ -224,7 +225,7 @@ function buildStage(route: Route) {
   box(red, 3.12, 4.52, -2.13, 0.96, 0.52, 0.06);
   oval(stage, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
 
-  batchStage(stage, lamps);
+  batchStage(stage, lamps, contacts);
   const [launch, landing] = stuntWindow(route);
   return {
     stage,
@@ -359,10 +360,14 @@ for (const b of birds) {
   }
 }
 function syncFlock() {
+  contacts.active.value = count;
   let index = 0;
   for (const bird of birds) {
     if (!bird.root.visible) break;
     bird.root.updateMatrixWorld();
+    contacts.centers[bird.id]
+      .set(0, 0.035, 0.075)
+      .applyMatrix4(bird.body.matrixWorld);
     for (const part of bird.body.children)
       flock.setMatrixAt(index++, part.matrixWorld);
   }
