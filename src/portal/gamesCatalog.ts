@@ -364,6 +364,67 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    id: 'marble-loop',
+    status: 'playable',
+    size: 'half',
+    route: 'games/marble-loop/',
+    coverImage: 'portal/thumb-marble.jpg',
+    copy: {
+      'zh-TW': {
+        title: '木軌彈珠沙盒',
+        description:
+          '一台停不下來的胡桃木彈珠機。搖臂把鋼珠一階階舉上去，再讓它滾過漏斗碗、螺旋塔和蛇形槽，每一圈都有點不一樣。',
+        playLabel: '用瀏覽器看',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '打開就會自己一直跑，拖曳可以轉視角，滾輪或雙指可以縮放。',
+          '點一下大漏斗碗（或按＋）就會從空中投入一顆鋼珠，最多 14 顆。',
+          '「亂數」越高，每圈的速度、路線和碰撞差異越大；「跟拍」會追著一顆鋼珠走。',
+        ],
+        tip: '直播當背景：網址後面加上 ?clean=1 就會隱藏所有按鈕，平常按 H 也可以。',
+      },
+      en: {
+        title: 'Marble Loop',
+        description:
+          'A walnut marble machine that never stops. Rocker arms lift steel balls step by step, then they roll through a funnel, spiral towers, and a winding groove. No two laps match.',
+        playLabel: 'Watch Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'It runs by itself. Drag to look around; scroll or pinch to zoom.',
+          'Tap the big funnel (or press +) to drop in another marble, up to 14.',
+          'Raise the randomness slider for more varied speeds, routes, and collisions, or use the follow camera to chase one marble.',
+        ],
+        tip: 'For a stream background, add ?clean=1 to the URL to hide all controls. The H key does the same.',
+      },
+      ja: {
+        title: '木のビー玉マシン',
+        description:
+          '止まらないウォールナットのビー玉マシン。アームが鉄球を一段ずつ持ち上げ、じょうご皿、らせん塔、くねくね溝を転がり落ちます。毎周ちょっとずつ違います。',
+        playLabel: 'ブラウザで見る',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '開くだけでずっと動きます。ドラッグで視点を回転、ホイールやピンチで拡大縮小。',
+          '大きなじょうご皿をタップ（または＋）すると、鉄球を最大14個まで追加できます。',
+          '「亂數」（ランダム度）を上げると速さ・ルート・衝突の差が大きくなり、「跟拍」（追尾）で1個を追いかけます。',
+        ],
+        tip: '配信の背景には、URLの末尾に ?clean=1 を付けるとボタンが消えます。Hキーでも切り替えられます。',
+      },
+      ko: {
+        title: '나무 구슬 머신',
+        description:
+          '멈추지 않는 호두나무 구슬 머신. 팔이 쇠구슬을 한 단씩 들어 올리면 깔때기, 나선 탑, 구불구불한 홈을 따라 굴러 내려옵니다. 매 바퀴가 조금씩 달라요.',
+        playLabel: '브라우저로 보기',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '열어 두면 계속 움직입니다. 드래그로 시점을 돌리고 휠이나 두 손가락으로 확대하세요.',
+          '큰 깔때기를 누르거나 + 버튼을 누르면 구슬을 최대 14개까지 넣을 수 있습니다.',
+          '「亂數」(무작위) 값을 올리면 속도, 경로, 충돌이 더 다양해지고, 「跟拍」(추적)은 구슬 하나를 따라갑니다.',
+        ],
+        tip: '방송 배경으로 쓸 때는 주소 끝에 ?clean=1 을 붙이면 버튼이 사라집니다. H 키로도 전환됩니다.',
+      },
+    },
+  },
+  {
     id: 'off-time',
     status: 'coming-soon',
     size: 'third',

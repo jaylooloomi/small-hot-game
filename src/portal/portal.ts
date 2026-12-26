@@ -538,7 +538,7 @@ class StreamPlayboxPortal {
     const playable = PORTAL_GAMES.filter((g): g is PortalPlayableGame => g.status === 'playable');
     const comingSoon = PORTAL_GAMES.filter((g): g is PortalComingSoonGame => g.status === 'coming-soon');
     const gridClass =
-      playable.length === 4 ? 'is-four-grid' : playable.length >= 5 ? 'has-featured-pair' : '';
+      playable.length === 4 ? 'is-four-grid' : playable.length >= 5 && playable.length % 3 === 2 ? 'has-featured-pair' : '';
 
     const playableHtml = playable.map((g) => renderPlayableCard(g, this.locale)).join('');
     const soonHtml = comingSoon.map((g) => renderComingSoonCard(g, this.locale)).join('');
