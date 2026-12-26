@@ -87,16 +87,49 @@ export function pattern(label: string | number, random = Math.random) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d);
     const length = path.getTotalLength();
-    for (let t = 0; t <= length + 0.08; t += 0.08) {
-      const p = path.getPointAtLength(t);
-      add(
-        x + p.x,
-        p.y -
-          (/^\d{1,3}$/.test(String(label)) && typeof label === 'string'
-            ? 6
-            : 0),
-      );
+    const offset = typeof label === 'string' && /^\d{1,3}$/.test(label) ? 6 : 0;
+    let previous = path.getPointAtLength(0);
+    let lastX = Math.round(previous.x),
+      lastY = Math.round(previous.y);
+    function mark(px: number, py: number) {
+      const col = Math.round(px),
+        row = Math.round(py);
+      const gap = Math.max(Math.abs(col - lastX), Math.abs(row - lastY));
+      for (let j = 1; j < gap; j++)
+        add(
+          x + lastX + ((col - lastX) * j) / gap,
+          lastY + ((row - lastY) * j) / gap - offset,
+        );
+      add(x + col, row - offset);
+      lastX = col;
+      lastY = row;
     }
+    mark(previous.x, previous.y);
+    // Sample crossings of whole rows or columns along the dominant axis.
+    // This prevents double-width steps on diagonal strokes.
+    for (let t = 0.12; t < length + 0.12; t += 0.12) {
+      const p = path.getPointAtLength(Math.min(t, length));
+      const dx = p.x - previous.x,
+        dy = p.y - previous.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 0.2) {
+        // A new SVG subpath starts here. Don't connect across the pen lift.
+        mark(previous.x, previous.y);
+        lastX = Math.round(p.x);
+        lastY = Math.round(p.y);
+        mark(p.x, p.y);
+      } else {
+        const horizontal = Math.abs(dx) > Math.abs(dy);
+        const from = horizontal ? previous.x : previous.y;
+        const delta = horizontal ? dx : dy;
+        if (delta) {
+          const cross = delta > 0 ? Math.ceil(from) : Math.floor(from);
+          const f = (cross - from) / delta;
+          if (f >= 0 && f <= 1) mark(previous.x + dx * f, previous.y + dy * f);
+        }
+      }
+      previous = p;
+    }
+    mark(previous.x, previous.y);
   }
   if (typeof label === 'number') trace(paths[label]);
   else if (Object.hasOwn(letters, label)) trace(letters[label]);

@@ -1,3 +1,5 @@
+import { contactPose } from './motion';
+import { socketPanel, caseShadow, chromeStudio } from './materials';
 import { BeadSound } from './sound';
 import { encodeDrawing, decodeDrawing } from './drawing';
 import {
@@ -74,7 +76,7 @@ Object.assign(key.shadow.camera, {
   top: 26,
   bottom: -26,
 });
-key.shadow.mapSize.set(2048, 2048);
+key.shadow.mapSize.set(1024, 1024);
 key.shadow.normalBias = 0.035;
 key.shadow.radius = 4;
 scene.add(key);
@@ -100,7 +102,7 @@ function mesh(
 }
 const floor = new T.Mesh(
   new T.PlaneGeometry(200, 200),
-  new T.ShadowMaterial({ opacity: 0.24 }),
+  new T.ShadowMaterial({ opacity: 0.14 }),
 );
 floor.position.z = -1.6;
 floor.receiveShadow = true;
@@ -140,23 +142,15 @@ function batch(geo: T.BufferGeometry, mat: T.Material, z: number) {
   scene.add(obj);
   return obj;
 }
-batch(
-  new T.TorusGeometry(0.355, 0.044, 8, 24),
-  new T.MeshStandardMaterial({ color: 0x434957 }),
-  0.005,
-);
-batch(
-  new T.CircleGeometry(0.35, 24),
-  new T.MeshBasicMaterial({ color: 0x060912 }),
-  0.012,
-);
+scene.add(socketPanel(columns, rows), caseShadow());
 const beads = batch(
   new T.SphereGeometry(0.437, 18, 12),
   new T.MeshStandardMaterial({
     color: 0xffffff,
     metalness: 0.96,
-    roughness: 0.13,
-    envMapIntensity: 1.65,
+    roughness: 0.1,
+    envMap: chromeStudio(),
+    envMapIntensity: 1.38,
   }),
   -0.5,
 );
@@ -164,6 +158,7 @@ beads.castShadow = true;
 beads.count = 0;
 beads.frustumCulled = false;
 const pen = new T.Group();
+pen.position.set(16, -6, 1.2);
 scene.add(pen);
 function tube(
   bottom: number,
@@ -246,6 +241,7 @@ function autoLabel() {
   return label;
 }
 function begin(label = autoLabel()) {
+  contactId = -1;
   raised.clear();
   up = true;
   queue = !playing && drawing ? drawing.slice() : pattern(label);
@@ -378,6 +374,8 @@ $('guess').onclick = $('again').onclick = () => quiz(true);
 $('live').onclick = () => quiz(true, true);
 $('exit').onclick = () => quiz(false);
 
+let contactId = -1;
+let contactHeight = 0;
 function advance(dt: number) {
   if (finished) return;
   if (live && hostStage === 'holding') return;
@@ -426,19 +424,18 @@ function advance(dt: number) {
     dt -= step;
     elapsed += step;
     const f = Math.min(1, elapsed / duration);
-    const smooth = f * f * (3 - 2 * f);
-    pen.position.lerpVectors(start, target, smooth);
-    const contact = up ? 0.82 : 0.13;
-    pen.position.z =
-      start.z +
-      (contact - start.z) * smooth +
-      Math.sin(f * Math.PI) *
-        Math.min(3, start.distanceTo(target) * 0.21 + (up ? 0 : 0.82));
+    const pose = contactPose(f, start.distanceTo(target), start.z, up);
+    pen.position.lerpVectors(start, target, pose.travel);
+    pen.position.z = pose.z;
+    contactId = queue[0];
+    contactHeight = pose.bead;
     const ease = 1 - Math.exp(-16 * step);
     pen.rotation.x += (-0.36 - pen.rotation.x) * ease;
     pen.rotation.y +=
       (tilt + 0.045 * Math.sin(pen.position.x * 0.25) - pen.rotation.y) * ease;
     if (f >= 1 - 1e-8) {
+      heights[contactId] = Number(up);
+      contactId = -1;
       toggle(queue.shift()!, up);
       duration = 0;
       if (!queue.length) {
@@ -480,6 +477,7 @@ $('share').onclick = async () => {
 };
 function mode(hand: boolean, pause = false) {
   manual = hand;
+  if (hand) contactId = -1;
   paused = pause;
   pen.visible = !hand;
   $('draw').hidden = hand;
@@ -626,18 +624,22 @@ renderer.setAnimationLoop(() => {
   if (
     !moving &&
     !needsRender &&
-    !heights.some((h, i) => h !== Number(raised.has(i)))
+    !heights.some(
+      (h, i) => h !== (i === contactId ? contactHeight : Number(raised.has(i))),
+    )
   )
     return;
   needsRender = false;
   let count = 0;
   points.forEach(({ x, y }, i) => {
     const goal = raised.has(i) ? 1 : 0;
-    if (!goal && !heights[i]) return;
-    heights[i] +=
-      Math.sign(goal - heights[i]) *
-      Math.min(Math.abs(goal - heights[i]), dt * 12);
+    if (i === contactId) heights[i] = contactHeight;
+    else
+      heights[i] +=
+        Math.sign(goal - heights[i]) *
+        Math.min(Math.abs(goal - heights[i]), dt * 12);
     const h = heights[i];
+    if (!h) return;
     beads.setMatrixAt(
       count++,
       matrix.makeTranslation(
