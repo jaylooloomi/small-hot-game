@@ -1,3 +1,5 @@
+﻿import { N, M, createPattern, shape, deform } from "./dough.js";
+import { contact, filling, flourMap } from "./food.js";
 import { kitchenAudio } from "./kitchen.js";
 import { orderFor, progressFor, previewTime } from "./order.js";
 import { createHand } from "./hand.js";
@@ -22,8 +24,11 @@ function resize() {
 }
 onresize = resize;
 resize();
-scene.add(new T.HemisphereLight(0xfff7ed, 0xffc193, 1.65));
-const sun = new T.DirectionalLight(0xffedd5, 2.25);
+scene.add(new T.HemisphereLight(0xfff7ed, 0xffc193, 1.29));
+const rimLight = new T.DirectionalLight(0xfff7df, 1.08);
+rimLight.position.set(3, 2, -6);
+scene.add(rimLight);
+const sun = new T.DirectionalLight(0xffedd5, 2.03);
 sun.position.set(-5, 9, -4);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 8, bottom: -8 });
@@ -54,7 +59,7 @@ function oval(p, c, x, y, z, a, b, d) {
   return o;
 }
 // Long grain and fine flour noise
-function texture(wood) {
+function woodTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1024;
   const ctx = canvas.getContext("2d"),
@@ -63,25 +68,23 @@ function texture(wood) {
     const x = (i % 4096) / 4,
       y = i >> 12,
       t = y + 6 * sin(x * 0.009 + y * 0.02) + 3 * sin(x * 0.017 + y * 0.06);
-    const n = wood
-      ? 155 +
-        12 * sin(t * 0.34 + 2 * sin(t * 0.099 + x * 0.005)) +
-        11 * sin(0.031 * t + sin(0.016 * x)) +
-        6 * sin(0.64 * t + 0.11 * sin(x * 0.1)) +
-        10 * sin(t * 2) +
-        8 * sin(t * 0.08) +
-        38 * R()
-      : 255 * R();
+    const n =
+      155 +
+      12 * sin(t * 0.34 + 2 * sin(t * 0.099 + x * 0.005)) +
+      11 * sin(0.031 * t + sin(0.016 * x)) +
+      6 * sin(0.64 * t + 0.11 * sin(x * 0.1)) +
+      10 * sin(t * 2) +
+      8 * sin(t * 0.08) +
+      38 * R();
     data.data.set([n, n, n, 255], i);
   }
   ctx.putImageData(data, 0, 0);
   const map = new T.CanvasTexture(canvas);
   map.wrapS = map.wrapT = T.RepeatWrapping;
-  map.repeat.set(wood ? 2 : 3, wood ? 1.2 : 3);
+  map.repeat.set(2, 1.2);
   return map;
 }
-const grain = texture(true),
-  noise = texture(false);
+const grain = woodTexture();
 function board(p, x, y, z, w, h, d, c) {
   return mesh(p, new RoundedBoxGeometry(w, h, d, 3, 0.09), c, x, y, z, {
     map: grain,
@@ -140,39 +143,12 @@ const recipes = [
   ["紫薯芋泥", 0xcaa7df, 0x955985],
   ["竹炭香菇", 0x514a49, 0x835034],
 ];
-function filling(p, n, r) {
-  const bits = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 1),
-    new T.MeshStandardMaterial({ roughness: 0.32 }),
-    n,
-  );
-  const o = new T.Object3D();
-  for (let i = 0; i < n; i++) {
-    const a = R() * PI * 2,
-      d = Math.sqrt(R()),
-      s = r * (0.055 + 0.098 * R());
-    o.position.set(
-      r * d * cos(a),
-      r * (0.1 + 0.66 * Math.sqrt(1 - d * d) + R() * 0.15),
-      r * d * sin(a),
-    );
-    o.rotation.set(R() * 3, R() * 3, R() * 3);
-    o.scale.set(s, s * (0.36 + 0.41 * R()), s * (0.45 + 0.5 * R()));
-    o.updateMatrix();
-    bits.setMatrixAt(i, o.matrix);
-    bits.setColorAt(
-      i,
-      new T.Color([0x487123, 0x98b739, 0xffce72, 0xffedbf, 0xd77859][i % 5]),
-    );
-  }
-  bits.castShadow = bits.receiveShadow = true;
-  return put(p, bits);
-}
+const baseFilling = oval(bowl, ivory, 0, 0.635, 0, 1.61, 0.96, 1.61);
 const ingredients = filling(bowl, 1650, 1.62);
 ingredients.position.y = 0.59;
 const flour = new T.InstancedMesh(
-  new T.IcosahedronGeometry(0.012),
-  new T.MeshBasicMaterial({ color: ivory }),
+  new T.IcosahedronGeometry(0.009),
+  new T.MeshBasicMaterial({ color: ivory, transparent: true, opacity: 0.53 }),
   2200,
 );
 for (let i = 0; i < flour.count; i++) {
@@ -188,6 +164,8 @@ const work = put(scene, new T.Group());
 const stuffing = put(work, new T.Group());
 const core = oval(stuffing, 0xffffff, 0, 0.22, 0, 0.56, 0.21, 0.46);
 const mince = filling(stuffing, 305, 0.64);
+const fillingShadow = contact(work);
+fillingShadow.position.y = 0.036;
 // A rolled edge catches the light on the single sheet as the two lips meet.
 function rolledEdge(parent) {
   const g = new T.BufferGeometry(),
@@ -209,6 +187,7 @@ function rolledEdge(parent) {
   const lip = new T.Mesh(g, parent.material.clone());
   lip.material.vertexColors = false;
   lip.material.bumpMap = null;
+  lip.material.map = null;
   lip.material.color = parent.material.color;
   lip.castShadow = lip.receiveShadow = true;
   parent.add(lip);
@@ -238,15 +217,13 @@ function updateEdge(m, f) {
     for (let k = 0; k < 8; k++) {
       const angle = (k * PI) / 4,
         r = 0.022 + 0.012 * f;
+      const c = r * cos(angle),
+        s = r * sin(angle);
       dst.setXYZ(
         i * 8 + k,
-        ...[0, 1, 2].map(
-          (axis) =>
-            p.getComponent(j, axis) +
-            r *
-              (cos(angle) * normal.getComponent(axis) +
-                sin(angle) * across.getComponent(axis)),
-        ),
+        p.getX(j) + c * normal.x + s * across.x,
+        p.getY(j) + c * normal.y + s * across.y,
+        p.getZ(j) + c * normal.z + s * across.z,
       );
     }
   }
@@ -254,8 +231,8 @@ function updateEdge(m, f) {
   edge.computeVertexNormals();
   edge.computeBoundingSphere();
 }
-const N = 144,
-  M = 36;
+const flourSkin = flourMap();
+
 function wrapper(parent) {
   const g = new T.PlaneGeometry(1, 1, N, M);
   const colors = new T.Float32BufferAttribute(
@@ -266,6 +243,11 @@ function wrapper(parent) {
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * 2 * PI,
         r = j / M;
+      g.attributes.uv.setXY(
+        j * (N + 1) + i,
+        0.5 + 0.49 * r * cos(a),
+        0.5 + 0.49 * r * sin(a),
+      );
       const light =
         0.84 +
         0.15 * r +
@@ -276,54 +258,49 @@ function wrapper(parent) {
   g.setAttribute("color", colors);
   const sheet = mesh(parent, g, ivory, 0, 0, 0, {
     side: T.DoubleSide,
-    bumpMap: noise,
-    bumpScale: 0.022,
-    roughness: 0.49,
+    map: flourSkin,
+    bumpMap: flourSkin,
+    bumpScale: 0.046,
+    roughness: 0.44,
     vertexColors: true,
   });
   sheet.userData.lip = rolledEdge(sheet);
+  // Diffuse warm light through the thin outer rim. Avoid a transparency
+  // pass, which would reveal the far wall of the folded wrapper.
+  sheet.material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      "varying float edgeLight;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\n edgeLight=smoothstep(.33,.49,length(uv-.5));",
+      );
+    shader.fragmentShader =
+      "varying float edgeLight;\n" +
+      shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+      float backLight = pow(1.0 - abs(dot(normal,normalize(vViewPosition))),2.0);
+      outgoingLight += diffuseColor.rgb*vec3(1.0,.75,.49)*(.13*edgeLight + .19*backLight);
+      #include <opaque_fragment>
+    `,
+      );
+  };
+  if (parent === tray) sheet.userData.shadow = contact(sheet);
   return sheet;
 }
-// Map concentric rings of dough onto a gathered pouch or a folded crescent.
+const activePattern = createPattern(),
+  trayPattern = createPattern();
 function fold(m, s, f) {
   const g = m.geometry,
     pos = g.attributes.position;
-  for (let j = 0; j <= M; j++)
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * PI * 2,
-        r = j / M,
-        u = r * cos(a),
-        v = r * sin(a);
-      const pleat = sin(s.count * a + s.seed + 2 * r);
-      let x, y, z;
-      if (s.round) {
-        const radius =
-          0.91 *
-          sin(PI * r * 0.992) *
-          (1 + 0.125 * pleat * r + 0.025 * sin(3 * a + s.seed) * r);
-        x = radius * cos(a + 0.47 * r);
-        z = radius * sin(a + 0.47 * r);
-        y = 0.56 * (1 - cos(PI * r)) + 0.11 * r ** 5 * pleat + 0.09 * r ** 12;
-      } else {
-        const phase =
-          u * s.count * 2 + s.seed + 2 * r + 0.52 * sin(7 * u + s.seed);
-        const wave = sin(phase) + 0.28 * sin(2 * phase + 0.4);
-        x = u * 1.39;
-        y = 1.04 * r ** 3 * (1 - 0.55 * u * u) + 0.066 * wave * r ** 6;
-        z =
-          0.44 * u * u -
-          0.14 +
-          v * (1 - r ** 5) * 1.06 +
-          0.116 * wave * r ** 6 +
-          0.025 * sin(5 * a + s.seed) * r * (1 - r);
-      }
-      pos.setXYZ(
-        j * (N + 1) + i,
-        1.58 * u * (1 - f) + x * f,
-        0.03 + y * f * (s.height ?? 1),
-        1.58 * v * (1 - f) + z * f * (s.fullness ?? 1),
-      );
-    }
+  const pattern = m === skin ? activePattern : trayPattern;
+  if (
+    m !== skin ||
+    skin.userData.state !== s ||
+    skin.userData.lastFold === null
+  )
+    shape(pattern, s);
+  deform(pattern, pos.array, f);
   pos.needsUpdate = true;
   g.computeVertexNormals();
   g.computeBoundingSphere();
@@ -346,6 +323,8 @@ function seat(i, s) {
   m.visible = true;
   m.position.set(((i % 4) - 1.5) * 2.24, 0.19, i < 4 ? -0.71 : 0.71);
   m.rotation.y = s.angle;
+  m.userData.shadow.scale.set(s.round ? 1.1 : 1.47, s.round ? 1.06 : 0.83, 1);
+  m.userData.shadow.position.set(0, -0.012, s.round ? 0 : -0.08);
   m.scale.setScalar(0.72);
   m.material.color.set(s.recipe[1]);
   fold(m, s, 1);
@@ -367,25 +346,15 @@ function begin() {
   } else state = sample(total + 1);
   const [name, dough, meat] = state.recipe;
   skin.material.color.set(dough);
+  baseFilling.material.color.set(meat).multiplyScalar(0.76);
   core.material.color.set(meat);
-  const herbs = meat === 0x955985 ? [0xe0b6d8, 0xffddbe] : [0x466422, 0x83a82b];
-  const palette = [meat, meat, meat, 0xffdeac, ...herbs];
-  for (const batch of [mince, ingredients]) {
-    for (let i = 0; i < batch.count; i++) {
-      batch.setColorAt(
-        i,
-        new T.Color(palette[i % palette.length]).multiplyScalar(
-          0.64 + 0.62 * R(),
-        ),
-      );
-    }
-    batch.instanceColor.needsUpdate = true;
-  }
+  for (const batch of [mince, ingredients])
+    batch.userData.prepare(recipes.indexOf(state.recipe));
   document.querySelector("#dish").textContent =
     name + (state.round ? "・福袋" : "・月牙") + "　" + (total - 4) + " 顆";
 }
 const hands = [-1, 1].map((sign) => createHand(scene, sign));
-const smooth = (t, a, b) => T.MathUtils.smoothstep(t, a, b);
+const smooth = T.MathUtils.smoothstep;
 function frame(t) {
   const step = (a, b) => smooth(t, a, b);
   const lift = step(0.7, 0.88),
@@ -419,8 +388,18 @@ function frame(t) {
     1.55 * (1 - step(0.12, 0.23)) + 0.07,
     0,
   );
-  stuffing.scale.setScalar(1 - 0.999 * step(0.42, 0.65));
-  stuffing.visible = f < 0.999;
+  const squeeze = step(0.42, 0.605);
+  const fullness = 1 + ((state.fullness ?? 1) - 1) * step(0.215, 0.34);
+  stuffing.scale.set(
+    fullness * (1 - 0.32 * squeeze),
+    1 - 0.4 * squeeze,
+    fullness * (1 - 0.86 * squeeze),
+  );
+  stuffing.visible = f < 0.975;
+  const grounded = step(0.15, 0.23) * (1 - step(0.32, 0.49));
+  fillingShadow.visible = grounded > 0.01;
+  fillingShadow.scale.set(0.85 * grounded, 0.77 * grounded, 1);
+  fillingShadow.position.x = stuffing.position.x;
   hands.forEach((p, i) => {
     const sign = i * 2 - 1;
     const reach = i ? 0 : 1 - step(0.215, 0.292);
@@ -435,8 +414,9 @@ function frame(t) {
       0.85 - 0.21 * close + (0.69 + sign * x * 0.089) * lift * (1 - returning);
     // Anchor the pinch between the index finger and thumb to the folding edge.
     const edge = 1.45 * (1 - f) + (state.round ? 0.62 : 1.04) * f;
-    const contact = (edge - 0.45 * sin(PI * f)) * (1 - 0.28 * lift);
-    const grasp = contact * (1 - reach) + 0.41 * reach;
+    const gripDistance =
+      (edge - (state.round ? 0.4 : 0.27) * sin(PI * f)) * (1 - 0.28 * lift);
+    const grasp = gripDistance * (1 - reach) + 0.41 * reach;
     const toBowl = i ? 0 : stuffing.position.x;
     const toStack = skin.position.x;
     const handY = i ? skin.position.y : stuffing.position.y * reach;
@@ -444,7 +424,7 @@ function frame(t) {
       x + sign * (grasp + 0.47 * sin(yaw) - 0.17) + toBowl + i * toStack,
       y +
         0.21 +
-        0.43 * f +
+        0.43 * f * (state.height ?? 1) +
         0.08 * pinch +
         handY +
         0.22 * reach +
@@ -525,6 +505,7 @@ for (const radius of [2.52, 2.59]) {
 const servings = slots.slice(0, 4).map((source, i) => {
   const copy = new T.Mesh(source.geometry, source.material);
   copy.add(source.userData.lip.clone());
+  copy.userData.shadow = contact(copy);
   copy.castShadow = copy.receiveShadow = true;
   copy.position.set(((i % 2) - 0.5) * 2.24, 0.63, i < 2 ? -0.91 : 0.91);
   plate.add(copy);
@@ -538,6 +519,8 @@ function present() {
   tray.visible = false;
   plate.visible = true;
   servings.forEach((copy, i) => {
+    copy.userData.shadow.scale.copy(slots[i].userData.shadow.scale);
+    copy.userData.shadow.position.copy(slots[i].userData.shadow.position);
     copy.rotation.y = slots[i].rotation.y + (i < 2 ? 0 : PI);
     copy.scale.setScalar(run.order[i].round ? 0.98 : 0.79);
   });
