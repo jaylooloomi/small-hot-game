@@ -2,6 +2,8 @@ import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { SeededRng } from '../engine/prng';
 import { FRUITS } from './catalog';
+import { makeTargets, rankTitle, ratioText, scoreShot, shareText, SHOTS, smallerShare, verdict } from './challenge';
+import { loadProgress, recordFruit, saveProgress } from './progress';
 import { FruitBag, planRound } from './director';
 import { buildFruit, soupBounds } from './fruitMesh';
 import { FAMILY_GLSL } from './shaders';
@@ -61,5 +63,64 @@ describe('無限循環編排', () => {
     expect(new Set(plans).size).toBe(40);
     const size = (seed: number) => soupBounds(buildFruit(kind, seed).soup, new Quaternion()).max.x;
     expect(size(1)).not.toBe(size(2));
+  });
+});
+
+describe('平分挑戰', () => {
+  it('對稱水果從正中央切開，量到的就是一半', () => {
+    const { soup } = buildFruit(FRUITS.find((f) => f.id === 'orange')!, 7);
+    const bounds = soupBounds(soup, new Quaternion());
+    const [a, b] = sliceSoup(soup, new Vector3(1, 0, 0), (bounds.min.x + bounds.max.x) / 2)!;
+    expect(smallerShare(soupVolume(a), soupVolume(b))).toBeGreaterThan(48.5);
+  });
+
+  it('計分：誤差 0.5 內滿分、越偏越低、逾時 0 分', () => {
+    expect(scoreShot(50, 49.6)).toBe(100);
+    expect(scoreShot(50, 45)).toBe(80);
+    expect(scoreShot(30, 35)).toBe(scoreShot(30, 25));
+    expect(scoreShot(50, 2)).toBe(0);
+    expect(scoreShot(50, null)).toBe(0);
+  });
+
+  it('題目固定五題，頭尾都是對半', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const targets = makeTargets(new SeededRng(seed));
+      expect(targets).toHaveLength(SHOTS);
+      expect([targets[0], targets[SHOTS - 1]]).toEqual([50, 50]);
+      for (const t of targets) expect(t > 0 && t <= 50).toBe(true);
+    }
+  });
+
+  it('比例文字兩邊加起來一定是 100', () => {
+    expect(ratioText(30)).toBe('30 : 70');
+    expect(ratioText(49.95, 1)).toMatch(/^(49\.9|50\.0) : 50\.[01]$/);
+  });
+
+  it('戰績文字含總分、每題結果與網址', () => {
+    const shot = { kind: FRUITS[0], target: 50, actual: 49.8, score: 100 };
+    const text = shareText([shot, { ...shot, actual: null, score: 0 }], 'https://example.test/');
+    expect(text).toContain('100/500');
+    expect(text).toContain('49.8 : 50.2');
+    expect(text).toContain('沒切');
+    expect(text).toContain('https://example.test/');
+    expect(verdict(shot)).toBeTruthy();
+    expect(rankTitle(500)).not.toBe(rankTitle(0));
+  });
+});
+
+describe('圖鑑存檔', () => {
+  it('能存取、辨認新發現，壞資料會重置而不是當掉', () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    const p = loadProgress(store);
+    expect(recordFruit(p, 'orange', false)).toBe(true);
+    expect(recordFruit(p, 'orange', false)).toBe(false);
+    expect(recordFruit(p, 'orange', true)).toBe(true);
+    saveProgress(store, p);
+    expect(loadProgress(store)).toEqual({ seen: { orange: 3 }, gold: { orange: 1 }, best: 0 });
+    for (const bad of ['{', 'null', '[]', '{"seen":{"orange":"x","__proto__":5},"best":"9"}']) {
+      data.set('fruit_slice_v1', bad);
+      expect(loadProgress(store)).toEqual({ seen: {}, gold: {}, best: 0 });
+    }
   });
 });

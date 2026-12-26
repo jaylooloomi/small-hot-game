@@ -10,6 +10,7 @@ uniform vec3 uSkin2;
 uniform vec3 uFlesh;
 uniform vec3 uFlesh2;
 uniform vec3 uTune;
+uniform float uGold;
 varying vec3 vP;
 varying float vPart;
 varying vec3 vExtra;

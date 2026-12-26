@@ -186,6 +186,8 @@ export interface Stage {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   resize(): void;
+  /** 落刀震動，power 約 0–1 */
+  shake(power: number): void;
   /** push：0 為全景、1 為特寫；特寫距離依 focus.width（散落寬度）計算 */
   moveCamera(time: number, push: number, focus: { x: number; z: number; width: number }): void;
 }
@@ -223,6 +225,9 @@ export function createStage(host: HTMLElement, rng: SeededRng): Stage {
   const dir = new THREE.Vector3(0, 0.79, 0.61).normalize();
   let distance = 11;
   let shift = 0;
+  let trauma = 0;
+  let lastTime = 0;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     renderer,
     scene,
@@ -238,6 +243,9 @@ export function createStage(host: HTMLElement, rng: SeededRng): Stage {
       distance = Math.max(11.4, 2.6 / (Math.tan((camera.fov * Math.PI) / 360) * camera.aspect));
       shift = camera.aspect < 1 ? -0.7 : -1.35;
     },
+    shake(power) {
+      if (!calm) trauma = Math.min(1, trauma + power);
+    },
     moveCamera(time, push, focus) {
       const half = Math.tan((camera.fov * Math.PI) / 360);
       const close = Math.max((focus.width / 2 + 0.95) / (half * camera.aspect), 2.1 / half);
@@ -246,6 +254,10 @@ export function createStage(host: HTMLElement, rng: SeededRng): Stage {
       camera.position.copy(target).addScaledVector(dir, d);
       camera.position.x += Math.sin(time * 0.23 + 1) * 0.28;
       camera.lookAt(target);
+      trauma *= Math.exp(-Math.max(0, time - lastTime) * 13);
+      lastTime = time;
+      camera.position.y += Math.sin(time * 95) * trauma * 0.05;
+      camera.rotation.z += Math.sin(time * 71 + 1) * trauma * 0.0035;
     },
   };
 }

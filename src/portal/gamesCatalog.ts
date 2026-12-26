@@ -62,11 +62,12 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       'zh-TW': {
         title: '無限切水果',
         description:
-          '一顆接一顆，切到天荒地老。50 種水果自動跳上砧板，切片、對半、切塊隨機來，每一顆的紋路和刀法都不一樣；手癢了也能自己畫一刀。',
+          '一顆接一顆，切到天荒地老。50 種水果自動跳上砧板，切片、對半、切塊隨機來，每一顆的紋路和刀法都不一樣；手癢了就挑戰五刀，看你能不能切得剛剛好。',
         playLabel: '用瀏覽器玩',
         howToLabel: '玩法說明',
         howToSteps: [
           '什麼都不用按，放著就會一直切下去，很適合當直播背景。',
+          '按「平分挑戰」，照題目一刀切出指定比例，五刀滿分 500。',
           '在砧板上拖曳畫一條線，刀子就沿著那條線切下去，任何角度都可以。',
           '點一下後面的水果可以指定下一顆；按空白鍵換下一顆，按 H 隱藏介面。',
         ],
@@ -75,11 +76,12 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       en: {
         title: 'Endless Fruit Slicing',
         description:
-          'One fruit after another, forever. 50 kinds hop onto the board and get sliced, halved, or chopped at random, so no two rounds look the same. Draw your own cut whenever you feel like it.',
+          'One fruit after another, forever. 50 kinds hop onto the board and get sliced, halved, or chopped at random, so no two rounds look the same. Then try the five-cut challenge and see how evenly you can slice.',
         playLabel: 'Play Now',
         howToLabel: 'How to Play',
         howToSteps: [
           'Do nothing and it keeps slicing. Great as a stream background.',
+          'Press the yellow challenge button: one cut per fruit, match the ratio, 500 points max.',
           'Drag a line across the board and the knife cuts along it, at any angle.',
           'Click a fruit in the pile to choose the next one. Space skips ahead, H hides the controls.',
         ],
@@ -88,11 +90,12 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: '無限フルーツカット',
         description:
-          '次から次へと、ずっと切り続ける。50種類の果物がまな板に飛び乗り、スライス、半割り、角切りをランダムに。模様も切り方も毎回違います。自分で線を引いて切ることもできます。',
+          '次から次へと、ずっと切り続ける。50種類の果物がまな板に飛び乗り、スライス、半割り、角切りをランダムに。模様も切り方も毎回違います。5回勝負の「平分チャレンジ」で、ぴったり切れるか試せます。',
         playLabel: 'ブラウザで遊ぶ',
         howToLabel: '遊び方',
         howToSteps: [
           '何もしなくても切り続けます。配信の背景にもどうぞ。',
+          '黄色いボタンで平分チャレンジ。お題の比率を一刀で狙い、5回で500点満点。',
           'まな板の上でドラッグして線を引くと、その線に沿って包丁が入ります。角度は自由です。',
           '奥の果物をクリックすると次に切る果物を選べます。スペースで次へ、Hで操作ボタンを隠します。',
         ],
@@ -106,6 +109,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         howToLabel: '플레이 방법',
         howToSteps: [
           '아무것도 하지 않아도 계속 자릅니다. 방송 배경으로도 좋아요.',
+          '노란 버튼을 누르면 도전 시작. 제시된 비율로 한 번에 자르세요. 다섯 번, 500점 만점.',
           '도마 위에서 드래그해 선을 그으면 그 선을 따라 칼이 들어갑니다. 각도는 자유예요.',
           '뒤쪽 과일을 클릭하면 다음 과일을 고를 수 있어요. 스페이스는 다음 과일, H는 버튼 숨기기입니다.',
         ],

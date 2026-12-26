@@ -341,7 +341,33 @@ export interface FruitModel {
 const RAD_W = 192;
 const RAD_H = 96;
 
+export interface FruitData {
+  soup: Float32Array<ArrayBuffer>;
+  rad: Uint16Array<ArrayBuffer>;
+}
+
+/** 約每 18 顆出現一顆金色水果；由種子決定，重播時一致。 */
+export const isGolden = (seed: number): boolean => seed % 18 === 0;
+
 export function buildFruit(kind: FruitKind, seed: number): FruitModel {
+  return finishFruit(kind, seed, buildFruitData(kind, seed));
+}
+
+/** 只建立材質（預先編譯著色器用），不產生整顆網格。 */
+export function warmupFruit(kind: FruitKind): FruitModel {
+  return finishFruit(kind, 1, { soup: new Float32Array(STRIDE * 3), rad: new Uint16Array(RAD_W * RAD_H) });
+}
+
+export function finishFruit(kind: FruitKind, seed: number, { soup, rad }: FruitData): FruitModel {
+  const radMap = new THREE.DataTexture(rad, RAD_W, RAD_H, THREE.RedFormat, THREE.HalfFloatType);
+  radMap.wrapS = THREE.RepeatWrapping;
+  radMap.minFilter = radMap.magFilter = THREE.LinearFilter;
+  radMap.needsUpdate = true;
+  return { soup, material: createMaterial(kind, seed, radMap), radMap };
+}
+
+/** 純計算、不碰 WebGL，可在 Worker 執行。 */
+export function buildFruitData(kind: FruitKind, seed: number): FruitData {
   const rng = new SeededRng(seed ^ 0x51f15e);
   const size = rng.range(0.94, 1.05);
   const phase = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)];
@@ -382,11 +408,7 @@ export function buildFruit(kind: FruitKind, seed: number): FruitModel {
       }
     addExtras(b, kind, radius, rng);
   }
-  const radMap = new THREE.DataTexture(rad, RAD_W, RAD_H, THREE.RedFormat, THREE.HalfFloatType);
-  radMap.wrapS = THREE.RepeatWrapping;
-  radMap.minFilter = radMap.magFilter = THREE.LinearFilter;
-  radMap.needsUpdate = true;
-  return { soup: new Float32Array(b.data), material: createMaterial(kind, seed, radMap), radMap };
+  return { soup: new Float32Array(b.data), rad };
 }
 
 function createMaterial(kind: FruitKind, seed: number, radMap: THREE.DataTexture): THREE.MeshPhysicalMaterial {
@@ -401,6 +423,7 @@ function createMaterial(kind: FruitKind, seed: number, radMap: THREE.DataTexture
       uSkin2: { value: skin2 },
       uFlesh: { value: flesh },
       uFlesh2: { value: flesh2 },
+      uGold: { value: isGolden(seed) ? 1 : 0 },
       uTune: { value: new THREE.Vector3(...(kind.tune ?? [0, 0, 0])) },
     });
     shader.vertexShader = shader.vertexShader
@@ -418,7 +441,13 @@ function createMaterial(kind: FruitKind, seed: number, radMap: THREE.DataTexture
           surf.col = pow(max(mix(vec3(luma), surf.col, 1.22), 0.), vec3(1.18)) * .8;
           surf.glow *= .75;
         }
+        // 金色水果：果皮鍍金、保留原本的紋理明暗，果肉維持真實
+        float gold = uGold * (1. - step(.5, vPart)) + uGold * step(1.5, vPart) * .8;
+        float shade = dot(surf.col, vec3(.3, .59, .11));
+        surf.col = mix(surf.col, vec3(1., .66, .16) * (.85 + .4 * smoothstep(0., .6, shade)), gold);
+        surf.rough = mix(surf.rough, .24, gold);
         diffuseColor.rgb = surf.col;`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gold * .92;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = surf.rough;')
       .replace('#include <normal_fragment_maps>', /* glsl */ `
         {

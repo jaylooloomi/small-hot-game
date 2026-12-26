@@ -73,6 +73,17 @@ export class SliceAudio {
     this.tone(150 + Math.random() * 60, 62, 0.22, 0.12, delay);
     this.burst('lowpass', 900, 200, 0.6, 0.2, 0.09, delay);
   }
+  /** 金色水果或滿分：一小串上行鈴聲 */
+  chime(): void {
+    [1318, 1661, 1976, 2637].forEach((f, i) => {
+      this.tone(f, f * 0.998, 0.09, 0.7, i * 0.075);
+      this.tone(f * 2.01, f * 2, 0.025, 0.35, i * 0.075);
+    });
+  }
+  /** 倒數最後幾秒的滴答 */
+  tick(): void {
+    this.tone(1250, 1100, 0.07, 0.035);
+  }
   whoosh(): void {
     this.burst('bandpass', 420, 1100, 0.7, 0.07, 0.35);
   }

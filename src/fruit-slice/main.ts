@@ -2,6 +2,9 @@ import './fruitSlice.css';
 import * as THREE from 'three';
 import { generateSeed } from '../engine/prng';
 import { SliceAudio } from './audio';
+import { FRUITS } from './catalog';
+import { MAX_SCORE, rankTitle, ratioText, shareText, SHOTS, TIME_LIMIT, verdict, type Shot } from './challenge';
+import { loadProgress, recordFruit, saveProgress } from './progress';
 import { FruitSandbox } from './sandbox';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -16,6 +19,42 @@ function setHint(text: string): void {
   hint.classList.toggle('is-on', !!text);
 }
 
+const progress = loadProgress(localStorage);
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+function renderBook(): void {
+  const found = FRUITS.filter((f) => progress.seen[f.id]).length;
+  const gold = FRUITS.filter((f) => progress.gold[f.id]).length;
+  $('book-count').textContent = `${found}/${FRUITS.length}`;
+  $('book-title').textContent = `水果圖鑑 ${found}/${FRUITS.length}，金色 ${gold}/${FRUITS.length}`;
+  $('book-list').innerHTML = FRUITS.map((f) => {
+    const n = progress.seen[f.id];
+    if (!n) return '<li class="is-unknown"><i></i><b>還沒遇到</b></li>';
+    const style = `--skin:${hex(f.colors[0])};--flesh:${hex(f.colors[2])}`;
+    return `<li class="${progress.gold[f.id] ? 'is-gold' : ''}" style="${style}"><i></i><b>${f.zh}</b><span>切過 ${n} 顆</span></li>`;
+  }).join('');
+}
+
+/** 目標比例的長條示意：小塊在左 */
+function renderGoal(index: number, target: number): void {
+  $('challenge-hud').className = '';
+  document.querySelector<HTMLElement>('#challenge-bar b')!.hidden = true;
+  $('challenge-step').textContent = `第 ${index + 1} 刀，共 ${SHOTS} 刀`;
+  $('challenge-goal').textContent = target === 50 ? '切成一半' : `切成 ${ratioText(target)}`;
+  document.querySelector<HTMLElement>('#challenge-bar i')!.style.width = `${target}%`;
+}
+
+/** 結果直接寫在題目面板上，並在比例條標出實際切到的位置，一眼看出差多少 */
+function showVerdict(shot: Shot): void {
+  $('challenge-hud').className = shot.score === 100 ? 'is-done is-perfect' : 'is-done';
+  $('challenge-step').textContent =
+    shot.actual === null ? `目標 ${ratioText(shot.target)}，時間到` : `目標 ${ratioText(shot.target)}，你切 ${ratioText(shot.actual, 1)}`;
+  $('challenge-goal').innerHTML = `${verdict(shot)}<i>+${shot.score}</i>`;
+  const needle = document.querySelector<HTMLElement>('#challenge-bar b')!;
+  needle.hidden = shot.actual === null;
+  if (shot.actual !== null) needle.style.left = `${shot.actual}%`;
+}
+
 async function start(): Promise<void> {
   const { default: RAPIER } = await import('@dimforge/rapier3d-compat');
   await RAPIER.init();
@@ -25,18 +64,101 @@ async function start(): Promise<void> {
   const box = new FruitSandbox(host, RAPIER, audio, {
     seed: seedParam > 0 ? seedParam : generateSeed(),
     first: params.get('fruit') ?? undefined,
-    onFruit(kind, count) {
-      label.innerHTML = `<b>${kind.zh}</b><span>${kind.en}</span><i>第 ${count} 顆</i>`;
+    sync: params.get('debug') === '1' && params.get('manual') === '1',
+    onAim(index, target) {
+      $('challenge-hud').hidden = false;
+      renderGoal(index, target);
+      setHint(index === 0 ? '在水果上畫一條線，一刀定生死' : '');
+    },
+    onMiss() {
+      setHint('沒切到，再畫一次');
+    },
+    onShot(shot) {
+      setHint('');
+      showVerdict(shot);
+    },
+    onFinish(shots) {
+      leaveChallenge();
+      showResult(shots);
+    },
+    onFruit(kind, count, golden) {
+      const isNew = recordFruit(progress, kind.id, golden);
+      saveProgress(localStorage, progress);
+      renderBook();
+      label.classList.toggle('is-gold', golden);
+      label.innerHTML = `<b>${golden ? '金色' : ''}${kind.zh}</b><span>${kind.en}</span><i>${isNew ? '圖鑑新發現！' : `第 ${count} 顆`}</i>`;
       label.classList.remove('is-on');
       void label.offsetWidth;
       label.classList.add('is-on');
     },
     onIdle(waiting) {
-      if (waiting && !slashed && !hint.textContent) setHint('在水果上畫一刀，或按「下一顆」');
+      if (waiting && !slashed && !box.inChallenge && !hint.textContent) setHint('在水果上畫一刀，或按「下一顆」');
     },
   });
   await box.prepare((r) => ($('fruit-progress').style.width = `${Math.round(r * 100)}%`));
   $('fruit-loading').classList.add('is-done');
+
+  // ── 平分挑戰 ──
+  const result = $<HTMLDialogElement>('challenge-result');
+  const book = $<HTMLDialogElement>('fruit-book');
+  const challengeButton = $<HTMLButtonElement>('btn-challenge');
+  let lastShots: Shot[] = [];
+  function leaveChallenge(): void {
+    document.body.classList.remove('is-challenge');
+    challengeButton.textContent = '平分挑戰';
+    $('challenge-hud').hidden = true;
+    setHint('');
+  }
+  function toggleChallenge(): void {
+    if (box.inChallenge) {
+      box.stopChallenge();
+      leaveChallenge();
+      return;
+    }
+    result.close();
+    document.body.classList.add('is-challenge');
+    challengeButton.textContent = '結束挑戰';
+    setHint('');
+    box.startChallenge();
+  }
+  function showResult(shots: Shot[]): void {
+    lastShots = shots;
+    const total = shots.reduce((sum, s) => sum + s.score, 0);
+    const record = total > progress.best;
+    if (record) {
+      progress.best = total;
+      saveProgress(localStorage, progress);
+    }
+    $('result-title').textContent = rankTitle(total);
+    $('result-score').innerHTML = `<b>${total}</b> / ${MAX_SCORE}`;
+    $('result-best').textContent = record ? '個人新紀錄！' : `個人最佳 ${progress.best}`;
+    $('result-list').innerHTML = shots
+      .map((s) => `<li><b>${s.kind.zh}</b><span>目標 ${ratioText(s.target)}</span><span>${s.actual === null ? '沒切' : ratioText(s.actual, 1)}</span><i>${s.score}</i></li>`)
+      .join('');
+    $('result-copy').textContent = '複製戰績';
+    if (!result.open) result.showModal();
+  }
+  challengeButton.onclick = toggleChallenge;
+  $('result-again').onclick = toggleChallenge;
+  $('result-close').onclick = () => result.close();
+  $('result-copy').onclick = async () => {
+    const text = shareText(lastShots, location.origin + location.pathname);
+    try {
+      await navigator.clipboard.writeText(text);
+      $('result-copy').textContent = '已複製';
+    } catch {
+      prompt('請手動複製戰績', text);
+    }
+  };
+  const openBook = () => {
+    renderBook();
+    if (book.open) book.close();
+    else if (!box.inChallenge) book.showModal();
+  };
+  $('btn-book').onclick = openBook;
+  $('book-close').onclick = () => book.close();
+  for (const dialog of [result, book]) dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
+  renderBook();
 
   // ── 按鈕與快捷鍵 ──
   const autoButton = $<HTMLButtonElement>('btn-auto');
@@ -61,11 +183,14 @@ async function start(): Promise<void> {
   addEventListener('keydown', (e) => {
     audio.unlock();
     if (e.repeat || e.target instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return;
+    if (result.open || book.open) return;
     if (e.key === ' ') {
       e.preventDefault();
       box.next();
     } else if (e.key === 'a' || e.key === 'A') setAuto(!box.auto);
     else if (e.key === 'm' || e.key === 'M') setSound(!audio.enabled);
+    else if (e.key === 'c' || e.key === 'C') toggleChallenge();
+    else if (e.key === 'b' || e.key === 'B') openBook();
     else if (e.key === 'h' || e.key === 'H') toggleUi();
   });
   if (params.get('ui') === '0') document.body.classList.add('is-clean');
@@ -123,11 +248,31 @@ async function start(): Promise<void> {
   addEventListener('resize', () => box.stage.resize());
 
   if (params.get('debug') === '1') Object.assign(window, { fruitSandbox: box });
+  const timeBar = document.querySelector<HTMLElement>('#challenge-time i')!;
+  const marks = $('challenge-marks');
+  const spot = new THREE.Vector3();
+  /** 讓百分比標籤跟著水果塊移動 */
+  const updateOverlay = () => {
+    const left = box.timeLeft;
+    timeBar.style.transform = `scaleX(${left === null ? 0 : Math.max(0, left / TIME_LIMIT)})`;
+    timeBar.classList.toggle('is-late', left !== null && left < 4);
+    while (marks.childElementCount > box.marks.length) marks.lastElementChild!.remove();
+    box.marks.forEach(({ mesh, share }, i) => {
+      const el = (marks.children[i] as HTMLElement | undefined) ?? marks.appendChild(document.createElement('b'));
+      mesh.geometry.boundingSphere ?? mesh.geometry.computeBoundingSphere();
+      spot.copy(mesh.geometry.boundingSphere!.center).applyMatrix4(mesh.matrixWorld).project(box.stage.camera);
+      const text = `${share.toFixed(1)}%`;
+      if (el.textContent !== text) el.textContent = text;
+      el.style.transform = `translate(${((spot.x + 1) / 2) * host.clientWidth}px, ${((1 - spot.y) / 2) * host.clientHeight}px) translate(-50%, -50%)`;
+    });
+  };
+  if (params.get('debug') === '1') Object.assign(window, { fruitOverlay: updateOverlay });
   let last = performance.now();
   const frame = (now: number) => {
     box.update((now - last) / 1000);
     last = now;
     box.render();
+    updateOverlay();
     requestAnimationFrame(frame);
   };
   // debug 模式的 manual=1 由測試程式自行推進畫格

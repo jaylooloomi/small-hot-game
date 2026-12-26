@@ -62,5 +62,8 @@ export function planRound(kind: FruitKind, length: (pose: Pose) => number, seed:
     steps.push({ type: 'half', offset: jitter(rng, 0.03), yaw: jitter(rng, 0.1) });
     if (style === 'quarters') steps.push({ type: 'each', yaw: jitter(rng, 0.35) });
   }
-  return { kind, pose, seed, steps, tempo: rng.range(0.9, 1.15), roll: rng.range(0, Math.PI * 2) };
+  // 節奏起伏：多數正常，偶爾快刀或慢工細活
+  const mood = rng.next();
+  const tempo = mood < 0.2 ? rng.range(0.5, 0.62) : mood < 0.32 ? rng.range(1.3, 1.5) : rng.range(0.88, 1.1);
+  return { kind, pose, seed, steps, tempo, roll: rng.range(0, Math.PI * 2) };
 }

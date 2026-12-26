@@ -30,11 +30,35 @@
     <svg id="fruit-trail" aria-hidden="true"><line /></svg>
     <nav class="fruit-bar" aria-label="控制列">
       <a class="push" href="../../">回大廳</a>
-      <button type="button" id="btn-auto" aria-pressed="true" title="快捷鍵 A">自動循環：開</button>
-      <button type="button" id="btn-next" title="快捷鍵 空白鍵">下一顆</button>
+      <button type="button" id="btn-challenge" class="is-main" title="快捷鍵 C">平分挑戰</button>
+      <button type="button" id="btn-book" title="快捷鍵 B">圖鑑 <span id="book-count">0/50</span></button>
+      <button type="button" id="btn-auto" class="is-loop" aria-pressed="true" title="快捷鍵 A">自動循環：開</button>
+      <button type="button" id="btn-next" class="is-loop" title="快捷鍵 空白鍵">下一顆</button>
       <button type="button" id="btn-sound" aria-pressed="true" title="快捷鍵 M">音效：開</button>
       <button type="button" id="btn-hide" title="快捷鍵 H，再按一次恢復">隱藏介面</button>
     </nav>
+    <section id="challenge-hud" aria-live="polite" hidden>
+      <p id="challenge-step"></p>
+      <h1 id="challenge-goal"></h1>
+      <div id="challenge-bar" aria-hidden="true"><i></i><b hidden></b></div>
+      <div id="challenge-time" aria-hidden="true"><i></i></div>
+    </section>
+    <div id="challenge-marks" aria-hidden="true"></div>
+    <dialog id="challenge-result" aria-labelledby="result-title">
+      <h2 id="result-title"></h2>
+      <p id="result-score"></p>
+      <p id="result-best"></p>
+      <ol id="result-list"></ol>
+      <div class="dialog-actions">
+        <button type="button" id="result-again" class="is-main">再來一次</button>
+        <button type="button" id="result-copy">複製戰績</button>
+        <button type="button" id="result-close">看它自己切</button>
+      </div>
+    </dialog>
+    <dialog id="fruit-book" aria-labelledby="book-title">
+      <header><h2 id="book-title"></h2><button type="button" id="book-close">關閉</button></header>
+      <ul id="book-list"></ul>
+    </dialog>
     <div id="fruit-name"></div>
     <div id="fruit-hint" role="status"></div>
     <div id="fruit-loading"><span>正在擺水果</span><div><i id="fruit-progress"></i></div></div>
