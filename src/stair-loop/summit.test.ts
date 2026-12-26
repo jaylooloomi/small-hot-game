@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { Summit, gap } from "./summit";
+import { Summit, gap, timingZone } from "./summit";
 it("keeps scoring aligned to the summit despite tempo changes and early taps", () => {
   const s = new Summit();
   let total = 0;
@@ -39,3 +39,19 @@ it.each([
     expect(s.judge(tap)?.label).toBe(label);
   },
 );
+
+it("uses identical visual cues and results across the full timing window", () => {
+  for (let i = -50; i <= 100; i++) {
+    const s = new Summit();
+    s.distance = i / 100;
+    const cue = timingZone(s.distance);
+    const hit = s.judge(true)!;
+    expect(hit.zone).toBe(cue);
+    expect(hit.symbol).toBe(
+      cue === "perfect" ? "★" : cue === "good" ? "中" : i > 0 ? "早" : "晚",
+    );
+  }
+  const s = new Summit();
+  s.distance = -0.51;
+  expect(s.judge(false)?.symbol).toBe("漏");
+});

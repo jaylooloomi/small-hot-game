@@ -433,3 +433,66 @@ header {
     width: 42px;
   }
 }
+#bellTarget {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: transparent;
+  touch-action: manipulation;
+  border: 3px solid var(--tone);
+  box-shadow:
+    0 0 0 1px #0a395573,
+    0 0 12px #ffffff60;
+}
+#bellTarget::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid var(--tone);
+  transform: scale(var(--radius));
+  opacity: var(--strength);
+  pointer-events: none;
+}
+#bellTarget[data-cue="perfect"] {
+  box-shadow:
+    0 0 12px 5px #ffd535,
+    inset 0 0 11px #ffe786;
+}
+#history {
+  display: none;
+}
+.done #history {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+  margin: 12px 0;
+}
+#history span {
+  font-size: 12px;
+  color: #ffd6cc;
+  background: #853c31;
+  border-radius: 6px;
+  line-height: 26px;
+}
+#history .perfect {
+  color: #553700;
+  background: #ffd559;
+}
+#history .good {
+  color: #073743;
+  background: #72dfcc;
+}
+@media (max-height: 500px) {
+  #bellTarget {
+    width: 42px;
+    height: 42px;
+  }
+  .done #history {
+    margin: 5px 0;
+  }
+}

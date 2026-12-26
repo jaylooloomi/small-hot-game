@@ -11,7 +11,7 @@ import {
   type Trick,
 } from "./motion";
 import "./game.css";
-import { Summit, rounds, gap } from "./summit";
+import { Summit, rounds, gap, timingZone } from "./summit";
 let challenge: Summit | undefined;
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -473,6 +473,30 @@ function effects(seconds: number) {
   }
   confetti.instanceMatrix.needsUpdate = true;
 }
+const bellTarget = el("bellTarget");
+const bellCenter = new V();
+const tones = { miss: "#ffffff", good: "#34efd3", perfect: "#ffd334" };
+function showCue(s: Summit) {
+  const zone = timingZone(s.distance);
+  const delay = Math.min(1, Math.abs(s.distance) / 1.5);
+  bellCenter.copy(bell.position);
+  bellCenter.y -= 0.19;
+  bellCenter.project(camera);
+  bellTarget.hidden =
+    bellCenter.z > 1 ||
+    Math.abs(bellCenter.x) > 1 ||
+    Math.abs(bellCenter.y) > 1;
+  bellTarget.style.transform =
+    "translate(" +
+    ((1 + bellCenter.x) * innerWidth) / 2 +
+    "px," +
+    ((1 - bellCenter.y) * innerHeight) / 2 +
+    "px) translate(-50%,-50%)";
+  bellTarget.dataset.cue = zone;
+  bellTarget.style.setProperty("--tone", tones[zone]);
+  bellTarget.style.setProperty("--radius", String(1 + delay * 0.87));
+  bellTarget.style.setProperty("--strength", String(1 - delay));
+}
 function stats(s: Summit) {
   el("round").textContent =
     "第 " + Math.min(rounds, s.attempts + 1) + " / " + rounds + " 次";
@@ -484,6 +508,11 @@ function judge(tap: boolean) {
   if (!s || s.finished) return;
   const result = s.judge(tap);
   if (!result) return;
+  const stamp = document.createElement("span");
+  stamp.className = result.zone;
+  stamp.title = String(s.attempts) + " · " + result.label;
+  stamp.textContent = result.symbol;
+  el("history").append(stamp);
   if (result.points) burst = 0;
   ring(!!result.points);
   const msg = result.label + (result.points ? " ＋" + result.points : "");
@@ -507,6 +536,7 @@ function judge(tap: boolean) {
       " 次";
     el("combo").textContent = "最高 " + s.bestStreak + " 連擊";
     halo.visible = false;
+    bellTarget.hidden = true;
   }
 }
 function start() {
@@ -523,6 +553,7 @@ function start() {
   }
   burst = 2;
   challenge = new Summit();
+  el("history").replaceChildren();
   paused = false;
   birds[0].phase = 0;
   layout(20 / gap);
@@ -530,7 +561,7 @@ function start() {
   resize();
   document.body.classList.add("playing");
   el("game").classList.remove("done");
-  el("feedback").textContent = "企鵝登頂、白線進入金色區時敲鈴！";
+  el("feedback").textContent = "光圈變金色時，點山頂的鈴或按空白鍵！";
   halo.visible = true;
   stats(challenge);
   el("marker").style.left = "0%";
@@ -545,6 +576,7 @@ el("sound").onclick = () => {
 function leave() {
   if (!challenge) return;
   challenge = undefined;
+  bellTarget.hidden = true;
   halo.visible = false;
   burst = 2;
   paused = previousPause;
@@ -556,7 +588,14 @@ function leave() {
   document.body.classList.remove("playing");
 }
 el("exit").onclick = leave;
-el("strike").onclick = () => judge(true);
+for (const target of [el("strike"), bellTarget]) {
+  target.onpointerdown = (e) => {
+    if (e.isPrimary && e.button === 0) judge(true);
+  };
+  target.onclick = (e) => {
+    if (e.detail === 0) judge(true);
+  };
+}
 addEventListener("keydown", (e) => {
   if (!challenge) return;
   if (e.key === "Escape") leave();
@@ -951,6 +990,7 @@ renderer.setAnimationLoop(() => {
   effects(seconds);
   lake(paused ? 0 : seconds, camera, !!s);
   camera.updateMatrixWorld();
+  if (s && !s.finished) showCue(s);
   showStar(seconds);
   renderer.render(scene, camera);
 });

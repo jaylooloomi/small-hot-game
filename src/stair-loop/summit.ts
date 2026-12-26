@@ -4,6 +4,11 @@ export const windowSize = 0.5;
 export const perfect = 0.18;
 export const good = 0.39;
 
+export function timingZone(distance: number) {
+  const error = Math.abs(distance);
+  return error <= perfect ? "perfect" : error <= good ? "good" : "miss";
+}
+
 // Distance in steps, measured against the next bird to reach the flag.
 export class Summit {
   distance = gap;
@@ -31,9 +36,9 @@ export class Summit {
       (!tap && this.distance >= -windowSize)
     )
       return;
-    const error = Math.abs(this.distance);
-    const hit = tap && error <= good;
-    const bullseye = hit && error <= perfect;
+    const zone = tap ? timingZone(this.distance) : "miss";
+    const hit = zone !== "miss";
+    const bullseye = zone === "perfect";
     this.attempts++;
     this.streak = hit ? this.streak + 1 : 0;
     this.bestStreak = Math.max(this.bestStreak, this.streak);
@@ -49,7 +54,16 @@ export class Summit {
           : tap
             ? "太晚了"
             : "錯過了";
+    const symbol = bullseye
+      ? "★"
+      : hit
+        ? "中"
+        : !tap
+          ? "漏"
+          : this.distance > 0
+            ? "早"
+            : "晚";
     this.distance += gap;
-    return { label, points, bullseye };
+    return { label, points, bullseye, zone, symbol };
   }
 }
