@@ -1,4 +1,4 @@
-﻿"""Run against the Vite server with Python Playwright and its Chromium browser."""
+"""Run against the Vite server with Python Playwright and its Chromium browser."""
 
 import argparse
 from urllib.parse import urljoin
@@ -65,9 +65,34 @@ def verify(origin):
         page.wait_for_selector(".right")
         page.click("#host")
         assert page.locator("progress").evaluate("p => p.value") < .2
+        # Lose the GPU context in the middle of a live question. A stalled
+        # renderer must not consume any more of the players' answering time.
+        page.evaluate("""() => {
+          const gl = document.querySelector('canvas').getContext('webgl2')
+          window.loss = gl.getExtension('WEBGL_lose_context')
+          loss.loseContext()
+        }""")
+        page.wait_for_selector("#recovery[open]")
+        progress = page.locator("progress")
+        frozen = progress.evaluate("p => p.value")
+        page.set_viewport_size({"width": 740, "height": 390})
+        page.wait_for_timeout(600)
+        assert progress.evaluate("p => p.value") == frozen
+        page.evaluate("loss.restoreContext()")
+        page.wait_for_selector("#recovery", state="hidden")
+        page.wait_for_function("v => document.querySelector('progress').value > v", arg=frozen)
         page.goto(origin)
         best = page.locator('[data-game-id="bead-pen"] .card-best').first
         assert points in best.text_content()
+        # On systems without WebGL2 the user should have an actionable retry.
+        page.add_init_script("""
+          const original = HTMLCanvasElement.prototype.getContext
+          HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+            return type === 'webgl2' ? null : original.call(this, type, ...args)
+          }
+        """)
+        page.goto(base)
+        page.wait_for_selector("#recovery[open] #retry")
         assert not errors, errors
         browser.close()
 

@@ -22,27 +22,68 @@ import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-const canvas = renderer.domElement;
+import { canvas, context, recovery, showRetry, reportLoss } from './display';
+const renderer = new T.WebGLRenderer({
+  canvas,
+  context: context!,
+  alpha: true,
+  antialias: true,
+});
 document.body.append(canvas);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
-canvas.addEventListener('webglcontextrestored', () => {
-  needsRender = true;
-});
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
-scene.environment = new T.PMREMGenerator(renderer).fromScene(
-  new RoomEnvironment(),
-).texture;
+function studioLight() {
+  const room = new RoomEnvironment();
+  const generator = new T.PMREMGenerator(renderer);
+  const target = generator.fromScene(room);
+  room.dispose();
+  generator.dispose();
+  return target;
+}
+let lighting = studioLight();
+scene.environment = lighting.texture;
+let interrupted = false;
+let retryTimer: number | undefined;
+canvas.addEventListener('webglcontextlost', (event) => {
+  event.preventDefault();
+  interrupted = true;
+  reportLoss();
+  retryTimer = window.setTimeout(showRetry, 8000);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(retryTimer);
+  lighting.dispose();
+  lighting = studioLight();
+  scene.environment = lighting.texture;
+  interrupted = false;
+  resize();
+  clock.start();
+  recovery.close();
+});
 scene.environmentIntensity = 0.78;
 camera.position.set(0, -18, 70);
 camera.lookAt(0, 0, 0);
+let settling = false;
 let needsRender = true;
 function resize() {
   needsRender = true;
-  renderer.setSize(innerWidth, innerHeight);
+  if (!interrupted) {
+    const ratio = Math.min(
+      devicePixelRatio,
+      2,
+      Math.max(1, Math.sqrt(2400000 / (innerWidth * innerHeight))),
+    );
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (
+      canvas.clientWidth !== innerWidth ||
+      canvas.clientHeight !== innerHeight ||
+      canvas.width !== Math.floor(innerWidth * ratio) ||
+      canvas.height !== Math.floor(innerHeight * ratio)
+    )
+      renderer.setSize(innerWidth, innerHeight);
+  }
   const header = document.querySelector('header')!;
   const bar = document.querySelector('aside')!.hidden
     ? document.querySelector('footer')!
@@ -206,6 +247,7 @@ const raised = new Set<number>(),
   matrix = new T.Matrix4();
 function toggle(i: number, up: boolean) {
   if (raised.has(i) === up) return;
+  needsRender = true;
   if (up) raised.add(i);
   else raised.delete(i);
   if (audible) audio?.click(up, points[i].x);
@@ -248,6 +290,7 @@ function autoLabel() {
 }
 function begin(label = autoLabel()) {
   contactId = -1;
+  needsRender = true;
   raised.clear();
   up = true;
   queue = !playing && drawing ? drawing.slice() : pattern(label);
@@ -454,6 +497,7 @@ function advance(dt: number) {
   if (live && hostStage === 'answer' && !wait) return;
   if (wait > 0) {
     wait = Math.max(0, wait - dt);
+    if (!wait) needsRender = true;
     if (up) {
       const ease = 1 - Math.exp(-6 * dt);
       pen.position.lerp(rest, ease);
@@ -475,6 +519,7 @@ function advance(dt: number) {
     dt = beforeReveal(questionTime, dt);
     if (questionTime + dt >= holdAt) {
       hostStage = 'holding';
+      needsRender = true;
       $('message').textContent = '第 ' + liveNumber + ' 題 · 留言猜 1、2、3';
     }
   } else if (live && hostStage === 'revealing') dt *= 4;
@@ -548,6 +593,7 @@ $('undo').onclick = () => {
     $('hint').textContent = '沒有更早的筆畫';
     return;
   }
+  needsRender = true;
   raised.clear();
   previous.forEach((id) => raised.add(id));
   keepDraft();
@@ -610,6 +656,7 @@ input.onkeydown = (e) => {
 $('draw').onclick = () => {
   const source = drawing ?? draft;
   if (source) {
+    needsRender = true;
     raised.clear();
     source.forEach((id) => raised.add(id));
   }
@@ -620,11 +667,13 @@ $('draw').onclick = () => {
 };
 $('clear').onclick = () => {
   if (!manual && (drawing || draft)) {
+    needsRender = true;
     raised.clear();
     (drawing ?? draft)?.forEach((id) => raised.add(id));
   }
   mode(true);
   saveStroke();
+  needsRender = true;
   raised.clear();
   keepDraft();
   $('hint').textContent = '在板上拖曳畫圖，按復原可還原';
@@ -649,7 +698,7 @@ const hide = () => {
 $('hide').onclick = hide;
 const params = new URLSearchParams(location.search);
 onkeydown = (e) => {
-  if (e.target === input || e.repeat) return;
+  if (interrupted || e.target === input || e.repeat) return;
   if (
     live &&
     e.code === 'Space' &&
@@ -728,7 +777,13 @@ else {
   if (params.get('clean') === '1') hide();
 }
 const clock = new T.Clock();
+document.addEventListener('visibilitychange', () => {
+  clock.start();
+  if (document.hidden) keepDraft();
+  else needsRender = true;
+});
 renderer.setAnimationLoop(() => {
+  if (interrupted || document.hidden) return;
   const dt = Math.min(0.1, clock.getDelta());
   if (!manual && !paused) advance(playing ? dt : dt * parseFloat(speed.value));
   const moving =
@@ -737,14 +792,8 @@ renderer.setAnimationLoop(() => {
     !finished &&
     !(quizPreview && !queue.length && !wait) &&
     !(live && (hostStage === 'holding' || (hostStage === 'answer' && !wait)));
-  if (
-    !moving &&
-    !needsRender &&
-    !heights.some(
-      (h, i) => h !== (i === contactId ? contactHeight : Number(raised.has(i))),
-    )
-  )
-    return;
+  if (!moving && !needsRender && !settling) return;
+  settling = false;
   needsRender = false;
   let count = 0;
   points.forEach(({ x, y }, i) => {
@@ -755,6 +804,7 @@ renderer.setAnimationLoop(() => {
         Math.sign(goal - heights[i]) *
         Math.min(Math.abs(goal - heights[i]), dt * 12);
     const h = heights[i];
+    if (i !== contactId && h !== goal) settling = true;
     if (!h) return;
     beads.setMatrixAt(
       count++,

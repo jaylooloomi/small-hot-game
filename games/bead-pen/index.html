@@ -1,5 +1,9 @@
 ﻿<!doctype html>
 <html lang="zh-Hant">
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23262b3c'/%3E%3Ccircle cx='20' cy='20' r='12' fill='%23ffbb22'/%3E%3Ccircle cx='16' cy='15' r='5' fill='white'/%3E%3C/svg%3E"
+  />
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
@@ -381,7 +385,38 @@
         padding: 6px;
       }
     }
+
+    #recovery {
+      border: 0;
+      padding: 24px;
+      background: #fff8e8;
+      color: #262b3c;
+      width: min(90%, 390px);
+      border-radius: 24px;
+      text-align: center;
+      box-shadow: 0 10px 40px #29152130;
+    }
+    #recovery::backdrop {
+      background: #362c285c;
+    }
+    #recovery h2 {
+      font-size: 21px;
+      margin: 0;
+    }
+    #recovery p {
+      line-height: 1.7;
+      font-weight: 500;
+    }
+    #retry {
+      background: #ffbc32;
+      padding: 12px 22px;
+    }
   </style>
+  <dialog id="recovery" aria-labelledby="recoveryTitle">
+    <h2 id="recoveryTitle">正在恢復畫面</h2>
+    <p id="recoveryText">遊戲已暫停，畫面恢復後會繼續。</p>
+    <button id="retry" hidden>重新載入</button>
+  </dialog>
   <header>
     <strong><b>●</b> DOT CLUB　<small>磁力排珠筆</small></strong
     ><span
@@ -429,5 +464,5 @@
     ><button id="share" hidden>複製連結</button
     ><button id="replay" hidden>重播</button>
   </footer>
-  <script type="module" src="../../src/bead-pen/main.ts"></script>
+  <script type="module" src="../../src/bead-pen/startup.ts"></script>
 </html>
