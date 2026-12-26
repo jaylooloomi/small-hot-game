@@ -35,9 +35,14 @@ const GlowPoolShader = {
 
 const DEFAULT_PALETTE = {
   base: PALETTE.cyan,
-  tail: 0x2368ff,
-  shell: 0x1f3b5c,
+  tail: 0x008cff,
+  shell: 0x0e3454,
   emissive: 0x0c6298,
+  boostBase: 0x98ffff,
+  boostTail: 0x16b8ff,
+  prismBase: 0x6dffea,
+  prismTail: 0x00d4ff,
+  eye: 0x9bf6ff,
 };
 
 function makeBodyGeometry() {
@@ -217,7 +222,7 @@ export class SnakeView {
     visor.position.set(0, CELL * 0.4, CELL * 0.72);
     g.add(visor);
 
-    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0x9bf6ff });
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: this.palette.eye || 0x9bf6ff });
     const irisMat = new THREE.MeshBasicMaterial({ color: 0x021018 });
     this.pupils = [];
     for (const s of [-1, 1]) {
@@ -367,12 +372,17 @@ export class SnakeView {
     const boost = player.boosting ? 1 : 0;
     const prism = player.overclockTimer > 0 ? 1 : 0;
     const blade = player.bladeTimer > 0 ? 1 : 0;
+    // Keep each snake's distinct identity color ALWAYS recognizable even when boosting, overclocked, or using Blade!
     const baseColor = this._baseColor.setHex(
-      blade ? 0xfff0a6 : prism ? PALETTE.magenta : boost ? PALETTE.gold : this.palette.base
+      prism ? this.palette.prismBase : boost ? this.palette.boostBase : this.palette.base
     );
     const tailColor = this._tailColor.setHex(
-      blade ? 0xff9d2e : prism ? 0x9b3fff : boost ? 0xff6a2a : this.palette.tail
+      prism ? this.palette.prismTail : boost ? this.palette.boostTail : this.palette.tail
     );
+    if (blade) {
+      // Subtle golden rim sheen while preserving core player hue
+      baseColor.lerp(this._tmpColor.setHex(0xfff0a6), 0.28);
+    }
     const invinciblePulse = player.invincibleTimer > 0 ? 0.55 + 0.45 * Math.abs(Math.sin(this.time * 14)) : 1;
 
     this.headGlowMat.color.copy(baseColor).multiplyScalar(0.95 + boost * 0.45 + blade * 0.85 + this.eatFlash * 0.6);

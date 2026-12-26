@@ -68,6 +68,16 @@ export const FOOD_TYPES = {
     lightIntensity: 28,
     label: 'PRISM',
   },
+  spin: {
+    color: 0xa855ff,
+    emissive: 0xc06bff,
+    points: 45,
+    grow: 1,
+    radius: 0.5,
+    lightIntensity: 24,
+    label: 'SPIN',
+    duration: 11,
+  },
 };
 
 export const PALETTE = {
@@ -78,6 +88,7 @@ export const PALETTE = {
   blue: 0x2f7bff,
   gold: 0xffc857,
   magenta: 0xff45b8,
+  violet: 0xa855ff,
   white: 0xe8f8ff,
 };
 

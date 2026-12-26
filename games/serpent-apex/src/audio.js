@@ -217,4 +217,22 @@ export class AudioEngine {
     this.tone(1790, t + 0.01, 0.45, 'sine', 0.14, 1520, 0);
     this.noise(t, 0.22, 0.18, 3600, 'highpass', 1800, 0);
   }
+
+  /** Dramatic swirling synth whoosh when the whole table rotates 90°/180°/270° */
+  playTableSpin(deg = 90) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const dur = deg === 180 ? 0.92 : 0.72;
+    this.noise(t, dur, 0.14, 420, 'bandpass', 2400);
+    this.tone(240, t, dur * 0.75, 'triangle', 0.13, 680);
+    this.tone(480, t + 0.08, dur * 0.7, 'sine', 0.1, 960);
+  }
+
+  /** Crisp double-chime signaling the 0.5s reaction window after spin completes */
+  playSpinReady() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.tone(880, t, 0.14, 'sine', 0.11, 1180);
+    this.tone(1320, t + 0.08, 0.18, 'triangle', 0.09, 1560);
+  }
 }

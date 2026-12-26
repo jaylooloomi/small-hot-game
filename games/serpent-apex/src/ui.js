@@ -18,6 +18,8 @@ export class UI {
     this.h = handlers;
     this.el = {
       hud: $('hud'), hint: $('hint'), toast: $('toast'), countdown: $('countdown'),
+      spinBanner: $('spin-banner'), spinTitle: $('spin-title'), spinSub: $('spin-sub'),
+      spinBarFill: $('spin-bar-fill'), spinAngleBadge: $('spin-angle-badge'),
       score: $('score'), score2: $('score2'), best: $('best'), p1Label: $('p1-label'),
       comboWrap: $('combo-wrap'), comboX: $('combo-x'), comboFill: $('combo-fill'),
       length: $('length'), speed: $('speed'), time: $('time'),
@@ -203,6 +205,8 @@ export class UI {
     this.el.pause.classList.add('hidden');
     this.el.over.classList.add('hidden');
     this.el.countdown.classList.add('hidden');
+    if (this.el.spinBanner) this.el.spinBanner.classList.add('hidden');
+    if (this.el.spinAngleBadge) this.el.spinAngleBadge.classList.add('hidden');
     this.el.hud.classList.remove('active');
     this.el.hint.classList.remove('active');
   }
@@ -335,6 +339,37 @@ export class UI {
     updateBladeHud(p1, this.el.bladeP1, this.el.bladeStateP1, this.el.bladeFillP1);
     if (game.versus && p2) {
       updateBladeHud(p2, this.el.bladeP2, this.el.bladeStateP2, this.el.bladeFillP2);
+    }
+
+    // Whole-table spin banner + 0.5s reaction countdown & persistent rotation angle pill
+    const totalDeg = ((game.tableTurns % 4) + 4) % 4 * 90;
+    if (this.el.spinAngleBadge) {
+      const showPill = game.status === 'playing' && totalDeg !== 0;
+      this.el.spinAngleBadge.classList.toggle('hidden', !showPill);
+      if (showPill) this.el.spinAngleBadge.textContent = `🌀 桌面 ${totalDeg}°`;
+    }
+    if (this.el.spinBanner) {
+      const spinning = game.status === 'playing' && game.spinPhase === 'spinning';
+      const reacting = game.status === 'playing' && game.spinPhase === 'reacting';
+      this.el.spinBanner.classList.toggle('hidden', !spinning && !reacting);
+      this.el.spinBanner.classList.toggle('reacting', reacting);
+      if (spinning) {
+        const pct = Math.min(100, (game.spinAnimElapsed / Math.max(0.01, game.spinAnimDuration)) * 100);
+        this.el.spinTitle.textContent = `🌀 整桌旋轉 ${game.spinDeltaDeg}°！`;
+        this.el.spinSub.textContent = '方向即將反轉，轉完給 0.5 秒反應時間！';
+        this.el.spinBarFill.style.width = `${pct.toFixed(1)}%`;
+      } else if (reacting) {
+        const dirHintMap = {
+          0: 'W / ↑ 回歸「畫面上」',
+          90: 'W / ↑ 現在往「畫面右」→',
+          180: 'W / ↑ 現在往「畫面下」↓',
+          270: 'W / ↑ 現在往「畫面左」←',
+        };
+        const pct = Math.min(100, (game.spinReactionTimer / 0.5) * 100);
+        this.el.spinTitle.textContent = `⚡ 準備接管！${game.spinReactionTimer.toFixed(1)}s`;
+        this.el.spinSub.textContent = `${dirHintMap[totalDeg] || ''}（可先按方向鍵預轉）`;
+        this.el.spinBarFill.style.width = `${pct.toFixed(1)}%`;
+      }
     }
 
     if (game.versus && p2) {

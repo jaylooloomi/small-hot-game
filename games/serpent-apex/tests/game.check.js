@@ -7,6 +7,7 @@ import {
   INVINCIBLE_DURATION,
   BLADE_DURATION,
   BLADE_MIN_SURVIVOR_LEN,
+  SPIN_REACTION_DURATION,
 } from '../src/game.js';
 import { BOT_DIFFICULTY, decideBotAction } from '../src/ai.js';
 
@@ -189,10 +190,15 @@ test('刀光開啟：每局每人限用 1 次，持續 3.5 秒且重生不重置
 
   // 死亡重生後次數依然為 0
   game.modeKey = 'classic';
+  game.spinPhase = null;
+  game.foods = game.foods.filter((f) => f.type !== 'spin');
   p.cells[0] = { x: 20, z: 10 };
   p.dir = { x: 1, z: 0 };
   readyAndStep(game, [0]);
-  for (let i = 0; i < 22; i++) game.update(0.1);
+  for (let i = 0; i < 24; i++) {
+    if (game.spinPhase) game.spinPhase = null;
+    game.update(0.1);
+  }
   assert.equal(p.alive, true);
   assert.equal(p.bladeCharges, 0);
 });
@@ -406,4 +412,44 @@ test('2P 雙打回歸：倒數 3 秒期間可預輸入初始轉向，開局即�
   readyAndStep(game, [0, 1]);
   assert.deepEqual(game.players[0].dir, { x: 0, z: 1 });
   assert.deepEqual(game.players[1].dir, { x: 0, z: -1 });
+});
+
+test('反轉翻桌道具：吃到後整桌旋轉 90/180/270 度，轉完停頓 0.5 秒反應時間且可預輸入轉向', () => {
+  const { game, events } = startVersus();
+  const [p1] = game.players;
+  p1.cells = [{ x: 9, z: 10 }, { x: 8, z: 10 }, { x: 7, z: 10 }, { x: 6, z: 10 }, { x: 5, z: 10 }];
+  p1.dir = { x: 1, z: 0 };
+  game.foods = [{ slot: 0, x: 10, z: 10, type: 'spin', age: 1, life: 10, maxLife: 11 }];
+
+  readyAndStep(game, [0]);
+  assert.equal(game.spinPhase, 'spinning');
+  assert.ok([90, 180, 270].includes(game.spinDeltaDeg), `旋轉角度應為 90/180/270，實際 ${game.spinDeltaDeg}`);
+  assert.ok(events.some((e) => e.type === 'tableSpinStart'));
+
+  // 旋轉期間蛇身凍結、不前進且不扣比賽時間
+  const headDuringSpin = { ...p1.cells[0] };
+  const elapsedBefore = game.elapsed;
+  for (let i = 0; i < 5; i++) game.update(0.1);
+  assert.deepEqual(p1.cells[0], headDuringSpin);
+  assert.equal(game.elapsed, elapsedBefore);
+
+  // 跑完旋轉動畫，進入 0.5 秒反應停頓期
+  for (let i = 0; i < 12 && game.spinPhase === 'spinning'; i++) game.update(0.1);
+  assert.equal(game.spinPhase, 'reacting');
+  assert.equal(game.spinReactionTimer, SPIN_REACTION_DURATION);
+  assert.ok(events.some((e) => e.type === 'tableSpinReact'));
+
+  // 反應期內可先預輸入新方向，且在 0.3 秒時仍維持凍結讓玩家反應
+  assert.equal(game.queueDirection('down', 0), true);
+  game.update(0.1);
+  game.update(0.1);
+  game.update(0.1);
+  assert.equal(game.spinPhase, 'reacting');
+  assert.deepEqual(p1.cells[0], headDuringSpin);
+
+  // 滿 0.5 秒後恢復遊戲並執行預輸入的方向
+  game.update(0.1);
+  game.update(0.1);
+  assert.equal(game.spinPhase, null);
+  assert.ok(events.some((e) => e.type === 'tableSpinResume'));
 });

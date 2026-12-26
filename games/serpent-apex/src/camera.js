@@ -60,20 +60,29 @@ export class CameraRig {
   update(dt, game, headPositions, time, shake) {
     const t = time;
     const headPos = headPositions[0] || new THREE.Vector3();
+    const yaw = game.status === 'menu' ? 0 : (game.tableYaw || 0);
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const spinLift = game.spinPhase === 'spinning'
+      ? Math.sin(Math.min(1, game.spinAnimElapsed / Math.max(0.01, game.spinAnimDuration)) * Math.PI) * ARENA * 0.16
+      : 0;
+
     if (game.status === 'menu') {
       const a = t * 0.11 + 0.6;
       this.desiredPos.set(Math.cos(a) * ARENA * 0.9, ARENA * (0.62 + Math.sin(t * 0.23) * 0.05), Math.sin(a) * ARENA * 0.9);
       this.desiredTarget.set(0, 0.2, 0);
     } else if (this.mode === 'tactical') {
       const [hy, hz] = game.versus ? [1.6, 0.28] : [1.32, 0.26];
-      this.desiredPos.set(0, ARENA * hy * this.userZoom, ARENA * hz * this.userZoom);
+      const oz = ARENA * hz * this.userZoom;
+      this.desiredPos.set(oz * sinY, ARENA * hy * this.userZoom + spinLift, oz * cosY);
       this.desiredTarget.set(0, 0, 0);
     } else if (this.mode === 'orbit') {
       if (!this.dragging) this.orbitAngle += dt * 0.08;
+      const ang = this.orbitAngle + yaw;
       this.desiredPos.set(
-        Math.cos(this.orbitAngle) * this.orbitRadius * this.userZoom,
-        this.orbitHeight * this.userZoom,
-        Math.sin(this.orbitAngle) * this.orbitRadius * this.userZoom
+        Math.cos(ang) * this.orbitRadius * this.userZoom,
+        this.orbitHeight * this.userZoom + spinLift,
+        Math.sin(ang) * this.orbitRadius * this.userZoom
       );
       this.desiredTarget.set(0, 0, 0);
     } else if (game.versus) {
@@ -81,24 +90,35 @@ export class CameraRig {
       let mx = 0, mz = 0;
       for (const h of alive) { mx += h.x; mz += h.z; }
       if (alive.length) { mx /= alive.length; mz /= alive.length; }
-      // Restore iconic ~47° 2.5D/3D angled perspective while keeping the full arena cleanly framed
-      this.desiredTarget.set(mx * 0.08, 0.25, mz * 0.08 + ARENA * 0.04);
+      // Restore iconic ~47° 2.5D/3D angled perspective, rotated cleanly by game.tableYaw when Spin item triggers
+      const shiftZ = ARENA * 0.04;
+      const tx = mx * 0.08 + shiftZ * sinY;
+      const tz = mz * 0.08 + shiftZ * cosY;
+      const ox = mx * 0.04;
+      const oz = ARENA * 0.92 * this.userZoom;
+      this.desiredTarget.set(tx, 0.25, tz);
       this.desiredPos.set(
-        mx * 0.12,
-        ARENA * 0.98 * this.userZoom,
-        mz * 0.08 + ARENA * 0.96 * this.userZoom
+        tx + ox * cosY + oz * sinY,
+        ARENA * 0.98 * this.userZoom + spinLift,
+        tz - ox * sinY + oz * cosY
       );
     } else {
       const follow = 0.4;
-      this.desiredTarget.set(headPos.x * follow, 0.1, headPos.z * follow);
+      const tx = headPos.x * follow;
+      const tz = headPos.z * follow;
+      const ox = headPos.x * 0.2 - tx;
+      const oz = ARENA * 0.62 * this.userZoom;
+      this.desiredTarget.set(tx, 0.1, tz);
       this.desiredPos.set(
-        headPos.x * 0.2,
-        ARENA * 0.78 * this.userZoom,
-        headPos.z * 0.2 + ARENA * 0.62 * this.userZoom
+        tx + ox * cosY + oz * sinY,
+        ARENA * 0.78 * this.userZoom + spinLift,
+        tz - ox * sinY + oz * cosY
       );
     }
 
-    const lerp = 1 - Math.exp(-dt * (game.status === 'menu' ? 1.6 : 3.4));
+    const lerp = game.spinPhase === 'spinning'
+      ? 1
+      : 1 - Math.exp(-dt * (game.status === 'menu' ? 1.6 : game.spinPhase === 'reacting' ? 12 : 3.4));
     this.currentPos.lerp(this.desiredPos, lerp);
     this.currentTarget.lerp(this.desiredTarget, lerp);
 

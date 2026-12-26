@@ -16,6 +16,9 @@ export const BLADE_CHARGES_MAX = 1;
 export const BLADE_MIN_SURVIVOR_LEN = 2;
 export const SLASH_IMMUNITY_DURATION = 0.9;
 export const POST_SLASH_GRACE = 0.45;
+export const SPIN_REACTION_DURATION = 0.5;
+export const SPIN_ANIM_90 = 0.8;
+export const SPIN_ANIM_180 = 1.0;
 const TELEGRAPH = 1.5;
 const PENALTY_RATIO = 0.25;
 
@@ -88,6 +91,16 @@ export class Game {
     this.winner = null;
     this.status = 'menu';
     this.stepDuration = this.diff.baseStep;
+    this.tableTurns = 0;
+    this.tableYaw = 0;
+    this.spinPhase = null;
+    this.spinAnimDuration = 0;
+    this.spinAnimElapsed = 0;
+    this.spinReactionTimer = 0;
+    this.spinFromYaw = 0;
+    this.spinToYaw = 0;
+    this.spinDeltaDeg = 0;
+    this.spinTriggerPlayerId = 0;
   }
 
   start(modeKey, diffKey, versus = true, botDiff = null) {
@@ -124,13 +137,46 @@ export class Game {
     return true;
   }
 
+  /** Trigger a dramatic 90° / 180° / 270° whole-table rotation followed by a 0.5s reaction pause */
+  triggerTableSpin(playerId = 0, forcedTurns = null) {
+    const deltaTurns =
+      forcedTurns === 1 || forcedTurns === 2 || forcedTurns === 3
+        ? forcedTurns
+        : 1 + Math.floor(Math.random() * 3);
+    this.spinFromYaw = this.tableYaw;
+    this.tableTurns += deltaTurns;
+    this.spinToYaw = this.tableTurns * (Math.PI * 0.5);
+    this.spinDeltaDeg = deltaTurns * 90;
+    this.spinAnimDuration = deltaTurns === 2 ? SPIN_ANIM_180 : SPIN_ANIM_90;
+    this.spinAnimElapsed = 0;
+    this.spinReactionTimer = SPIN_REACTION_DURATION;
+    this.spinPhase = 'spinning';
+    this.spinTriggerPlayerId = playerId;
+    for (const p of this.players) {
+      p.queue.length = 0;
+      p.boostHeld = false;
+      p.boosting = false;
+    }
+    this.onEvent('tableSpinStart', {
+      playerId,
+      deltaTurns,
+      degrees: this.spinDeltaDeg,
+      totalDeg: ((this.tableTurns % 4) * 90),
+      duration: this.spinAnimDuration,
+      reactionTime: SPIN_REACTION_DURATION,
+    });
+    return this.spinDeltaDeg;
+  }
+
   queueDirection(name, playerId = 0) {
+    const allowBuffer = this.status === 'countdown' || (this.status === 'playing' && this.spinPhase === 'reacting');
     if ((this.status !== 'playing' && this.status !== 'countdown') || !DIRS[name]) return false;
+    if (this.status === 'playing' && this.spinPhase === 'spinning') return false;
     const p = this.players[playerId];
     if (!p || !p.alive) return false;
     const d = DIRS[name];
-    if (this.status === 'countdown') {
-      // Allow buffering 1 initial turn during countdown so controls feel crisp right on "GO!"
+    if (allowBuffer) {
+      // Allow buffering 1 initial turn during countdown or post-spin 0.5s reaction window
       if (d.x === -p.dir.x && d.z === -p.dir.z) return false;
       if (d.x === p.dir.x && d.z === p.dir.z) {
         p.queue.length = 0;
@@ -159,6 +205,38 @@ export class Game {
     }
     if (this.status !== 'playing') return;
     dt = Math.min(dt, 0.1);
+
+    // Whole-table rotation animation + 0.5s post-spin reaction freeze
+    if (this.spinPhase === 'spinning') {
+      this.spinAnimElapsed += dt;
+      const t = clamp01(this.spinAnimElapsed / Math.max(0.01, this.spinAnimDuration));
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      this.tableYaw = this.spinFromYaw + (this.spinToYaw - this.spinFromYaw) * ease;
+      if (this.spinAnimElapsed >= this.spinAnimDuration) {
+        this.tableYaw = this.spinToYaw;
+        this.spinPhase = 'reacting';
+        this.spinReactionTimer = SPIN_REACTION_DURATION;
+        this.onEvent('tableSpinReact', {
+          playerId: this.spinTriggerPlayerId,
+          degrees: this.spinDeltaDeg,
+          totalDeg: ((this.tableTurns % 4) * 90),
+          reactionTime: SPIN_REACTION_DURATION,
+        });
+      }
+      return;
+    }
+    if (this.spinPhase === 'reacting') {
+      this.spinReactionTimer = Math.max(0, this.spinReactionTimer - dt);
+      if (this.spinReactionTimer <= 1e-4) {
+        this.spinReactionTimer = 0;
+        this.spinPhase = null;
+        this.onEvent('tableSpinResume', {
+          totalDeg: ((this.tableTurns % 4) * 90),
+        });
+      }
+      return;
+    }
+
     this.elapsed += dt;
 
     if (!this.warnedTen && this.remaining <= 10) {
@@ -668,6 +746,7 @@ export class Game {
     player.energy = Math.min(1, player.energy + (food.type === 'prism' ? 0.65 : 0.22));
     if (food.type === 'prism') player.overclockTimer = 5;
     if (food.type === 'surge') player.energy = 1;
+    if (food.type === 'spin') this.triggerTableSpin(player.id);
 
     this.onEvent('eat', {
       playerId: player.id,
@@ -713,7 +792,9 @@ export class Game {
     const slot = Math.floor(Math.random() * slots);
     const existing = this.foods.find((f) => f.slot === slot);
     if (existing) this.foods.splice(this.foods.indexOf(existing), 1);
-    const type = Math.random() < 0.55 ? 'surge' : 'prism';
+    const hasSpin = this.foods.some((f) => f.type === 'spin');
+    const roll = Math.random();
+    const type = !hasSpin && roll < 0.38 ? 'spin' : roll < 0.72 ? 'surge' : 'prism';
     this.spawnFood(slot, type);
   }
 
@@ -740,9 +821,11 @@ export class Game {
 
     let type = forced || 'energy';
     if (!forced) {
+      const hasSpin = this.foods.some((f) => f.type === 'spin');
       const roll = Math.random();
-      if (this.totalEaten >= 3 && roll < (this.versus ? 0.11 : 0.07)) type = 'prism';
-      else if (this.totalEaten >= 2 && roll < (this.versus ? 0.3 : 0.22)) type = 'surge';
+      if (!hasSpin && this.totalEaten >= 1 && roll < (this.versus ? 0.14 : 0.1)) type = 'spin';
+      else if (this.totalEaten >= 3 && roll < (this.versus ? 0.24 : 0.17)) type = 'prism';
+      else if (this.totalEaten >= 2 && roll < (this.versus ? 0.42 : 0.32)) type = 'surge';
     }
     const def = FOOD_TYPES[type];
     const pool = free.filter((f) => f.dist >= 4);

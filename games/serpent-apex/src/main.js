@@ -29,10 +29,26 @@ world.attachCamera(cameraRig.camera);
 
 const snakeViews = [
   new SnakeView(world.scene, QUALITY[initialQuality].shadows, {
-    base: PALETTE.cyan, tail: 0x2368ff, shell: 0x1f3b5c, emissive: 0x0c6298,
+    base: 0x2ef4ff,
+    tail: 0x008cff,
+    shell: 0x0e3454,
+    emissive: 0x0c6298,
+    boostBase: 0x98ffff,
+    boostTail: 0x16b8ff,
+    prismBase: 0x6dffea,
+    prismTail: 0x00d4ff,
+    eye: 0xb6fbff,
   }),
   new SnakeView(world.scene, QUALITY[initialQuality].shadows, {
-    base: PALETTE.magenta, tail: 0xa13aff, shell: 0x3a1c4a, emissive: 0x7a1a68,
+    base: 0xff2e97,
+    tail: 0xff1e56,
+    shell: 0x4d1030,
+    emissive: 0x94104d,
+    boostBase: 0xff8ad4,
+    boostTail: 0xff2b78,
+    prismBase: 0xff62c2,
+    prismTail: 0xff1c68,
+    eye: 0xffd4eb,
   }),
 ];
 const foodField = new FoodField(world.scene, 24);
@@ -138,6 +154,27 @@ function onGameEvent(type, data = {}) {
       else if (data.combo >= 3) ui.toast((game.versus ? `${playerName(id)} · ` : '') + `連擊 ×${(1 + (data.combo - 1) * 0.25).toFixed(2)}`);
       else if (data.food.type === 'surge') ui.toast('能量湧動 · 能量全滿');
       else if (data.food.type === 'prism') ui.toast('稜鏡核心 · 超頻');
+      else if (data.food.type === 'spin') ui.toast(`🌀 ${playerName(id)} 吃到反轉道具！整張桌子開始旋轉！`, 1500);
+      break;
+    }
+
+    case 'tableSpinStart': {
+      fx.shockwave(new THREE.Vector3(0, 0, 0), PALETTE.violet, 8.5, 0.9);
+      fx.emit(new THREE.Vector3(0, 0.8, 0), PALETTE.violet, 110, { speed: 7.2, up: 4.8, size: 0.32, life: 1.0, spread: 1.2 });
+      fx.popup(new THREE.Vector3(0, 0, 0), `🌀 翻桌 ${data.degrees}°!`, '#d39bff', 1.5);
+      world.triggerImpact(PALETTE.violet, 0.65);
+      audio.playTableSpin(data.degrees);
+      break;
+    }
+
+    case 'tableSpinReact': {
+      audio.playSpinReady();
+      world.triggerPulse(PALETTE.violet);
+      break;
+    }
+
+    case 'tableSpinResume': {
+      audio.playUI();
       break;
     }
 
@@ -510,9 +547,9 @@ function animate(now) {
       alive: player.alive,
     } : null;
 
-    if (pos && game.status === 'playing' && (player.boosting || player.bladeTimer > 0) && Math.random() < 0.88) {
+    if (pos && game.status === 'playing' && !game.spinPhase && (player.boosting || player.bladeTimer > 0) && Math.random() < 0.88) {
       const back = view.headForward.clone().negate();
-      fx.trail(pos, player.bladeTimer > 0 ? 0xffe066 : player.overclockTimer > 0 ? PALETTE.magenta : PLAYER_TINT[i], back);
+      fx.trail(pos, player.bladeTimer > 0 ? 0xffe066 : PLAYER_TINT[i], back);
     }
   }
   for (let i = game.players.length; i < 2; i++) {
