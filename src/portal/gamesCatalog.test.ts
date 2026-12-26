@@ -28,9 +28,10 @@ describe('Portal game catalog', () => {
     }
   });
 
-  it('keeps the five real games playable with routes, play labels, and how-to steps', () => {
+  it('keeps the six real games playable with routes, play labels, and how-to steps', () => {
     const playable = PORTAL_GAMES.filter((g) => g.status === 'playable');
     expect(playable.map((g) => g.id).sort()).toEqual([
+      '1a2b',
       'marble-loop',
       'mrt-dash',
       'pawty-crasher',

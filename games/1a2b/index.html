@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-TW">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>1A2B · 喵探解碼室</title>
+  <body>
+    <main>
+      <header>
+        <strong>1<span>A</span>2<em>B</em></strong> 喵探解碼室
+        <nav>
+          <button id="mode">自己玩</button> <button id="next">換一局</button>
+        </nav>
+      </header>
+      <div class="board">
+        <section>
+          <div id="stage"></div>
+          <aside>● 自動演出</aside>
+          <b id="round"></b><output></output><i>✦</i><i>✦</i><i>✧</i>
+        </section>
+        <article>
+          <label>輸入四個不重複的數字 <b id="count"></b></label>
+          <div id="code"></div>
+          <div id="keys"></div>
+          <label
+            >推理紀錄
+            <small
+              ><span>A</span> 位置正確　<em>B</em> 數字對、位置錯</small
+            ></label
+          >
+          <div id="log"></div>
+        </article>
+      </div>
+      <footer>
+        ✦　MOKA　 /　 CAT DETECTIVE CLUB
+        <button id="hide">隱藏控制列 [H]</button>
+      </footer>
+    </main>
+    <script type="module" src="../../src/1a2b/game.ts"></script>
+  </body>
+</html>
