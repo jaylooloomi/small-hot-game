@@ -417,10 +417,47 @@
     <p id="recoveryText">遊戲已暫停，畫面恢復後會繼續。</p>
     <button id="retry" hidden>重新載入</button>
   </dialog>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <div class="bar">
+      <h2 id="editorTitle">循環排播</h2>
+      <button id="cancel">取消</button>
+    </div>
+    <div class="columns">
+      <section>
+        <h3><label for="entries">點字 · 每項最多四字，可用逗號分隔</label></h3>
+        <div class="bar">
+          <textarea
+            id="entries"
+            rows="2"
+            placeholder="73，2027，新年快樂"
+            maxlength="200"
+          ></textarea
+          ><button id="add">加入</button>
+        </div>
+        <h3>點選圖案加入</h3>
+        <div id="motifs"></div>
+      </section>
+      <section>
+        <h3 class="bar">播放順序 <span id="count"></span></h3>
+        <p id="empty">
+          加入數字、文字或圖案。磁筆寫完最後一項，會從第一項重新開始。
+        </p>
+        <ol id="requests"></ol>
+      </section>
+    </div>
+    <p id="error" role="alert"></p>
+    <div class="bar">
+      <button id="stopList">回到隨機播放</button>
+      <div>
+        <button id="playLater">接在這幅後</button>
+        <button id="playNow">立即播放</button>
+      </div>
+    </div>
+  </dialog>
   <header>
     <strong><b>●</b> DOT CLUB　<small>磁力排珠筆</small></strong
     ><span
-      ><button id="sound">聲音 關</button>
+      ><button id="schedule">排播</button> <button id="sound">聲音 關</button>
       <button id="hide">隱藏 H</button></span
     >
   </header>

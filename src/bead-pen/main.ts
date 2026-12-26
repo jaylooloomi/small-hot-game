@@ -1,3 +1,6 @@
+import './editor.css';
+import { Playlist } from './playlist';
+import { setupEditor } from './editor';
 import {
   nextChallenge,
   packQuiz,
@@ -280,8 +283,33 @@ function nextLabel() {
     ]);
   return bag.pop()!;
 }
+const playlist = new Playlist();
+function showList() {
+  const button = $('schedule');
+  button.classList.toggle('active', playlist.active);
+  button.textContent = playlist.active
+    ? '排播 ' +
+      (playlist.current < 0
+        ? '待播'
+        : playlist.current + 1 + '/' + playlist.items.length)
+    : '排播';
+}
+setupEditor(playlist, (items, immediate) => {
+  playlist.set(items, !immediate);
+  drawing = undefined;
+  page = 0;
+  input.value = custom = '';
+  if (immediate) begin();
+  mode(false);
+  showList();
+});
 let page = 0;
 function autoLabel() {
+  const scheduled = playlist.next();
+  if (scheduled !== undefined) {
+    showList();
+    return scheduled;
+  }
   if (!custom) return drawing ? '' : nextLabel();
   const pages = textPages(custom);
   const label = pages[page % pages.length];
@@ -481,6 +509,7 @@ function previewChallenge(deck: Question[]) {
   $('summary').textContent = '共五題，每題七秒。越早猜中，得分越高。';
   $('start').onclick = () => quiz(true, false, deck);
   quizPreview = true;
+  $('schedule').hidden = true;
   begin('GO');
   resize();
 }
@@ -620,6 +649,7 @@ function mode(hand: boolean, pause = false) {
   paused = pause;
   pen.visible = !hand;
   $('draw').hidden = hand;
+  $('schedule').hidden = hand || playing || quizPreview;
   $('draw').textContent = draft && !drawing ? '續畫' : '手繪';
   $('share').hidden = $('undo').hidden = !hand;
   if (!hand) historyStack.length = 0;
@@ -644,6 +674,8 @@ $('next').onclick = () => {
   mode(false);
 };
 $('write').onclick = () => {
+  playlist.stop();
+  showList();
   drawing = undefined;
   page = 0;
   custom = input.value.trim();
@@ -684,6 +716,8 @@ $('replay').onclick = () => {
     return;
   }
   keepDraft();
+  playlist.stop();
+  showList();
   drawing = [...raised];
   custom = input.value = '';
   begin('');
@@ -698,7 +732,13 @@ const hide = () => {
 $('hide').onclick = hide;
 const params = new URLSearchParams(location.search);
 onkeydown = (e) => {
-  if (interrupted || e.target === input || e.repeat) return;
+  if (
+    interrupted ||
+    document.querySelector('#editor[open]') ||
+    e.target === input ||
+    e.repeat
+  )
+    return;
   if (
     live &&
     e.code === 'Space' &&

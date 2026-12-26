@@ -83,12 +83,16 @@ export function pattern(label: string | number, random = Math.random) {
     const index = cell(Math.round(x) + dx, -Math.round(y) - dy);
     if (index >= 0) ids.add(index);
   }
-  function trace(d: string, x = 0) {
+  function trace(d: string, x = 0, width = 1) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', d);
     const length = path.getTotalLength();
-    const offset = typeof label === 'string' && /^\d{1,3}$/.test(label) ? 6 : 0;
-    let previous = path.getPointAtLength(0);
+    const offset = typeof label === 'string' && /^\d{1,4}$/.test(label) ? 6 : 0;
+    function at(t: number) {
+      const p = path.getPointAtLength(t);
+      return { x: p.x * width, y: p.y };
+    }
+    let previous = at(0);
     let lastX = Math.round(previous.x),
       lastY = Math.round(previous.y);
     function mark(px: number, py: number) {
@@ -108,7 +112,7 @@ export function pattern(label: string | number, random = Math.random) {
     // Sample crossings of whole rows or columns along the dominant axis.
     // This prevents double-width steps on diagonal strokes.
     for (let t = 0.12; t < length + 0.12; t += 0.12) {
-      const p = path.getPointAtLength(Math.min(t, length));
+      const p = at(Math.min(t, length));
       const dx = p.x - previous.x,
         dy = p.y - previous.y;
       if (Math.max(Math.abs(dx), Math.abs(dy)) > 0.2) {
@@ -133,9 +137,11 @@ export function pattern(label: string | number, random = Math.random) {
   }
   if (typeof label === 'number') trace(paths[label]);
   else if (Object.hasOwn(letters, label)) trace(letters[label]);
-  else if (/^\d{1,3}$/.test(label)) {
+  else if (/^\d{1,4}$/.test(label)) {
     Array.from(label).forEach((ch, i) =>
-      trace(digits[+ch], (i - (label.length - 1) / 2) * 10 - 4),
+      label.length === 4
+        ? trace(digits[+ch], i * 8 - 14, 0.5)
+        : trace(digits[+ch], (i - (label.length - 1) / 2) * 10 - 4),
     );
     return Array.from(ids);
   } else {
