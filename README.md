@@ -1,6 +1,7 @@
 # 2am 直播小遊戲 VTuber Playbox — 原創即時互動網頁小遊戲盒
 
 > 🎮 **遊戲大廳首頁（GitHub Pages）**：https://jaylooloomi.github.io/vtuber-playbox/
+> - 🍉 **無限切水果（Endless Fruit Slicing）**：https://jaylooloomi.github.io/vtuber-playbox/games/fruit-slice/
 > - 🚇 **搶上捷運（Taipei MRT Rush）**：https://jaylooloomi.github.io/vtuber-playbox/games/mrt-dash/
 > - 🐾 **喵的破壞王（Paw-ty Crasher）**：https://jaylooloomi.github.io/vtuber-playbox/games/pawty-crasher/
 > - 🐍 **SERPENT//APEX 雙人／人機 3D 搶分貪食蛇**：https://jaylooloomi.github.io/vtuber-playbox/serpent-apex/
@@ -34,6 +35,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 - **遊戲大廳首頁**：打開 `/`（約 18 KB gzip，秒開不載入 Three.js）
 - **試玩第一款**：打開 `/games/pawty-crasher/`（亦向下相容 `/?skin=cat` 自動導向）
 - **試玩第二款**：打開 `/games/snack-sneak/`（亦向下相容 `/?skin=snack` 自動導向）
+- **無限切水果沙盒**：打開 `/games/fruit-slice/`（自動循環；拖曳畫線自己切、點水果堆指定下一顆、空白鍵換下一顆、`H` 隱藏介面。直播疊圖用 `?ui=0`，重現同一串隨機用 `?seed=數字`）
 - **試玩雙人貪食蛇**：打開 `/serpent-apex/`（按空白鍵開始；[操作說明](games/serpent-apex/README.md)）
 
 ## 程式與資產結構
@@ -41,6 +43,7 @@ npm run build    # TypeScript 檢查並打包至 dist/
 ```text
 index.html                     # 2am 直播小遊戲 VTuber Playbox 多遊戲大廳入口（零 Three.js 秒開）
 games/
+  fruit-slice/index.html       # 無限切水果沙盒獨立入口
   mrt-dash/index.html          # 搶上捷運獨立入口（3D 台北捷運早八躲人＋揍人）
   pawty-crasher/index.html     # #01 喵的破壞王獨立入口
   snack-sneak/index.html       # #02 上課偷吃零食獨立入口
@@ -54,6 +57,7 @@ public/
     textures/                  # Poly Haven 1K 胡桃木 PBR 貼圖（diff / nor_gl / rough）
 src/
   portal/                      # 多遊戲大廳 UI 與 gamesCatalog.ts 作品目錄
+  fruit-slice/                 # 無限切水果：即時網格切割、實心紋理著色器、Rapier 散落物理、循環編排
   engine/                      # 共用「躲視線引擎」（五態狀態機、3 秒線性難度內插、計分、重播驗算）
   i18n/                        # 集中多語系檔（繁體中文 / English / 日本語）
   skins/

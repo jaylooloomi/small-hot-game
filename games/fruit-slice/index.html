@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#2c5514" />
+    <title>無限切水果 — 2am 直播小遊戲 VTuber Playbox</title>
+    <meta
+      name="description"
+      content="27 種水果自動切不停的 3D 療癒沙盒，每一顆、每一刀都不一樣，也能自己動手切。免下載，打開瀏覽器就能看。"
+    />
+    <meta property="og:title" content="無限切水果 — 2am 直播小遊戲 VTuber Playbox" />
+    <meta
+      property="og:description"
+      content="27 種水果自動切不停，也能自己畫一刀。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://jaylooloomi.github.io/vtuber-playbox/games/fruit-slice/" />
+    <meta property="og:image" content="https://jaylooloomi.github.io/vtuber-playbox/portal/thumb-fruit.jpg" />
+    <link rel="canonical" href="https://jaylooloomi.github.io/vtuber-playbox/games/fruit-slice/" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main id="fruit-stage" aria-label="切水果 3D 畫面，可用滑鼠或手指畫線切割"></main>
+    <svg id="fruit-trail" aria-hidden="true"><line /></svg>
+    <nav class="fruit-bar" aria-label="控制列">
+      <a class="push" href="../../">回大廳</a>
+      <button type="button" id="btn-auto" aria-pressed="true" title="快捷鍵 A">自動循環：開</button>
+      <button type="button" id="btn-next" title="快捷鍵 空白鍵">下一顆</button>
+      <button type="button" id="btn-sound" aria-pressed="true" title="快捷鍵 M">音效：開</button>
+      <button type="button" id="btn-hide" title="快捷鍵 H，再按一次恢復">隱藏介面</button>
+    </nav>
+    <div id="fruit-name"></div>
+    <div id="fruit-hint" role="status"></div>
+    <div id="fruit-loading"><span>正在擺水果</span><div><i id="fruit-progress"></i></div></div>
+    <script type="module" src="/src/fruit-slice/main.ts"></script>
+  </body>
+</html>

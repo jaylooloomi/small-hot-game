@@ -53,6 +53,67 @@ export type PortalGameEntry = PortalPlayableGame | PortalComingSoonGame;
  */
 export const PORTAL_GAMES: readonly PortalGameEntry[] = [
   {
+    id: 'fruit-slice',
+    status: 'playable',
+    size: 'half',
+    route: 'games/fruit-slice/',
+    coverImage: 'portal/thumb-fruit.jpg',
+    copy: {
+      'zh-TW': {
+        title: '無限切水果',
+        description:
+          '一顆接一顆，切到天荒地老。27 種水果自動跳上砧板，切片、對半、切塊隨機來，每一顆的紋路和刀法都不一樣；手癢了也能自己畫一刀。',
+        playLabel: '用瀏覽器玩',
+        howToLabel: '玩法說明',
+        howToSteps: [
+          '什麼都不用按，放著就會一直切下去，很適合當直播背景。',
+          '在砧板上拖曳畫一條線，刀子就沿著那條線切下去，任何角度都可以。',
+          '點一下後面的水果可以指定下一顆；按空白鍵換下一顆，按 H 隱藏介面。',
+        ],
+        tip: '直播疊圖時在網址加上 ?ui=0，畫面就只剩水果和刀。',
+      },
+      en: {
+        title: 'Endless Fruit Slicing',
+        description:
+          'One fruit after another, forever. 27 kinds hop onto the board and get sliced, halved, or chopped at random, so no two rounds look the same. Draw your own cut whenever you feel like it.',
+        playLabel: 'Play Now',
+        howToLabel: 'How to Play',
+        howToSteps: [
+          'Do nothing and it keeps slicing. Great as a stream background.',
+          'Drag a line across the board and the knife cuts along it, at any angle.',
+          'Click a fruit in the pile to choose the next one. Space skips ahead, H hides the controls.',
+        ],
+        tip: 'Streaming? Add ?ui=0 to the URL for a clean view with only fruit and knife.',
+      },
+      ja: {
+        title: '無限フルーツカット',
+        description:
+          '次から次へと、ずっと切り続ける。27種類の果物がまな板に飛び乗り、スライス、半割り、角切りをランダムに。模様も切り方も毎回違います。自分で線を引いて切ることもできます。',
+        playLabel: 'ブラウザで遊ぶ',
+        howToLabel: '遊び方',
+        howToSteps: [
+          '何もしなくても切り続けます。配信の背景にもどうぞ。',
+          'まな板の上でドラッグして線を引くと、その線に沿って包丁が入ります。角度は自由です。',
+          '奥の果物をクリックすると次に切る果物を選べます。スペースで次へ、Hで操作ボタンを隠します。',
+        ],
+        tip: '配信ではURLに ?ui=0 を付けると、果物と包丁だけの画面になります。',
+      },
+      ko: {
+        title: '무한 과일 자르기',
+        description:
+          '하나 또 하나, 끝없이 자릅니다. 27가지 과일이 도마 위로 뛰어올라 얇게, 반으로, 깍둑썰기로 무작위로 잘립니다. 무늬도 칼질도 매번 다르고, 직접 선을 그어 자를 수도 있어요.',
+        playLabel: '브라우저로 플레이',
+        howToLabel: '플레이 방법',
+        howToSteps: [
+          '아무것도 하지 않아도 계속 자릅니다. 방송 배경으로도 좋아요.',
+          '도마 위에서 드래그해 선을 그으면 그 선을 따라 칼이 들어갑니다. 각도는 자유예요.',
+          '뒤쪽 과일을 클릭하면 다음 과일을 고를 수 있어요. 스페이스는 다음 과일, H는 버튼 숨기기입니다.',
+        ],
+        tip: '방송할 때 주소에 ?ui=0 을 붙이면 과일과 칼만 보입니다.',
+      },
+    },
+  },
+  {
     id: 'mrt-dash',
     status: 'playable',
     size: 'half',
