@@ -1,3 +1,12 @@
+import {
+  routes,
+  createPath,
+  trackPoint,
+  slidePosition,
+  stuntWindow,
+  waveTiming,
+  type Route,
+} from "./routes";
 import { batchStage, useDetailedGeometry } from "./rendering";
 import { createPortraits } from "./portraits";
 import { StarHunt, names, hatFor, hats, colors } from "./stars";
@@ -66,27 +75,6 @@ function oval(
   m.scale.set(a, b, d);
   return m;
 }
-const stage = new T.Group();
-scene.add(stage);
-function box(
-  c: number,
-  x: number,
-  y: number,
-  z: number,
-  a: number,
-  b: number,
-  d: number,
-  r = 0.06,
-) {
-  return mesh(
-    stage,
-    new RoundedBoxGeometry(a, b, d, r > 0.1 ? 3 : 2, r),
-    c,
-    x,
-    y,
-    z,
-  );
-}
 const sky = new T.HemisphereLight(0xfffeff, 0xc6dcfa, 1.85);
 scene.add(sky);
 const sun = new T.DirectionalLight(0xffefd4, 2.15);
@@ -102,129 +90,172 @@ scene.fog = new T.Fog(0xb6dade, 65, 122);
 const floor = mesh(scene, new T.PlaneGeometry(200, 200), 0x90c8d0, 0, -0.85, 0);
 floor.rotation.x = -Math.PI / 2;
 floor.castShadow = false;
-box(teal, 0, -0.51, 0, 11.8, 0.68, 6.4, 0.32);
-box(gold, 0, -0.29, 0, 11.74, 0.12, 6.34);
-box(white, 0, -0.18, 0, 11.66, 0.26, 6.26, 0.13);
 const lamps = new T.MeshStandardMaterial({ color: 0xfff0af });
 const lake = createLake(scene, sun, sky, floor.material, lamps);
-for (let i = 0; i <= 10; i++) {
-  const h = 0.32 * i,
-    x = i * 0.8 - 4;
-  box(teal, x, h / 2 - 0.1, -1.5, 0.79, h + 0.16, 1.42);
-  box(i % 2 ? gold : 0xffd364, x, h - 0.064, -1.5, 0.8, 0.128, 1.48);
-  if (i > 0)
-    oval(stage, white, x, h - 0.31, -0.785, 0.076, 0.076, 0.034).material =
-      lamps;
-}
-const path = new T.CatmullRomCurve3(
-  [
-    [4, 3.2, -1.5],
-    [4.83, 3.17, -1.32],
-    [5.14, 3, -0.54],
-    [4.6, 2.6, 0.26],
-    [2.4, 1.36, 0.68],
-    [1, 1.16, 1.74],
-    [-0.6, 0.91, 2.07],
-    [-2.6, 0.28, 1.07],
-    [-4.32, 0.09, 0.85],
-    [-5.1, 0.02, -0.15],
-    [-4.89, 0, -1.18],
-    [-4, 0, -1.5],
-  ].map((a) => new V(...a)),
-);
-function track(u: number, side: number) {
-  const p = path.getPointAt(u),
-    d = path.getTangentAt(u);
-  return p.addScaledVector(new V(-d.z, 0, d.x).normalize(), side);
-}
-const verts: number[] = [],
-  faces: number[] = [];
-for (let i = 0; i <= 180; i++) {
-  for (const s of [-0.52, 0.52]) verts.push(...track(i / 180, s).toArray());
-  const k = i * 2;
-  if (i) faces.push(k - 2, k - 1, k, k, k - 1, k + 1);
-  if (i % 12 === 6) {
-    const p = track(i / 180, 0);
-    if (p.y > 0.12) box(teal, p.x, p.y / 2 - 0.09, p.z, 0.18, p.y + 0.08, 0.18);
-  }
-}
-// Use a separate shell so the rim has crisp normals along the top.
-const rim = verts.length / 3;
-const shellVerts = verts.slice(),
-  shellFaces: number[] = [];
-for (let i = 0; i < rim; i++) {
-  const j = 3 * i;
-  shellVerts.push(verts[j], verts[j + 1] - 0.13, verts[j + 2]);
-  if (i >= 2) {
-    const a = i - 2,
-      b = i;
-    if (i % 2 === 0) {
-      shellFaces.push(a, b, b + rim, a, b + rim, a + rim);
-      shellFaces.push(
-        a + rim,
-        b + rim,
-        a + rim + 1,
-        b + rim,
-        b + rim + 1,
-        a + rim + 1,
-      );
-    } else shellFaces.push(a, a + rim, b, b, a + rim, b + rim);
-  }
-}
-for (const i of [0, rim - 2])
-  shellFaces.push(i, i + rim, i + 1, i + 1, i + rim, i + rim + 1);
-const shell = new T.BufferGeometry();
-shell.setAttribute("position", new T.Float32BufferAttribute(shellVerts, 3));
-shell.setIndex(shellFaces);
-const flatShell = shell.toNonIndexed();
-flatShell.computeVertexNormals();
-mesh(stage, flatShell, 0xea8b22, 0, 0, 0).material.side = T.DoubleSide;
-const bed = new T.BufferGeometry();
-bed.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
-bed.setIndex(faces);
-bed.computeVertexNormals();
-mesh(stage, bed, 0xffcd55, 0, 0, 0).material.side = T.DoubleSide;
-for (const side of [-0.51, 0.51]) {
-  const rail = new T.CatmullRomCurve3(
-    Array.from({ length: 91 }, (_, i) => track(i / 90, side)),
-  );
-  for (const t of [0, 1]) {
-    const p = rail.getPoint(t);
-    oval(stage, red, p.x, p.y + 0.058, p.z, 0.098, 0.098, 0.098);
-  }
-  mesh(
-    stage,
-    new T.TubeGeometry(rail, 180, 0.098, 12, false),
-    red,
-    0,
-    0.058,
-    0,
-  );
-}
-for (const [x, z, h] of [
-  [-3.7, 2, 1.7],
-  [-3, 2.35, 1],
-  [3.6, 2, 2],
-  [4.55, 1.76, 1.32],
-  [2.7, 2.4, 0.9],
-  [-1, -0.2, 1.2],
-]) {
-  for (let j = 0; j < 3; j++)
-    mesh(
+function buildStage(route: Route) {
+  const stage = new T.Group();
+
+  function box(
+    c: number,
+    x: number,
+    y: number,
+    z: number,
+    a: number,
+    b: number,
+    d: number,
+    r = 0.06,
+  ) {
+    return mesh(
       stage,
-      new T.ConeGeometry(h * (0.29 - j * 0.045), h * 0.55, 12),
-      [teal, 0x18aa97, 0x53d2ae][j],
+      new RoundedBoxGeometry(a, b, d, r > 0.1 ? 3 : 2, r),
+      c,
       x,
-      h * (0.26 + j * 0.224),
+      y,
       z,
     );
-  oval(stage, white, x, h * 0.93, z, 0.09, 0.12, 0.09);
-}
-box(navy, 3.6, 4, -2.13, 0.06, 1.65, 0.06);
-box(red, 3.12, 4.52, -2.13, 0.96, 0.52, 0.06);
-oval(stage, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
+  }
+  box(teal, 0, -0.51, 0, 11.8, 0.68, 6.4, 0.32);
+  box(gold, 0, -0.29, 0, 11.74, 0.12, 6.34);
+  box(white, 0, -0.18, 0, 11.66, 0.26, 6.26, 0.13);
+  for (let i = 0; i <= 10; i++) {
+    const h = 0.32 * i,
+      x = i * 0.8 - 4;
+    box(teal, x, h / 2 - 0.1, -1.5, 0.79, h + 0.16, 1.42);
+    box(i % 2 ? gold : 0xffd364, x, h - 0.064, -1.5, 0.8, 0.128, 1.48);
+    if (i > 0)
+      oval(stage, white, x, h - 0.31, -0.785, 0.076, 0.076, 0.034).material =
+        lamps;
+  }
+  const path = createPath(route);
+  const track = (u: number, side: number) => trackPoint(path, u, side);
+  const sample = path.getSpacedPoints(250);
+  const verts: number[] = [],
+    faces: number[] = [];
+  for (let i = 0; i <= 180; i++) {
+    for (const s of [-0.52, 0.52]) verts.push(...track(i / 180, s).toArray());
+    const k = i * 2;
+    if (i) faces.push(k - 2, k - 1, k, k, k - 1, k + 1);
+    if (i % 12 === 6) {
+      const p = track(i / 180, 0);
+      if (
+        p.y > 0.12 &&
+        !sample.some(
+          (q) => p.y - q.y > 1 && Math.hypot(p.x - q.x, p.z - q.z) < 0.88,
+        )
+      )
+        box(teal, p.x, p.y / 2 - 0.09, p.z, 0.18, p.y + 0.08, 0.18);
+    }
+  }
+  // Use a separate shell so the rim has crisp normals along the top.
+  const rim = verts.length / 3;
+  const shellVerts = verts.slice(),
+    shellFaces: number[] = [];
+  for (let i = 0; i < rim; i++) {
+    const j = 3 * i;
+    shellVerts.push(verts[j], verts[j + 1] - 0.13, verts[j + 2]);
+    if (i >= 2) {
+      const a = i - 2,
+        b = i;
+      if (i % 2 === 0) {
+        shellFaces.push(a, b, b + rim, a, b + rim, a + rim);
+        shellFaces.push(
+          a + rim,
+          b + rim,
+          a + rim + 1,
+          b + rim,
+          b + rim + 1,
+          a + rim + 1,
+        );
+      } else shellFaces.push(a, a + rim, b, b, a + rim, b + rim);
+    }
+  }
+  for (const i of [0, rim - 2])
+    shellFaces.push(i, i + rim, i + 1, i + 1, i + rim, i + rim + 1);
+  const shell = new T.BufferGeometry();
+  shell.setAttribute("position", new T.Float32BufferAttribute(shellVerts, 3));
+  shell.setIndex(shellFaces);
+  const flatShell = shell.toNonIndexed();
+  flatShell.computeVertexNormals();
+  mesh(stage, flatShell, route.edge, 0, 0, 0).material.side = T.DoubleSide;
+  const bed = new T.BufferGeometry();
+  bed.setAttribute("position", new T.Float32BufferAttribute(verts, 3));
+  bed.setIndex(faces);
+  bed.computeVertexNormals();
+  mesh(stage, bed, route.bed, 0, 0, 0).material.side = T.DoubleSide;
+  for (const side of [-0.51, 0.51]) {
+    const rail = new T.CatmullRomCurve3(
+      Array.from({ length: 91 }, (_, i) => track(i / 90, side)),
+    );
+    for (const t of [0, 1]) {
+      const p = rail.getPoint(t);
+      oval(stage, route.rail, p.x, p.y + 0.058, p.z, 0.098, 0.098, 0.098);
+    }
+    mesh(
+      stage,
+      new T.TubeGeometry(rail, 180, 0.098, 12, false),
+      route.rail,
+      0,
+      0.058,
+      0,
+    );
+  }
+  if (route.id === "spiral") {
+    box(teal, 3.78, 1.41, 1.16, 0.35, 2.96, 0.35);
+    for (let j = 0; j < 5; j++)
+      box(white, 3.78, 0.28 + j * 0.54, 1.16, 0.365, 0.18, 0.365);
+    oval(stage, gold, 3.78, 3.04, 1.16, 0.29, 0.29, 0.29).material = lamps;
+  }
+  for (const [x, z, h] of route.trees) {
+    for (let j = 0; j < 3; j++)
+      mesh(
+        stage,
+        new T.ConeGeometry(h * (0.29 - j * 0.045), h * 0.55, 12),
+        [teal, 0x18aa97, 0x53d2ae][j],
+        x,
+        h * (0.26 + j * 0.224),
+        z,
+      );
+    oval(stage, white, x, h * 0.93, z, 0.09, 0.12, 0.09);
+  }
+  box(navy, 3.6, 4, -2.13, 0.06, 1.65, 0.06);
+  box(red, 3.12, 4.52, -2.13, 0.96, 0.52, 0.06);
+  oval(stage, gold, 3.6, 4.86, -2.13, 0.1, 0.1, 0.1);
 
-batchStage(stage, lamps);
+  batchStage(stage, lamps);
+  const [launch, landing] = stuntWindow(route);
+  return {
+    stage,
+    path,
+    launch,
+    landing,
+    timing: route.id === "wave" ? waveTiming(path) : undefined,
+  };
+}
+const stages = new Map<Route, ReturnType<typeof buildStage>>();
+const routeButton = document.querySelector<HTMLButtonElement>("#route")!;
+const routeParam = new URLSearchParams(location.search).get("track");
+let routeIndex = Math.max(
+  0,
+  routes.findIndex((route) => route.id === routeParam),
+);
+function mountRoute() {
+  const route = routes[routeIndex];
+  const model = stages.get(route) ?? buildStage(route);
+  stages.set(route, model);
+  scene.add(model.stage);
+  routeButton.textContent = route.name + "  ↻";
+  return model;
+}
+let current = mountRoute();
+routeButton.onclick = () => {
+  scene.remove(current.stage);
+  routeIndex = (routeIndex + 1) % routes.length;
+  current = mountRoute();
+  for (const b of birds) {
+    b.queued ??= b.performing;
+    b.performing = undefined;
+  }
+};
 function penguin(i: number) {
   const root = new T.Group(),
     body = new T.Group(),
@@ -724,17 +755,25 @@ function follow(b?: Bird) {
 function film(b: Bird, seconds: number) {
   const tall = camera.aspect < 0.8;
   focus.copy(b.root.position);
-  focus.y += 0.54;
-  desired
-    .set(
-      3.4 -
-        7.4 * smooth((b.phase - 9.25) / 3.25) * smooth((20 - b.phase) / 2.5),
-      2.5,
-      5.5,
-    )
-    .multiplyScalar(tall ? 1.36 : 1)
-    .add(focus);
-  const alpha = 1 - Math.exp(-seconds * 8);
+  focus.y += innerHeight < 520 ? 0.16 : 0.54;
+  desired.set(
+    3.4 - 7.4 * smooth((b.phase - 9.25) / 3.25) * smooth((20 - b.phase) / 2.5),
+    2.5,
+    5.5,
+  );
+  if (routes[routeIndex].id === "spiral") {
+    const t = b.lastTime;
+    const lift = smooth((t - 11.15) / 2.35) * smooth((13.91 - t) / 0.46);
+    const side = smooth((t - 11) / 2.5) * smooth((16.6 - t) / 2);
+    desired.x =
+      3.4 + 2.9 * side - 7.4 * smooth((t - 14.6) / 2) * smooth((20 - t) / 2.5);
+    desired.y += 6 * lift - 1.9 * side;
+    desired.z -= 6 * side;
+    desired.normalize().multiplyScalar(7.2);
+  }
+  desired.multiplyScalar(tall ? 1.36 : 1).add(focus);
+  const alpha =
+    1 - Math.exp(-seconds * (routes[routeIndex].id === "spiral" ? 14 : 8));
   camera.position.lerp(desired, alpha);
   controls.target.lerp(focus, alpha);
   camera.lookAt(controls.target);
@@ -960,6 +999,7 @@ renderer.setAnimationLoop(() => {
     return;
   dirty = false;
   const s = challenge;
+  const { path, launch, landing } = current;
   const dt =
       s && !s.finished
         ? s.advance(seconds)
@@ -973,12 +1013,12 @@ renderer.setAnimationLoop(() => {
     const t =
       b.phase +
       0.14 * r * Math.sin(b.seed) * Math.sin((Math.PI * b.phase) / 10);
-    if (b.lastTime < 12 && t >= 12 && !s) {
+    if (b.lastTime < launch && t >= launch && !s) {
       b.performing = b.queued;
       b.queued = undefined;
       if (b === featured) showTrick();
     }
-    if (b.lastTime < 15.6 && t >= 15.6) {
+    if (b.lastTime < landing && t >= landing) {
       b.performing = undefined;
       if (b === featured) showTrick();
     }
@@ -1008,14 +1048,8 @@ renderer.setAnimationLoop(() => {
       spread += p.swing * (0.86 + r * 0.24 * Math.cos(seed + 7 * t));
     } else {
       const a = (t - 10) / 10;
-      const envelope = Math.sin(Math.PI * a);
-      const u =
-        a -
-        0.055 * Math.sin(2 * Math.PI * a) +
-        r * 0.012 * envelope * Math.sin(seed + 6 * a);
-      root.position.copy(
-        track(u, r * 0.09 * envelope * Math.sin(seed + 13 * u)),
-      );
+      const { u, side } = slidePosition(t, seed, r, current.timing);
+      root.position.copy(trackPoint(path, u, side));
       const d = path.getTangentAt(u);
       const blend = smooth(Math.min(a, 1 - a) * 16);
       d.lerp(forward, 1 - blend).normalize();
@@ -1026,7 +1060,11 @@ renderer.setAnimationLoop(() => {
       const trick = b.performing ?? chooseTrick(b.id, seed);
       const power =
         b.performing !== undefined ? 1 : seed < r * 3.5 ? 0.65 + 0.35 * r : 0;
-      const pose = stunt(t, trick, power);
+      const pose = stunt(
+        12 + (3.6 * (t - launch)) / (landing - launch),
+        trick,
+        power,
+      );
       root.position.y += pose.lift;
       body.rotation.set(
         -Math.asin(d.y) + pose.pitch,

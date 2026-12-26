@@ -573,3 +573,30 @@ header {
     line-height: 19px;
   }
 }
+#route {
+  pointer-events: auto;
+  display: inline-block;
+  font-size: 12px;
+  background: #146572;
+  color: white;
+  margin-top: 6px;
+  padding: 6px 10px;
+}
+#route:hover {
+  background: #084955;
+}
+:is(.playing, .following) #route {
+  display: none;
+}
+@media (max-width: 930px) {
+  #route {
+    display: block;
+  }
+}
+@media (max-height: 550px) {
+  #route {
+    font-size: 10px;
+    padding: 4px 7px;
+    margin-top: 4px;
+  }
+}

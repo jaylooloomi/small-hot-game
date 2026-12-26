@@ -501,7 +501,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: '企鵝登頂那一刻，敲響山頂的鈴！挑戰十連擊，或看企鵝沿彎道滑回起點。',
         playLabel: '開始觀賞',
         howToLabel: '玩法說明',
-        howToSteps: ['點帽子上的星星收集企鵝，打開圖鑑可指定跟拍。','選擇登頂敲鈴挑戰，光圈變金色時點山頂的鈴或按空白鍵。結算後選「換人對戰」，可讓下一位用同樣節奏挑戰。','拖曳旋轉視角，用加減鍵調整數量，滑桿控制速度和亂數。'],
+        howToSteps: ['點帽子上的星星收集企鵝，打開圖鑑可指定跟拍。','選擇登頂敲鈴挑戰，光圈變金色時點山頂的鈴或按空白鍵。結算後選「換人對戰」，可讓下一位用同樣節奏挑戰。','點左上角的滑道名稱，可切換松林、螺旋或波浪。拖曳旋轉視角，用加減鍵調整數量，滑桿控制速度和亂數。'],
         tip: '按 H 或雙擊場景切換介面。',
       },
       'en': {
@@ -509,7 +509,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: 'Penguins hop up golden steps and glide back down a winding slide.',
         playLabel: 'Watch',
         howToLabel: 'Controls',
-        howToSteps: ['Tap a star to collect a penguin, then open the album to follow it.', 'Tap the summit bell or press Space when the ring turns gold. Choose 換人對戰 after a round to pass the device to a friend for the same ten beats. Drag to orbit. Adjust flock size with + and − and tune speed and variation with the sliders.'],
+        howToSteps: ['Tap a star to collect a penguin, then open the album to follow it.', 'Tap the summit bell or press Space when the ring turns gold. Choose 換人對戰 after a round to pass the device to a friend for the same ten beats. Tap the track name to switch slides. Drag to orbit. Adjust flock size with + and − and tune speed and variation with the sliders.'],
         tip: 'Press H or double tap the scene to toggle controls.',
       },
       'ja': {
@@ -517,7 +517,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: '階段をのぼって滑り台で戻るペンギンたち。',
         playLabel: '見る',
         howToLabel: '遊び方',
-        howToSteps: ['帽子の星をタップしてペンギンを集めよう。図鑑からカメラで追いかけられます。', '輪が金色になったら頂上のベルをタップするかスペースキーを押そう。終了後に「換人對戰」を選ぶと同じリズムで交代プレイができます。ドラッグで回転。ボタンで数を、スライダーで速さと動きの幅を変更。'],
+        howToSteps: ['帽子の星をタップしてペンギンを集めよう。図鑑からカメラで追いかけられます。', '輪が金色になったら頂上のベルをタップするかスペースキーを押そう。終了後に「換人對戰」を選ぶと同じリズムで交代プレイができます。左上のコース名で滑り台を切り替えます。ドラッグで回転。ボタンで数を、スライダーで速さと動きの幅を変更。'],
         tip: 'Hキーで操作パネルを切り替えます。',
       },
       'ko': {
@@ -525,7 +525,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
         description: '계단을 올라 미끄럼틀을 타고 돌아오는 펭귄들.',
         playLabel: '보기',
         howToLabel: '조작법',
-        howToSteps: ['모자 위의 별을 눌러 펭귄을 모으세요. 도감에서 펭귄을 따라갈 수 있어요.', '고리가 금색으로 변하면 정상의 종을 누르거나 스페이스바를 누르세요. 결과 화면에서 換人對戰을 누르면 다음 사람이 같은 리듬으로 도전할 수 있어요. 드래그로 회전하고 버튼으로 수를 조절하세요. 슬라이더로 속도와 변화량을 바꿔 보세요.'],
+        howToSteps: ['모자 위의 별을 눌러 펭귄을 모으세요. 도감에서 펭귄을 따라갈 수 있어요.', '고리가 금색으로 변하면 정상의 종을 누르거나 스페이스바를 누르세요. 결과 화면에서 換人對戰을 누르면 다음 사람이 같은 리듬으로 도전할 수 있어요. 왼쪽 위 코스 이름으로 미끄럼틀을 변경하세요. 드래그로 회전하고 버튼으로 수를 조절하세요. 슬라이더로 속도와 변화량을 바꿔 보세요.'],
         tip: 'H 키로 조작판을 숨기거나 표시하세요.',
       },
     },
