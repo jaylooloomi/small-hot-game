@@ -28,10 +28,11 @@ describe('Portal game catalog', () => {
     }
   });
 
-  it('keeps the five real games playable with routes, play labels, and how-to steps', () => {
+  it('keeps the six real games playable with routes, play labels, and how-to steps', () => {
     const playable = PORTAL_GAMES.filter((g) => g.status === 'playable');
     expect(playable.map((g) => g.id).sort()).toEqual([
       'bubble-rush',
+      'marble-loop',
       'mrt-dash',
       'pawty-crasher',
       'serpent-apex',
