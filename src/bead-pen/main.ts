@@ -29,7 +29,15 @@ import {
   liveDeck,
   beforeReveal,
 } from './quiz';
-import { columns, rows, cell, names, pattern, textPages } from './art';
+import {
+  columns,
+  rows,
+  cell,
+  names,
+  pattern,
+  textPages,
+  greetings,
+} from './art';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -311,6 +319,7 @@ function nextLabel() {
       'LOVE',
       '星',
       '福',
+      ...shuffle(greetings).slice(0, 3),
       'GO',
       ...shuffle([
         'WOW',

@@ -90,6 +90,30 @@ const letters: Record<string, string> = {
   星: 'M-6 -8V-2M-6 -8H6V-2M-6 -5H6M-6 -2H6M-5 0L-8 3M-6 1H7M0 -1V7M-5 4H5M-8 7H8',
   福: 'M-6 -8L-5 -7M-9 -5H-4L-9 1M-6 -1V8M-5 0L-3 2M-2 -8H9M0 -6V-3H8V-6H0M-1 0V8H9V0H-1M4 0V8M-1 4H9',
 };
+// Each character occupies 13 × 15 holes. M starts a new pen stroke.
+const han: Record<string, string> = {
+  快: 'M1 4L0 7M2 0V14M3 3L4 5M5 3H10V8M4 8H12M7 0Q8 11 4 14M7 8L12 14',
+  樂: 'M6 0L5 1M4 2V7M4 2H8V7M4 4H8M4 7H8M2 0L0 3H2M3 2L0 7L3 6M2 5L3 7M11 0L9 3H11M12 2L9 7L12 6M11 5L12 7M0 10H12M6 8V14M5 10L0 14M7 10L12 14',
+  加: 'M0 4H5V12L4 13L3 12M3 0Q3 10 0 13M8 3V13M8 3H12V13M8 12H12',
+  油: 'M1 1L3 3M0 5L2 7M0 13L3 9M5 4V14M5 4H12V14M9 0V13M5 9H12M5 13H12',
+  生: 'M3 1Q2 5 0 6M2 4H11M6 0V13M2 8H10M0 13H12',
+  日: 'M2 1V14M2 1H10V14M2 7H10M2 13H10',
+  平: 'M1 1H11M1 4L3 6M11 4L9 6M0 8H12M6 1V14',
+  安: 'M5 0L6 1M1 3V5M1 3H12L11 5M6 5L3 10Q8 11 12 14M10 7Q9 13 0 14M0 7H12',
+  大: 'M0 5H12M6 0Q6 11 0 14M6 5Q8 12 12 14',
+  吉: 'M1 3H11M6 0V6M2 6H10M2 9V14M2 9H10V14M2 13H10',
+  元: 'M2 1H10M0 5H12M4 5Q4 12 0 14M8 5V12Q8 14 12 13V11',
+  旦: 'M2 0V10M2 0H10V10M2 5H10M2 10H10M0 14H12',
+  天: 'M2 1H10M0 6H12M6 1Q6 11 0 14M6 6Q8 12 12 14',
+  早: 'M2 0V7M2 0H10V7M2 3H10M2 7H10M0 10H12M6 7V14',
+  中: 'M0 3V11M0 3H12V11M0 10H12M6 0V14',
+  秋: 'M5 0L0 2M0 5H5M3 1V14M3 5L0 11M3 6L5 8M6 4L7 7M12 3L10 6M9 0Q9 11 5 14M9 7Q10 12 12 14',
+  年: 'M3 0L0 5M2 2H12M2 6H11M3 6V10M0 10H12M7 2V14',
+  新: 'M2 0L3 1M0 3H6M1 4L2 6M5 4L4 6M0 6H6M0 9H6M3 7V14M1 11L0 13M5 11L6 12M12 0L8 2M8 2Q8 12 6 14M8 6H12M11 6V14',
+  心: 'M2 6L0 10M4 4V11Q4 14 10 13L11 10M5 0L8 3M10 5L12 8',
+  開: 'M0 0V14M0 0H5V5M0 2H5M0 5H5M8 0V5M8 0H12V14H11M8 2H12M8 5H12M3 7H9M2 10H10M5 7Q5 12 3 14M8 7V14',
+};
+export const greetings = ['加油', '快樂', '平安', '大吉', '早安', '開心'];
 export function textPages(text: string) {
   const letters = Array.from(text.trim());
   if (
@@ -177,7 +201,15 @@ export function pattern(label: string | number, random = Math.random) {
   }
   if (typeof label === 'number') trace(paths[label]);
   else if (Object.hasOwn(letters, label)) trace(letters[label]);
-  else if (/^[A-Z0-9]{1,4}$/.test(label)) {
+  else if (
+    label.length > 0 &&
+    label.length <= 2 &&
+    [...label].every((ch) => Object.hasOwn(han, ch))
+  ) {
+    [...label].forEach((ch, i) =>
+      trace(han[ch], label.length === 1 ? -6 : i * 16 - 14, 1, 7),
+    );
+  } else if (/^[A-Z0-9]{1,4}$/.test(label)) {
     const hasLetters = /[A-Z]/.test(label);
     Array.from(label).forEach((ch, i) => {
       const stroke =
