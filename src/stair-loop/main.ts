@@ -452,6 +452,7 @@ function resize() {
 onresize = resize;
 resize();
 el("view").onclick = () => {
+  setTour(false);
   view = (view + 1) % 3;
   resize();
 };
@@ -777,7 +778,7 @@ function follow(b?: Bird) {
   document.body.classList.toggle("following", !!b);
   showTrick();
 }
-function film(b: Bird, seconds: number) {
+function film(b: Bird, seconds: number, cut = false) {
   const tall = camera.aspect < 0.8;
   focus.copy(b.root.position);
   focus.y += innerHeight < 520 ? 0.16 : 0.54;
@@ -797,10 +798,100 @@ function film(b: Bird, seconds: number) {
     desired.normalize().multiplyScalar(7.2);
   }
   desired.multiplyScalar(tall ? 1.36 : 1).add(focus);
-  const alpha =
-    1 - Math.exp(-seconds * (routes[routeIndex].id === "spiral" ? 14 : 8));
+  const alpha = cut
+    ? 1
+    : 1 - Math.exp(-seconds * (routes[routeIndex].id === "spiral" ? 14 : 8));
   camera.position.lerp(desired, alpha);
   controls.target.lerp(focus, alpha);
+  camera.lookAt(controls.target);
+}
+// Alternate wide shots with close-ups near the summit and the trick ramp.
+let tour = false,
+  shot = 0,
+  elapsed = 0,
+  subject: Bird | undefined;
+function setTour(enabled: boolean, keepPose = false) {
+  if (enabled === tour) return;
+  tour = enabled;
+  el("tour").setAttribute("aria-pressed", String(tour));
+  shot = elapsed = 0;
+  subject = undefined;
+  if (!enabled && !keepPose) resize();
+  if (enabled && paused) el("pause").click();
+}
+el("tour").onclick = () => setTour(!tour);
+setTour(new URLSearchParams(location.search).get("tour") === "1");
+window.addEventListener("keydown", (e) => {
+  if (
+    !e.repeat &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    e.key.toLowerCase() === "c" &&
+    !challenge &&
+    !featured &&
+    !book.open
+  )
+    setTour(!tour);
+});
+renderer.domElement.addEventListener(
+  "wheel",
+  () => {
+    if (!challenge && !featured) setTour(false, true);
+  },
+  { capture: true, passive: true },
+);
+renderer.domElement.addEventListener(
+  "pointermove",
+  (e) => {
+    if (
+      tour &&
+      !challenge &&
+      !featured &&
+      e.buttons &&
+      (!startPoint ||
+        Math.hypot(e.clientX - startPoint.x, e.clientY - startPoint.y) > 6)
+    )
+      setTour(false, true);
+  },
+  true,
+);
+function direct(seconds: number) {
+  elapsed += seconds;
+  if (elapsed >= (shot % 2 ? 6 : 10)) {
+    shot = (shot + 1) % 4;
+    elapsed = 0;
+    subject = undefined;
+  }
+  if (shot % 2) {
+    const cut = !subject?.root.visible;
+    if (cut) {
+      const start = Math.max(
+        6,
+        (shot === 1 ? 10 : current.launch) -
+          (2 * Number(el("speed").value)) / 52,
+      );
+      subject = birds
+        .slice(0, count)
+        .reduce((a, b) =>
+          Math.abs(a.phase - start) < Math.abs(b.phase - start) ? a : b,
+        );
+    }
+    film(subject!, seconds, cut);
+    return;
+  }
+  const t = elapsed / 10;
+  const angle = shot === 0 ? 0.45 - 0.5 * t : -0.52 + 0.46 * t;
+  const radius = shot === 0 ? 18 : 16;
+  controls.target.set(0, 1.52, 0);
+  camera.position
+    .set(
+      radius * Math.sin(angle),
+      shot === 0 ? 7 + 2 * t : 14 - 2 * t,
+      radius * Math.cos(angle),
+    )
+    .multiplyScalar(Math.max(1, 1.34 / camera.aspect))
+    .add(controls.target);
   camera.lookAt(controls.target);
 }
 el("follow").onclick = () => follow(birds[0]);
@@ -905,6 +996,7 @@ function showStar(seconds: number) {
   const active =
     !challenge &&
     !featured &&
+    !(tour && subject) &&
     !book.open &&
     !document.body.classList.contains("clean");
   if (!active) {
@@ -1128,6 +1220,7 @@ renderer.setAnimationLoop(() => {
     halo.scale.setScalar(1 + Math.max(0, 1 - Math.abs(s.distance)) * 0.38);
   }
   if (featured) film(featured, seconds);
+  else if (tour && !s) direct(paused ? 0 : seconds);
   const projectedDiameter =
     (0.67 * renderer.domElement.height * camera.projectionMatrix.elements[5]) /
     (2 * Math.max(1, camera.position.distanceTo(controls.target) - 3));

@@ -330,7 +330,12 @@ nav button {
     font-size: 12px;
   }
 }
+#tour[aria-pressed="true"] {
+  color: white;
+  background: #00796e;
+}
 @media (max-width: 370px) {
+  #tour svg,
   #start svg,
   #follow svg,
   #view svg {

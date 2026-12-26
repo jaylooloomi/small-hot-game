@@ -54,6 +54,17 @@ with sync_playwright() as pw:
     page.tap("#start")
     page.tap("#exit")
     assert page.is_visible("#pause") and page.get_attribute("#pause", "aria-label") == label
+    page.tap("#tour")
+    assert page.get_attribute("#tour", "aria-pressed") == "true"
+    page.mouse.move(250, 160)
+    page.mouse.down()
+    page.mouse.move(310, 170)
+    page.mouse.up()
+    assert page.get_attribute("#tour", "aria-pressed") == "false"
+    page.keyboard.press("c")
+    assert page.get_attribute("#tour", "aria-pressed") == "true"
+    page.mouse.wheel(0, 100)
+    page.wait_for_selector("#tour[aria-pressed=false]")
     assert not errors, errors
     browser.close()
     print("HUD controls and six layouts passed")
