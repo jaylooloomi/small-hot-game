@@ -3,11 +3,27 @@ import {
   bladeTilt,
   bubblePosition,
   layout,
+  nailWidth,
+  touchesNail,
   onSurface,
   pushFilm,
 } from './design';
 
 describe('Peach Studio', () => {
+  it('matches the tapered gel surface and permits edge strokes', () => {
+    expect(nailWidth(184)).toBe(0);
+    expect(nailWidth(1016)).toBe(0);
+    expect(nailWidth(400)).toBeLessThan(nailWidth(700));
+    for (const y of [225, 430, 620, 770, 980]) {
+      for (const side of [-1, 1]) {
+        const edge = { x: 300 + side * (nailWidth(y) + 5), y };
+        expect(onSurface(2, edge)).toBe(false);
+        expect(touchesNail(edge, 10)).toBe(true);
+      }
+    }
+    expect(touchesNail({ x: 300, y: 154 }, 56)).toBe(true);
+    expect(touchesNail({ x: 300, y: 110 }, 56)).toBe(false);
+  });
   it('allows uneven pressure without lifting either end of the blade', () => {
     let tilt = 0;
     for (let y = 0; y < 1250; y += 5) {

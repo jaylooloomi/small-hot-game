@@ -105,6 +105,17 @@
       [hidden] {
         display: none !important;
       }
+      #finish-tools button {
+        font-size: 13px;
+        padding: 7px 12px;
+      }
+      #finish-tools button[aria-pressed='true'] {
+        background: #a34351;
+        color: white;
+      }
+      body:has(#finish-tools:not([hidden])) #hint {
+        display: none;
+      }
       #tray {
         max-width: 96vw;
         overflow: auto;
@@ -197,6 +208,15 @@
     </header>
     <footer>
       <div id="hint"></div>
+      <nav id="finish-tools" aria-label="美甲工具" hidden>
+        <button id="coat" title="用目前顏色打底，保留上方的手繪圖案">
+          打底
+        </button>
+        <button data-tool="gel">凝膠</button>
+        <button data-tool="liner">細筆</button>
+        <button data-tool="french">法式</button>
+        <button data-tool="pearl">珍珠</button>
+      </nav>
       <nav id="tray" aria-label="選擇素材"></nav>
       <nav id="auto">
         <button id="make">自己玩</button>

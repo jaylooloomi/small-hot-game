@@ -1,4 +1,12 @@
 import {
+  manicure,
+  decorate,
+  naturalNail,
+  sheen,
+  type Finish,
+} from './manicure';
+import { touchesNail } from './design';
+import {
   bladeTilt,
   bubblePosition,
   layout,
@@ -154,29 +162,21 @@ plane(phone, shadow, 900, 1500, -150);
 const art = surface(600, 1200),
   base = surface(600, 1200);
 const sheet = plane(stage, art, 600, 1200, 1);
-const nail = box(stage, 595, 2390, 590, 292, '#d8977c', 0, -663, -306);
-nail.material.roughness = 0.64;
-const polish = mesh(
-  stage,
-  new T.SphereGeometry(1, 96, 64),
-  '#ffffff',
-  0,
-  0,
-  -22,
+const hand = manicure(stage, sheet.material.map!);
+const reflection = sheen();
+let finish: Finish = 'gel';
+const options = document.querySelectorAll<HTMLButtonElement>(
+  '#finish-tools [data-tool]',
 );
-polish.scale.set(250, 416, 80);
-polish.material.map = sheet.material.map;
-polish.material.roughness = 0.29;
-polish.material.color.setScalar(0.72);
-// Project the canvas directly onto the curved nail.
-const uv = polish.geometry.attributes.uv,
-  pos = polish.geometry.attributes.position;
-for (let i = 0; i < uv.count; i++)
-  uv.setXY(
-    i,
-    0.5 + (pos.getX(i) * 250) / 600,
-    0.5 + (pos.getY(i) * 416) / 1200,
-  );
+function chooseTool(value: Finish) {
+  finish = value;
+  for (const button of Array.from(options))
+    button.setAttribute('aria-pressed', String(button.dataset.tool === finish));
+}
+options.forEach(
+  (button) =>
+    (button.onclick = () => chooseTool(button.dataset.tool as Finish)),
+);
 for (const s of [-1, 1]) {
   const arm = box(tools[0], 24, 635, 22, 10, '#ffc589', s * 38, 310, 0, 0.78);
   arm.rotation.z = -s * 0.09;
@@ -185,6 +185,24 @@ box(tools[1], 592, 104, 45, 20, '#fff6ee', 0, 0, 0);
 box(tools[1], 574, 22, 24, 10, '#537987', 0, -44, 17);
 box(tools[1], 210, 65, 26, 13, '#e9a675', 0, 9, 30, 0.52);
 const brush = box(tools[2], 144, 162, 26, 12, '#cf5650', 0, 76, 0);
+const bristles = brush.geometry.attributes.position;
+for (let i = 0; i < bristles.count; i++) {
+  const x = bristles.getX(i),
+    y = bristles.getY(i);
+  const root = (y + 81) / 162;
+  bristles.setX(i, x * (1 - 0.55 * root));
+  bristles.setY(i, y + (1 - root) * 17 * (x / 72) ** 2);
+}
+brush.geometry.computeVertexNormals();
+const strands = surface(256, 128);
+strands.fillStyle = 'white';
+strands.fillRect(0, 0, 256, 128);
+for (let i = 0; i < 100; i++) {
+  strands.fillStyle = 'rgba(52,19,18,' + random(0.34) + ')';
+  strands.fillRect(random(256), 0, random(3), 128);
+}
+brush.material.map = new T.CanvasTexture(strands.canvas);
+brush.material.map.colorSpace = T.SRGBColorSpace;
 box(tools[2], 67, 390, 60, 29, '#ffe9db', 0, 331, 0, 0.4);
 box(tools[2], 168, 454, 160, 52, '#d39764', 0, 615, 0, 0.8);
 for (let i = 0; i < 44; i++) {
@@ -244,7 +262,9 @@ const names = [
 let style = 0,
   lacquer: CanvasGradient;
 type Action = {
+  coat?: boolean;
   points: Point[];
+  finish: Finish;
   color: string;
   decal?: Deco;
   start: number;
@@ -257,7 +277,13 @@ function resize() {
   dirty = true;
   const landscape = innerHeight <= 510 && innerWidth > innerHeight;
   const top = landscape ? 8 : 78,
-    bottom = landscape ? 8 : manual && !finished && mode !== 1 ? 158 : 112;
+    bottom = landscape
+      ? 8
+      : manual && !finished && mode !== 1
+        ? mode === 2
+          ? 174
+          : 158
+        : 112;
   center = (innerHeight + top - bottom) / (2 * innerHeight);
   span = Math.max(
     1730,
@@ -321,13 +347,17 @@ function reset() {
   actions.length = 0;
   finished = false;
   choice = 0;
+  chooseTool('gel');
+  tools[2].scale.x = 1;
+  tools[2].rotation.z = 0;
+  applied = 0;
   drag = false;
   p = pick(palettes.filter((v) => v !== p));
   frame.material.color.set(mode === 1 ? '#393548' : p[1]);
   brush.material.color.set(p[1]);
   stage.rotation.z = (Math.random() - 0.5) * 0.22;
   phone.visible = sheet.visible = mode !== 2;
-  nail.visible = polish.visible = mode === 2;
+  hand.visible = mode === 2;
   lenses.visible = mode === 0;
   tools.forEach((t) => (t.visible = false));
   base.clearRect(0, 0, 600, 1200);
@@ -339,6 +369,7 @@ function reset() {
   for (let i = 0; i < 200; i++)
     dot(base, random(600), random(1200), random(5), '#fff9');
 
+  if (mode === 2) naturalNail(base);
   style = (style + pick([1, 2])) % 3;
   const motif = Math.floor(random(8));
   pieces = layout(style).map(({ x, y, r }, i) => ({
@@ -376,7 +407,7 @@ function reset() {
   }
   total = pieces.length;
   backdrop.drawImage(base.canvas, 0, 0);
-  duration = [total * interval, 7, 8][mode];
+  duration = [total * interval, 7, 10.5][mode];
   el('hint').textContent = [
     '點一下貼上貼紙',
     '向下拖曳刮板，推走氣泡',
@@ -386,6 +417,7 @@ function reset() {
   controls();
 }
 function controls() {
+  el('finish-tools').hidden = mode !== 2 || !manual || finished;
   el('auto').hidden = manual;
   el('edit').hidden = !manual || finished;
   el('result').hidden = !finished;
@@ -429,18 +461,78 @@ function controls() {
   }
   resize();
 }
-function stroke(from: Point, to: Point, color: string) {
-  base.lineWidth = 106;
-  base.lineCap = 'round';
-  base.strokeStyle = color;
-  base.beginPath();
-  base.moveTo(from.x, from.y);
-  base.lineTo(to.x, to.y);
-  base.stroke();
-  dot(base, to.x, to.y, 53, color);
-}
 const moving = surface(320, 320);
 let cached: Deco | undefined;
+const coatingTime = 8;
+function autoNail(t: number) {
+  const brushTool = tools[2],
+    tweezers = tools[0];
+  tweezers.visible = false;
+  if (t < coatingTime) {
+    const pass = Math.floor(t / 1.6);
+    const phase = t / 1.6 - pass;
+    const progress = Math.min(phase / 0.8, 1);
+    const ease = progress * progress * (3 - 2 * progress);
+    const lift = Math.max(0, (phase - 0.8) * 5);
+    const x = 64 + pass * 118,
+      y = 1070 - ease * 940;
+    if (phase < 0.8) foley.rub(10, true);
+    base.fillStyle = lacquer;
+    base.beginPath();
+    base.roundRect(x - 74, y - 25, 148, 1140 - y, 36);
+    base.fill();
+    brushTool.rotation.z = Math.PI - 0.24;
+    brushTool.position.set(
+      x - 300 + 118 * lift,
+      600 - y - 940 * lift,
+      148 + 100 * Math.sin(lift * Math.PI),
+    );
+    return;
+  }
+  brushTool.visible = false;
+  const progress = Math.min(1, (t - coatingTime) / (duration - coatingTime));
+  if (style === 0) {
+    const x = progress * 690 - 45;
+    const point = { x: 300, y: 345 };
+    base.save();
+    base.beginPath();
+    base.rect(0, 0, x, 1200);
+    base.clip();
+    decorate(base, point, point, p[4], 'french');
+    base.restore();
+    brushTool.visible = progress < 1;
+    brushTool.rotation.z = -0.38;
+    brushTool.scale.x = 0.34;
+    brush.material.color.set(p[4]);
+    brushTool.position.set(x - 300, 255 - 175 * ((x - 300) / 300) ** 2, 142);
+    if (progress < 1) foley.rub(5, true);
+  } else {
+    const count = style === 1 ? 5 : 1;
+    const placed = Math.floor(progress * count);
+    const lift = (1 - (progress * count - placed)) ** 3;
+    for (let i = 0; i <= Math.min(placed, count - 1); i++) {
+      const point =
+        style === 1
+          ? { x: 300 + (i - 2) * 69, y: 885 - (i - 2) ** 2 * 15 }
+          : { x: 310, y: 596 };
+      if (i === placed) {
+        tweezers.visible = true;
+        tweezers.rotation.z = -0.66;
+        tweezers.position.set(
+          point.x - 300 + lift * 295,
+          600 - point.y + lift * 370,
+          160,
+        );
+      } else if (i >= applied) {
+        if (style === 1) decorate(base, point, point, p[1], 'pearl');
+        else stamp(base, { ...pieces[0], ...point, r: 105 });
+        foley.tap(false);
+        applied++;
+      }
+    }
+  }
+}
+let applied = 0;
 function update() {
   dirty = true;
   if (manual) {
@@ -454,6 +546,8 @@ function update() {
   const t = Math.min(time, duration),
     tool = tools[mode];
   tool.visible = !finished && (manual ? mode === 1 || drag : time < duration);
+  if (manual && mode === 2 && ['pearl', 'french'].includes(finish))
+    tool.visible = false;
   if (mode === 0) {
     const n = Math.min(total, Math.floor(t / interval + 1e-8)),
       f = t / interval - n;
@@ -482,18 +576,7 @@ function update() {
     tool.rotation.z = -Math.atan(tilt / 300);
     tool.position.set(0, 650 - front, 130);
   } else {
-    const n = Math.min(4, Math.floor(t / 1.6)),
-      f = t / 1.6 - n;
-    const y = 145 + Math.min(1, f * 1.18) * 930,
-      x = 40 + n * 130;
-    if (!manual) {
-      if (f < 0.85 && time < duration) foley.rub(10, true);
-      base.fillStyle = lacquer;
-      base.beginPath();
-      base.roundRect(x - 74, 65, 148, y - 36, 24);
-      base.fill();
-      tool.position.set(x - 300, 600 - y + Math.max(0, f - 0.85) * 6200, 148);
-    }
+    if (!manual) autoNail(t);
   }
   art.clearRect(0, 0, 600, 1200);
   art.save();
@@ -567,12 +650,10 @@ function update() {
     art.fillStyle = shine;
     art.fillRect(0, 0, 600, 1200);
   }
-  if (mode === 2 && (finished || time >= duration)) {
-    if (!manual)
-      for (let i = 0; i < 3; i++)
-        stamp(art, { ...pieces[i], x: 215 + i * 83, y: 451 + i * 141, r: 62 });
+  if (mode === 2 && !manual && time >= duration) {
     for (const b of bubbles) dot(art, b.x, b.y, b.r * 0.18, '#ffedba');
   }
+  if (mode === 2) art.drawImage(reflection, 0, 0);
   art.restore();
   sheet.material.map!.needsUpdate = true;
 }
@@ -623,6 +704,8 @@ function local(e: PointerEvent): Point {
 }
 function takeOver() {
   manual = true;
+  tools[0].visible = false;
+  tools[2].rotation.z = 0;
   time = 0;
   select(mode);
   backdrop.drawImage(base.canvas, 0, 0);
@@ -642,8 +725,10 @@ function applyPoint(pt: Point) {
     front = end;
   } else if (mode === 2) {
     foley.rub(Math.hypot(pt.x - prev.x, pt.y - prev.y), true);
-    stroke(prev, pt, action.color);
+    decorate(base, prev, pt, action.color, action.finish);
+    tools[2].scale.x = action.finish === 'liner' ? 0.24 : 0.8;
     brush.material.color.set(action.color);
+    tools[2].rotation.z = -0.29;
     tools[2].position.set(pt.x - 300, 600 - pt.y, 148);
   }
   action.points.push(pt);
@@ -656,7 +741,12 @@ canvas.onpointerdown = (e) => {
   }
   if (finished || pointer !== undefined || e.button !== 0) return;
   const pt = local(e);
-  if (!onSurface(mode, pt)) return;
+  const radius = finish === 'gel' ? 56 : finish === 'liner' ? 10 : 0;
+  if (
+    !onSurface(mode, pt) &&
+    !(mode === 2 && radius && touchesNail(pt, radius))
+  )
+    return;
   if (!manual) {
     takeOver();
     if (mode === 1) Object.assign(pt, local(e));
@@ -666,11 +756,13 @@ canvas.onpointerdown = (e) => {
   drag = true;
   const action: Action = {
     points: [],
+    finish,
     color: colors[choice],
     start: front,
     tilt,
   };
   actions.push(action);
+  if (mode === 2 && finish === 'pearl') foley.tap(false);
   if (mode === 0) {
     action.decal = { ...pt, k: choice, r: 76, a: random(0.5) - 0.25 };
     stamp(base, action.decal);
@@ -680,7 +772,11 @@ canvas.onpointerdown = (e) => {
   applyPoint(pt);
 };
 canvas.onpointermove = (e) => {
-  if (pointer === e.pointerId && mode !== 0) {
+  if (
+    pointer === e.pointerId &&
+    mode !== 0 &&
+    (mode !== 2 || !['pearl', 'french'].includes(actions.at(-1)!.finish))
+  ) {
     const pt = local(e);
     if (mode === 2 && !onSurface(mode, pt)) {
       pt.x = Math.min(600, Math.max(0, pt.x));
@@ -703,18 +799,42 @@ canvas.onlostpointercapture = (e) => {
   update();
 };
 el('undo').onclick = () => {
+  if (pointer !== undefined) return;
   const action = actions.pop();
   if (!action) return;
   front = action.start;
   tilt = action.tilt;
+  replay();
+};
+el('coat').onclick = () => {
+  if (pointer !== undefined) return;
+  actions.push({
+    coat: true,
+    points: [],
+    finish,
+    color: colors[choice],
+    start: front,
+    tilt,
+  });
+  foley.rub(50, true);
+  replay();
+};
+function replay() {
   base.drawImage(backdrop.canvas, 0, 0);
+  const coat = actions.filter((a) => a.coat).at(-1);
+  if (coat) {
+    base.fillStyle = coat.color;
+    base.fillRect(0, 0, 600, 1200);
+  }
   for (const a of actions) {
     if (a.decal) stamp(base, a.decal);
     else if (mode === 2)
-      a.points.forEach((pt, i) => stroke(a.points[i - 1] ?? pt, pt, a.color));
+      a.points.forEach((pt, i) =>
+        decorate(base, a.points[i - 1] ?? pt, pt, a.color, a.finish),
+      );
   }
   update();
-};
+}
 el('make').onclick = () => {
   manual = true;
   select(mode);

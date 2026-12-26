@@ -61,8 +61,27 @@ export function bubblePosition(
   return { x, y, r: b.r * scale, compression: Math.min(1, pressure / b.r) };
 }
 
+// Use the same transverse profile for the mesh, cuticle and hit testing.
+export function nailWidth(y: number) {
+  const v = (y - 600) / 416;
+  if (Math.abs(v) >= 1) return 0;
+  return (221 + 15 * v) * Math.sqrt(1 - Math.abs(v) ** (v < 0 ? 4.5 : 3.2));
+}
+
+// Let the edge of a broad brush catch the nail, even if its centre
+// starts just beyond the outline. Hard decorations still need a centre hit.
+export function touchesNail(point: Point, radius: number) {
+  const x = Math.abs(point.x - 300);
+  for (let offset = -radius; offset <= radius; offset += 2) {
+    const width = nailWidth(point.y + offset);
+    if (width > 0 && x < width + Math.sqrt(radius ** 2 - offset ** 2))
+      return true;
+  }
+  return false;
+}
+
 export function onSurface(mode: number, { x, y }: Point) {
-  if (mode === 2) return ((x - 300) / 250) ** 2 + ((y - 600) / 416) ** 2 <= 1;
+  if (mode === 2) return Math.abs(x - 300) < nailWidth(y);
   return (
     x >= 0 &&
     x <= 600 &&
