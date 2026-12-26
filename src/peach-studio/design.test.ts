@@ -1,7 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { layout, onSurface, pushFilm } from './design';
+import {
+  bladeTilt,
+  bubblePosition,
+  layout,
+  onSurface,
+  pushFilm,
+} from './design';
 
 describe('Peach Studio', () => {
+  it('allows uneven pressure without lifting either end of the blade', () => {
+    let tilt = 0;
+    for (let y = 0; y < 1250; y += 5) {
+      const next = bladeTilt(tilt, y, y + 5, y % 200 < 100 ? 0 : 600);
+      expect(Math.abs(next - tilt)).toBeLessThanOrEqual(5);
+      expect(Math.abs(next)).toBeLessThanOrEqual(56);
+      tilt = next;
+    }
+    expect(1250 - tilt).toBe(1250);
+    expect(1250 + tilt).toBe(1250);
+  });
+  it('keeps untouched bubbles still, compresses on contact and vents to the nearest side', () => {
+    for (const x of [90, 510]) {
+      const bubble = { x, y: 460, r: 22 };
+      expect(bubblePosition(bubble, 200, 25)).toMatchObject(bubble);
+      const pushed = bubblePosition(bubble, 500, 0);
+      expect(pushed.compression).toBe(1);
+      expect(Math.abs(pushed.x - 300)).toBeGreaterThan(210);
+      expect(bubblePosition(bubble, 760, -26).r).toBe(0);
+    }
+    expect(bubblePosition({ x: 300, y: 1130, r: 6 }, 1250, 0).r).toBe(0);
+  });
   it('keeps all three compositions clear of the lens and inside the case', () => {
     // The wreath has one camera-side sticker, a central motif and ten satellites.
     expect([0, 1, 2].map((i) => layout(i).length)).toEqual([13, 12, 7]);

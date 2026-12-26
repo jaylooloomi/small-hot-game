@@ -60,6 +60,14 @@
         background: #a34351;
         color: white;
       }
+      #sound[aria-pressed='true'] {
+        color: #8b3644;
+        background: #ffdcca;
+      }
+      button:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
       button:hover:not(.active) {
         background: #ffe6db;
       }
@@ -184,6 +192,7 @@
       <nav>
         <button>手機殼</button><button>貼膜</button><button>美甲</button
         ><button class="active">輪播</button>
+        <button id="sound" aria-pressed="false">音效關</button>
       </nav>
     </header>
     <footer>

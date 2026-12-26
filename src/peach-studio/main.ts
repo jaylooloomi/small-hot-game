@@ -1,4 +1,12 @@
-import { layout, onSurface, pushFilm, type Point } from './design';
+import {
+  bladeTilt,
+  bubblePosition,
+  layout,
+  onSurface,
+  pushFilm,
+  type Point,
+} from './design';
+import { Foley } from './foley';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -235,7 +243,13 @@ const names = [
 ];
 let style = 0,
   lacquer: CanvasGradient;
-type Action = { points: Point[]; color: string; decal?: Deco; start: number };
+type Action = {
+  points: Point[];
+  color: string;
+  decal?: Deco;
+  start: number;
+  tilt: number;
+};
 const actions: Action[] = [];
 let pointer: number | undefined;
 
@@ -263,7 +277,23 @@ function resize() {
 }
 resize();
 window.onresize = resize;
-const buttons = document.querySelectorAll<HTMLButtonElement>('header button');
+const buttons = document.querySelectorAll<HTMLButtonElement>(
+  'header button:not(#sound)',
+);
+const foley = new Foley();
+const sound = document.querySelector<HTMLButtonElement>('#sound')!;
+sound.onclick = async () => {
+  sound.disabled = true;
+  try {
+    const enabled = await foley.toggle();
+    sound.textContent = enabled ? '音效開' : '音效關';
+    sound.setAttribute('aria-pressed', String(enabled));
+  } catch {
+    sound.textContent = '音效不可用';
+  } finally {
+    sound.disabled = false;
+  }
+};
 const el = (id: string) => document.getElementById(id)!;
 let mode = 0,
   selection = 3,
@@ -272,6 +302,10 @@ let mode = 0,
   speed = 1,
   paused = false,
   drag = false;
+let tilt = 0,
+  lastFront = 0,
+  remaining = 0,
+  sweepPhase = 0;
 let duration = 0,
   front = 0;
 type Deco = { x: number; y: number; r: number; a: number; k: number };
@@ -281,7 +315,8 @@ function stamp(c: CanvasRenderingContext2D, d: Deco) {
   sticker(c, d.x, d.y, d.r, d.a, d.k, p);
 }
 function reset() {
-  time = front = 0;
+  time = front = lastFront = tilt = remaining = 0;
+  sweepPhase = random(Math.PI * 2);
   pointer = undefined;
   actions.length = 0;
   finished = false;
@@ -422,7 +457,10 @@ function update() {
   if (mode === 0) {
     const n = Math.min(total, Math.floor(t / interval + 1e-8)),
       f = t / interval - n;
-    while (pieces.length > total - n) stamp(base, pieces.shift()!);
+    while (pieces.length > total - n) {
+      stamp(base, pieces.shift()!);
+      foley.tap(false);
+    }
     const d = pieces[0];
     if (d && !manual) {
       const lift = (1 - f) ** 3;
@@ -430,7 +468,18 @@ function update() {
       tool.rotation.z = -0.66;
     }
   } else if (mode === 1) {
-    front = Math.max(front, 1250 * (t / duration) ** 1.2);
+    if (!manual) {
+      const target = 1250 * (t / duration) ** 1.2;
+      tilt = bladeTilt(
+        tilt,
+        front,
+        target,
+        300 + 193 * Math.sin(sweepPhase + t * 1.6),
+      );
+      front = target;
+    }
+    foley.rub(front - lastFront, false);
+    tool.rotation.z = -Math.atan(tilt / 300);
     tool.position.set(0, 650 - front, 130);
   } else {
     const n = Math.min(4, Math.floor(t / 1.6)),
@@ -438,6 +487,7 @@ function update() {
     const y = 145 + Math.min(1, f * 1.18) * 930,
       x = 40 + n * 130;
     if (!manual) {
+      if (f < 0.85 && time < duration) foley.rub(10, true);
       base.fillStyle = lacquer;
       base.beginPath();
       base.roundRect(x - 74, 65, 148, y - 36, 24);
@@ -469,16 +519,47 @@ function update() {
     );
   }
   if (mode === 1) {
-    art.fillStyle = '#d8f4ff55';
-    art.fillRect(0, front, 600, 1200);
+    art.save();
+    art.translate(300, front);
+    art.rotate(Math.atan(tilt / 300));
+    const fold = art.createLinearGradient(0, -16, 0, 91);
+    fold.addColorStop(0, '#344c6744');
+    fold.addColorStop(0.16, '#55739088');
+    fold.addColorStop(0.24, '#ffffffee');
+    fold.addColorStop(0.45, '#f4ffff88');
+    fold.addColorStop(1, '#d8f4ff55');
+    art.fillStyle = fold;
+    art.fillRect(-720, -16, 1440, 1460);
+    art.restore();
+    let visible = 0;
     for (const b of bubbles) {
-      const y = Math.max(front + b.r, b.y);
-      if (y > 1195) continue;
-      const x = b.x + Math.sin(b.a + y * 0.016) * 11;
-      dot(art, x, y, b.r, '#68849155');
-      dot(art, x - 2, y - 3, b.r * 0.93, '#ebfcff99');
-      dot(art, x - b.r * 0.35, y - b.r * 0.4, b.r * 0.21, 'white');
+      const { x, y, r, compression } = bubblePosition(b, front, tilt);
+      if (r <= 0) continue;
+      visible++;
+      art.save();
+      art.translate(x, y);
+      art.rotate(Math.atan(tilt / 300));
+      art.scale(1 + compression * 0.28, 1 - compression * 0.28);
+      const rim = art.createRadialGradient(-r * 0.12, -r * 0.18, 0, 0, 0, r);
+      rim.addColorStop(0, '#ffffff0a');
+      rim.addColorStop(0.72, '#e5ffff50');
+      rim.addColorStop(0.91, '#8bafc077');
+      rim.addColorStop(1, '#455786aa');
+      art.fillStyle = rim;
+      art.beginPath();
+      art.arc(0, 0, r, 0, Math.PI * 2);
+      art.fill();
+      art.strokeStyle = '#fffffff2';
+      art.lineWidth = r * 0.14;
+      art.beginPath();
+      art.arc(0, 0, r * 0.79, 3.55, 4.87);
+      art.stroke();
+      dot(art, r * 0.5, r * 0.48, r * 0.11, '#fff');
+      art.restore();
     }
+    if (visible < remaining && front > lastFront) foley.tap(true);
+    remaining = visible;
+    lastFront = front;
     const shine = art.createLinearGradient(0, 0, 580, 230);
     ['#fff0', '#fff6', '#fff0', '#fff2', '#fff0'].forEach((v, i) =>
       shine.addColorStop(i / 4, v),
@@ -556,8 +637,11 @@ function applyPoint(pt: Point) {
   const action = actions.at(-1)!;
   const prev = action.points.at(-1) ?? pt;
   if (mode === 1) {
-    front = pushFilm(front, prev, pt);
+    const end = pushFilm(front, prev, pt);
+    tilt = bladeTilt(tilt, front, end, pt.x);
+    front = end;
   } else if (mode === 2) {
+    foley.rub(Math.hypot(pt.x - prev.x, pt.y - prev.y), true);
     stroke(prev, pt, action.color);
     brush.material.color.set(action.color);
     tools[2].position.set(pt.x - 300, 600 - pt.y, 148);
@@ -580,11 +664,17 @@ canvas.onpointerdown = (e) => {
   pointer = e.pointerId;
   canvas.setPointerCapture(pointer);
   drag = true;
-  const action: Action = { points: [], color: colors[choice], start: front };
+  const action: Action = {
+    points: [],
+    color: colors[choice],
+    start: front,
+    tilt,
+  };
   actions.push(action);
   if (mode === 0) {
     action.decal = { ...pt, k: choice, r: 76, a: random(0.5) - 0.25 };
     stamp(base, action.decal);
+    foley.tap(false);
     tools[0].position.set(pt.x - 300, 600 - pt.y, 130);
   }
   applyPoint(pt);
@@ -616,6 +706,7 @@ el('undo').onclick = () => {
   const action = actions.pop();
   if (!action) return;
   front = action.start;
+  tilt = action.tilt;
   base.drawImage(backdrop.canvas, 0, 0);
   for (const a of actions) {
     if (a.decal) stamp(base, a.decal);
