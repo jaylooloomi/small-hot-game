@@ -9,6 +9,7 @@ uniform vec3 uSkin;
 uniform vec3 uSkin2;
 uniform vec3 uFlesh;
 uniform vec3 uFlesh2;
+uniform vec3 uTune;
 varying vec3 vP;
 varying float vPart;
 varying vec3 vExtra;
@@ -109,7 +110,7 @@ Surf fruit(vec3 p, bool cut) {
   float w = a / TAU * n + (noise(vec3(p.y * 3., r * 3., uSeed)) - .5) * .22;
   float sid = mod(floor(w), n);
   float side = (.5 - abs(fract(w) - .5)) * TAU / n * r;
-  float rim = d - .1 - .035 * noise(vec3(a * 5., p.y * 4., uSeed));
+  float rim = d - .1 - uTune.x - .035 * noise(vec3(a * 5., p.y * 4., uSeed));
   float core = r - .055 - .02 * noise(vec3(a * 3., p.y * 5., 1.));
   // 圓角：三個邊界距離的平滑最小值
   float k = 26.;
@@ -282,19 +283,22 @@ Surf fruit(vec3 p, bool cut) {
   if (!cut) {
     float b = fbm(dir * 2.1 + uSeed) + .28 * dir.x + .16 * (noise(vec3(cos(a) * 11., sin(a) * 11., p.y * 2.)) - .5);
     vec3 col = mix(uSkin, uSkin2, smoothstep(.34, .8, b));
-    col = mix(col, vec3(1., .86, .5), smoothstep(.45, .2, b) * .6);
-    return Surf(col * (.92 + .12 * noise(q * 60.)), .74, .003 * noise(q * 60.), .0, .05);
+    col = mix(col, vec3(1., .86, .5), smoothstep(.45, .2, b) * .6 * (1. - uTune.x));
+    float fuzz = noise(q * 60.) * (1. - uTune.x);
+    // 光滑果皮帶一層薄薄的果粉
+    col = mix(col, col * .7 + vec3(.13, .13, .16), uTune.x * smoothstep(.45, .75, fbm(q * 3.)) * .45);
+    return Surf(col * mix(.92 + .12 * fuzz, 1., uTune.x), mix(.74, .24, uTune.x), .003 * fuzz, .85 * uTune.x, .05);
   }
   float ray = noise(vec3(dir * 13.) + uSeed);
-  vec3 k = p / vec3(.27, .36, .31);
+  vec3 k = p / (vec3(.27, .36, .31) * (1. + uTune.y));
   float s = length(k) + .05 * (noise(q * 14.) - .5);
   float pit = inside(s, 1.);
-  vec3 c = mix(uFlesh, vec3(1., .86, .5), fbm(q * 5.) * .55);
-  c = mix(c, uFlesh2, (1. - smoothstep(1., 1.85 + .7 * (ray - .3), s)) * .92);
+  vec3 c = mix(uFlesh, mix(vec3(1., .86, .5), uFlesh * 1.12, uTune.x), fbm(q * 5.) * .55);
+  c = mix(c, uFlesh2, (1. - smoothstep(1., 1.85 + .7 * (ray - .3), s)) * .92 * (1. - uTune.z));
   c = mix(uSkin2, c, smoothstep(.008, .04, d));
   float groove = noise(q * vec3(15., 7., 15.));
   c = mix(c, mix(vec3(.22, .075, .035), vec3(.55, .27, .12), groove), pit);
-  return Surf(c, mix(.24, .6, pit), .01 * ray + pit * (.045 * groove + .02), .85 * (1. - pit), .17 * (1. - pit));
+  return Surf(c, mix(.24, .6, pit), .005 * ray + pit * (.045 * groove + .02), .85 * (1. - pit), .17 * (1. - pit));
 }`,
   pineapple: /* glsl */ `
 Surf fruit(vec3 p, bool cut) {
@@ -490,5 +494,282 @@ Surf fruit(vec3 p, bool cut) {
   float s = v.x / .3, seed = inside(s, 1.) * smoothstep(.5, .44, rho) * smoothstep(.1, .2, rho);
   c = mix(c, mix(vec3(.97, .84, .55), vec3(.86, .67, .36), v.z), seed);
   return Surf(c, .3, .01 * noise(q * 30.) + seed * .035 * seedDome(s), .65, .15);
+}`,
+  // 以下果皮的 vExtra.x 是網格浮雕高度（0 = 凹溝、1 = 尖端）
+  durian: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), d = rs - length(p), r = length(p.xz);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float h = vExtra.x, g = fbm(q * 9.);
+    vec3 col = mix(uSkin2, uSkin, smoothstep(0., .55, h) * (.7 + .5 * g));
+    col = mix(col, vec3(.8, .74, .36), smoothstep(.45, .8, h) * .55);
+    col = mix(col, vec3(.3, .17, .07), smoothstep(.86, 1., h));
+    return Surf(col, .55, .006 * g, .2, .02);
+  }
+  float g = fbm(q * 7.), L = length(p * vec3(1., .84, 1.));
+  float w = a / TAU * 5. + .1 * sin(p.y * 3. + uSeed);
+  float side = (.5 - abs(fract(w) - .5)) * TAU / 5. * r;
+  float bulge = .5 - abs(fract(p.y / .72 + .5) - .5);
+  float k = 16.;
+  float m = -log(exp(-k * side) + exp(-k * (.76 - L)) + exp(-k * (r - .06)) + exp(-k * (bulge * .72 + .03))) / k + .02;
+  float pod = smoothstep(.012, .04, m);
+  vec3 husk = mix(vec3(.95, .91, .76), vec3(.86, .84, .6), g);
+  husk = mix(uSkin * .8, husk, smoothstep(.01, .09, d));
+  float fib = noise(vec3(q.x * 9., q.y * 4., q.z * 9.));
+  vec3 flesh = mix(uFlesh * .93, uFlesh2, .3 + .5 * fib) * (.86 + .16 * smoothstep(.0, .14, m));
+  float wr = (fract(w) - .5) * TAU / 5.;
+  vec3 e = vec3(sin(wr) * r, (fract(p.y / .72 + .5) - .5) * .72, cos(wr) * r - .43) / vec3(.115, .2, .13);
+  float s = length(e), seed = inside(s, 1.);
+  vec3 c = mix(husk, flesh, pod);
+  c = mix(c, mix(vec3(.45, .22, .09), vec3(.7, .43, .2), fbm(q * 8.)), seed);
+  return Surf(c, mix(.66, .36, pod), pod * (.12 * sqrt(clamp(m * 4., 0., 1.)) + .008 * fib) + .03 * seed * seedDome(s), .45 * pod, .08 + .08 * pod);
+}`,
+  sugarapple: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float h = vExtra.x, g = fbm(q * 7.);
+    vec3 col = mix(vec3(.86, .85, .55), uSkin, smoothstep(.08, .4, h));
+    col = mix(col, uSkin2, smoothstep(.55, 1., h) * (.35 + .5 * g));
+    col = mix(col, vec3(.8, .86, .72), smoothstep(.45, .7, noise(q * 5.)) * .3);
+    return Surf(col, .68, .008 * g, .06, .03);
+  }
+  vec3 v = cells(normalize(p) * 5. + .3);
+  float g = fbm(q * 8.), t = len / rs;
+  vec3 c = mix(uFlesh2, uFlesh, smoothstep(0., .16, v.y) * .8 + .2 * g);
+  c = mix(vec3(.93, .9, .74), c, smoothstep(.2, .34, r));
+  float s = ringSeeds(a, p.y, r, t, 8., .25, .52, .24, vec3(.055, .085, .09));
+  float seed = inside(s, 1.) * smoothstep(.2, .28, r) * smoothstep(.1, .14, d);
+  c = mix(c, vec3(1.), inside(s, 1.5) * .5);
+  c = mix(c, vec3(.045, .025, .015), seed);
+  c = mix(vec3(.72, .78, .45), c, smoothstep(.03, .1, d));
+  c = mix(uSkin2, c, smoothstep(.01, .03, d));
+  return Surf(c, mix(.36, .14, seed), .025 * smoothstep(0., .2, v.y) + .008 * g + .035 * seed * seedDome(s), .6, .14 * (1. - seed));
+}`,
+  lychee: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float rs = surfaceRadius(p), len = length(p), d = rs - len;
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float h = vExtra.x, g = fbm(q * 6.);
+    vec3 col = mix(uSkin2, uSkin, clamp(.25 + .6 * h + .5 * (g - .4), 0., 1.));
+    col = mix(col, col * vec3(1.2, 1.1, .8), smoothstep(.75, 1., h) * .5);
+    col *= .9 + .2 * noise(q * 34.);
+    return Surf(col, .56, .005 * noise(q * 34.), .16, .03);
+  }
+  vec3 k = p - vec3(0., .06, 0.);
+  float s = length(k * vec3(1., .74, 1.)) / .29, seed = inside(s, 1.);
+  float fib = noise(normalize(k + 1e-4) * 12. + uSeed);
+  vec3 c = mix(uFlesh2, uFlesh, smoothstep(.02, .2, d) * .75 + .3 * fib);
+  c = mix(c, vec3(.8, .62, .5), (1. - smoothstep(1., 1.12, s)) * .6);
+  c = mix(vec3(.96, .84, .78), c, smoothstep(.035, .06, d));
+  c = mix(uSkin2 * .9, c, smoothstep(.022, .036, d));
+  vec3 kernel = mix(vec3(.93, .85, .66), vec3(.8, .68, .46), fbm(q * 7.));
+  c = mix(c, mix(vec3(.17, .055, .02), kernel, inside(s, .86)), seed);
+  return Surf(c, mix(.12, .3, seed), .004 * fib + .03 * seed * seedDome(s), .95 * smoothstep(.03, .06, d), .24 * (1. - seed));
+}`,
+  coconut: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len;
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float f = noise(vec3(cos(a) * 34., sin(a) * 34., p.y * 3.)), f2 = noise(vec3(cos(a) * 80., sin(a) * 80., p.y * 6.));
+    vec3 col = mix(uSkin2, uSkin, f * .7 + f2 * .5);
+    col = mix(col, vec3(.72, .53, .32), smoothstep(.62, .85, f2) * .6);
+    float w = (fract(a / TAU * 3.) - .5) * TAU / 3.;
+    float eye = length(vec2(sin(w) * length(p.xz), cos(w) * length(p.xz) - .2)) / .085;
+    col = mix(col, vec3(.05, .03, .02), inside(eye, 1.) * step(0., p.y));
+    return Surf(col, .88, .022 * f + .012 * f2, 0., .02);
+  }
+  float g = fbm(q * 5.), meat = .33 + .02 * sin(a * 2. + uSeed);
+  vec3 c = mix(uFlesh, uFlesh * vec3(.95, .94, .9), g);
+  c = mix(vec3(.42, .24, .12), c, smoothstep(.115, .13, d));
+  c = mix(uSkin2 * .6, c, smoothstep(.1, .115, d));
+  c = mix(mix(uSkin, uSkin2, noise(q * 24.)), c, smoothstep(.035, .055, d));
+  // 中央盛著椰子水
+  float water = smoothstep(meat, meat + .012, d);
+  vec3 wcol = mix(vec3(.8, .85, .84), vec3(.62, .7, .71), smoothstep(0., .4, d - meat));
+  c = mix(c, wcol, water);
+  float lip = smoothstep(meat - .03, meat, d) * (1. - water);
+  return Surf(c * (1. - .1 * lip), mix(d < .12 ? .8 : .42, .03, water), .006 * g * (1. - water) - .03 * water, mix(smoothstep(.12, .14, d) * .4, 1., water), .1);
+}`,
+  passion: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float rs = surfaceRadius(p), len = length(p), d = rs - len;
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float g = fbm(q * 4.);
+    vec3 col = mix(uSkin, uSkin2, g * .9);
+    col = mix(col, vec3(.72, .56, .58), smoothstep(.6, .8, noise(q * 17.)) * .28);
+    return Surf(col, .34, .016 * g, .6, .02);
+  }
+  float g = fbm(q * 6.);
+  vec3 v = cells(p * 5.6);
+  float in_ = smoothstep(.15, .175, d + .03 * (g - .5));
+  float sac = smoothstep(.02, .22, v.y), s = v.x / .27;
+  float seed = inside(s, 1.) * in_ * smoothstep(.2, .23, d);
+  vec3 pulp = mix(uFlesh * vec3(.93, .8, .6), mix(uFlesh, uFlesh2, v.z), sac);
+  pulp = mix(pulp, uFlesh2, inside(s, 1.5) * .5);
+  vec3 c = mix(mix(vec3(.98, .93, .9), vec3(.93, .72, .76), smoothstep(.12, .04, d)), pulp, in_);
+  c = mix(c, vec3(.02, .016, .014), seed);
+  c = mix(uSkin, c, smoothstep(.018, .04, d));
+  return Surf(c, mix(.55, .07, in_), in_ * (.07 * sac + .05 * seed * seedDome(s)) - .05 * in_, in_, .2 * in_ * (1. - seed));
+}`,
+  starfruit: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed;
+  float w = (fract(a / TAU * 5. + .5) - .5) * TAU / 5.;
+  float ridge = abs(sin(w)) * r;
+  if (!cut) {
+    float g = fbm(q * 4.);
+    vec3 col = mix(uSkin, uFlesh2, .25 * g);
+    col = mix(col, uSkin2, (1. - smoothstep(.0, .07, ridge)) * .75 * smoothstep(.3, .6, r));
+    return Surf(col, .2, .004 * g, .95, .1);
+  }
+  float fib = noise(vec3(cos(a) * 14., sin(a) * 14., p.y * 6.) + r * 3.), g = fbm(q * 7.);
+  vec3 c = mix(uFlesh, uFlesh2, .3 * fib + .35 * g);
+  c = mix(c, uFlesh2, (1. - smoothstep(.004, .022, ridge)) * .7 * smoothstep(.12, .2, r));
+  c = mix(c, uSkin2, (1. - smoothstep(.0, .045, d)) * .7);
+  // 果心五室，每室一粒籽
+  float w2 = (fract(a / TAU * 5.) - .5) * TAU / 5.;
+  vec3 k = vec3(sin(w2) * r, (fract(p.y / .34) - .5) * .34, cos(w2) * r - .15);
+  c = mix(c, uFlesh * .8, inside(length(k.xz / vec2(.045, .085)), 1.) * .6 * step(abs(p.y), .8));
+  float s = length(k / vec3(.027, .085, .055)), seed = inside(s, 1.) * step(abs(p.y), .75);
+  c = mix(c, vec3(.36, .19, .07), seed);
+  return Surf(c, .18, .008 * fib + .02 * seed * seedDome(s), .95, .26 * (1. - seed));
+}`,
+  persimmon: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float g = fbm(q * 2.5);
+    vec3 col = mix(uSkin, uSkin2, g * .6 + .25 * smoothstep(.3, .9, normalize(p).y));
+    return Surf(col, .22, .003 * g, .85, .04);
+  }
+  float g = fbm(q * 5.);
+  float w = (fract(a / TAU * 8. + .5) - .5) * TAU / 8.;
+  vec3 c = mix(uFlesh, uFlesh2, g * .5 + .15 * noise(q * 30.));
+  float petal = length(vec3(sin(w) * r, p.y * .5, cos(w) * r - .3) / vec3(.075, .22, .2));
+  c = mix(c, uFlesh * vec3(.9, .72, .5), inside(petal, 1.) * .55);
+  c = mix(c, uFlesh2 * 1.1, smoothstep(.0, .3, petal - .85) * (1. - smoothstep(.3, .55, petal - .85)) * .55);
+  c = mix(c, vec3(1., .86, .6), (1. - smoothstep(.03, .1, r)) * .8);
+  c = mix(uSkin, c, smoothstep(.01, .04, d));
+  return Surf(c, .27, .008 * g - .008 * inside(petal, 1.), .75, .17);
+}`,
+  tomato: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float g = fbm(q * 2.4);
+    vec3 col = mix(uSkin, uSkin2, g * .55);
+    col = mix(col, vec3(.75, .5, .12), smoothstep(.93, 1., normalize(p).y) * .6);
+    return Surf(col, .16, .002 * g, .95, .03);
+  }
+  float g = fbm(q * 6.), w = a / TAU * 5. + .12 * sin(p.y * 4. + uSeed);
+  float side = (.5 - abs(fract(w) - .5)) * TAU / 5. * r;
+  float k = 24.;
+  float m = -log(exp(-k * (side - .035)) + exp(-k * (d - .15)) + exp(-k * (r - .2 - .05 * sin(a * 5.)))) / k + .01;
+  float gel = smoothstep(.0, .03, m);
+  vec3 wall = mix(uFlesh, uFlesh * vec3(1.05, 1.6, 1.4), g * .5);
+  wall = mix(wall, vec3(1., .72, .58), (1. - smoothstep(.08, .22, r)) * .7);
+  vec3 jelly = mix(vec3(.86, .2, .06), uFlesh2, .3 + .4 * g);
+  vec3 v = cells(p * 8.4);
+  float s = v.x / .27, seed = inside(s, 1.) * gel;
+  jelly = mix(jelly, vec3(.95, .55, .25), inside(s, 1.6) * .5);
+  vec3 c = mix(wall, jelly, gel);
+  c = mix(c, vec3(.98, .84, .55), seed);
+  c = mix(uSkin, c, smoothstep(.008, .03, d));
+  return Surf(c, mix(.28, .06, gel), .006 * g + gel * -.02 + seed * .03 * seedDome(s), .75 + .25 * gel, .14 + .08 * gel);
+}`,
+  waxapple: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed, dir = normalize(p);
+  if (!cut) {
+    float st = fbm(vec3(cos(a) * 9., sin(a) * 9., p.y * 1.4) + uSeed);
+    vec3 col = mix(uSkin, uSkin2, smoothstep(.45, 1., st * .75 + .55 * smoothstep(.1, 1., dir.y)));
+    return Surf(col, .14, .006 * st, 1., .04);
+  }
+  float g = fbm(q * 6.), sp = noise(q * vec3(26., 12., 26.));
+  vec3 c = mix(uFlesh, uFlesh * vec3(.93, .97, .86), g);
+  c = mix(uFlesh2, c, smoothstep(.02, .17, d + .04 * (g - .5)));
+  // 中央海綿狀果心
+  float hole = length((p + vec3(0., .12, 0.)) * vec3(1., .62, 1.)) / .25 + .3 * (g - .5);
+  float core = inside(hole, 1.);
+  c = mix(c, mix(vec3(.9, .86, .68), vec3(.99, .97, .88), sp), core);
+  c = mix(c, vec3(.86, .9, .68), (1. - smoothstep(0., .14, abs(hole - 1.06))) * .55);
+  c = mix(uSkin, c, smoothstep(.008, .028, d));
+  return Surf(c, mix(.24, .7, core), .008 * sp + .03 * sp * core - .02 * core, .75 * (1. - core), .13);
+}`,
+  loquat: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float g = fbm(q * 3.);
+    vec3 col = mix(uSkin, uSkin2, g * .8) * (.93 + .1 * noise(q * 50.));
+    col = mix(col, vec3(.45, .28, .1), smoothstep(.72, .85, noise(q * 13.)) * .3);
+    return Surf(col, .55, .003 * noise(q * 50.), .15, .05);
+  }
+  float g = fbm(q * 6.), fib = noise(normalize(p + 1e-4) * 11. + uSeed);
+  vec3 c = mix(uFlesh, uFlesh2, g * .5 + fib * .3);
+  float w = (fract(a / TAU * 3.) - .5) * TAU / 3.;
+  vec3 k = vec3(sin(w) * r, p.y + .05, cos(w) * r - .165) / vec3(.15, .27, .15);
+  float s = length(k), seed = inside(s, 1.);
+  c = mix(c, vec3(1., .93, .74), inside(s, 1.22) * .85);
+  vec3 kernel = mix(vec3(.93, .9, .7), vec3(.82, .8, .52), g);
+  c = mix(c, mix(vec3(.3, .12, .04), kernel, inside(s, .87)), seed);
+  c = mix(uSkin, c, smoothstep(.01, .03, d));
+  return Surf(c, mix(.22, .3, seed), .01 * fib + .04 * seed * seedDome(s), .85, .17 * (1. - seed));
+}`,
+  grape: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float a = atan(p.z, p.x), rs = surfaceRadius(p), len = length(p), d = rs - len, r = length(p.xz);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float g = fbm(q * 3.);
+    vec3 col = mix(uSkin, uSkin2, g * .7);
+    col = mix(col, vec3(.42, .4, .58), smoothstep(.35, .75, fbm(q * 2. + 9.)) * .5);
+    return Surf(col, .36, .002 * g, .45, .02);
+  }
+  float ray = noise(vec3(cos(a) * 9., sin(a) * 9., p.y * 4.) + uSeed), g = fbm(q * 4.);
+  vec3 c = mix(uFlesh, uFlesh2, .3 * g + .45 * smoothstep(.1, .5, len / rs));
+  float w = (fract(a / TAU * 10.) - .5) * TAU / 10. * r;
+  c = mix(c, uFlesh2 * 1.05, (1. - smoothstep(0., .012, abs(w))) * .4 * smoothstep(.08, .16, r));
+  c = mix(c, uFlesh2, (1. - smoothstep(0., .02, abs(d - .13 - .02 * ray))) * .4);
+  float w2 = (fract(a / TAU * 2.) - .5) * TAU / 2.;
+  vec3 k = vec3(sin(w2) * r, p.y, cos(w2) * r - .12) / vec3(.075, .2, .06);
+  float s = length(k), seed = inside(s, 1.);
+  c = mix(c, vec3(.46, .3, .13), seed);
+  c = mix(uSkin2 * vec3(1.5, .8, 1.), c, smoothstep(.02, .07, d));
+  c = mix(uSkin, c, smoothstep(.01, .026, d));
+  return Surf(c, .1, .01 * ray + .025 * seed * seedDome(s), 1., .27 * (1. - seed));
+}`,
+  kiwano: /* glsl */ `
+Surf fruit(vec3 p, bool cut) {
+  float rs = surfaceRadius(p), d = rs - length(p);
+  vec3 q = p + uSeed;
+  if (!cut) {
+    float h = vExtra.x, g = fbm(q * 5.);
+    vec3 col = mix(uSkin, uSkin2, g * .8);
+    col = mix(col, vec3(1., .78, .3), smoothstep(.62, .8, noise(q * 13.)) * .5);
+    col = mix(col, vec3(.95, .82, .42), smoothstep(.5, 1., h) * .7);
+    return Surf(col, .4, .008 * g, .4, .04);
+  }
+  float g = fbm(q * 6.), R = .7 - length(p * vec3(1., .74, 1.));
+  float in_ = smoothstep(.0, .03, R + .02 * (g - .5));
+  vec3 v = cells(p * vec3(6.4, 5., 6.4));
+  float sac = smoothstep(.02, .2, v.y), s = v.x / .24, seed = inside(s, 1.) * in_;
+  vec3 jelly = mix(uFlesh * .62, mix(uFlesh, uFlesh2, .5 * v.z), sac);
+  vec3 rind = mix(vec3(.78, .86, .34), uFlesh2, smoothstep(-.12, .0, R));
+  rind = mix(uSkin, rind, smoothstep(.015, .09, d));
+  vec3 c = mix(rind, jelly, in_);
+  c = mix(c, vec3(.96, .95, .76), seed * .9);
+  return Surf(c, mix(.4, .06, in_), in_ * (.06 * sac + .03 * seed * seedDome(s)), mix(.4, 1., in_), .12 + .14 * in_);
 }`,
 };

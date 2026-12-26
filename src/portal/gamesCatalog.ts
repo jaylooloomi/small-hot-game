@@ -62,7 +62,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       'zh-TW': {
         title: '無限切水果',
         description:
-          '一顆接一顆，切到天荒地老。27 種水果自動跳上砧板，切片、對半、切塊隨機來，每一顆的紋路和刀法都不一樣；手癢了也能自己畫一刀。',
+          '一顆接一顆，切到天荒地老。50 種水果自動跳上砧板，切片、對半、切塊隨機來，每一顆的紋路和刀法都不一樣；手癢了也能自己畫一刀。',
         playLabel: '用瀏覽器玩',
         howToLabel: '玩法說明',
         howToSteps: [
@@ -75,7 +75,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       en: {
         title: 'Endless Fruit Slicing',
         description:
-          'One fruit after another, forever. 27 kinds hop onto the board and get sliced, halved, or chopped at random, so no two rounds look the same. Draw your own cut whenever you feel like it.',
+          'One fruit after another, forever. 50 kinds hop onto the board and get sliced, halved, or chopped at random, so no two rounds look the same. Draw your own cut whenever you feel like it.',
         playLabel: 'Play Now',
         howToLabel: 'How to Play',
         howToSteps: [
@@ -88,7 +88,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ja: {
         title: '無限フルーツカット',
         description:
-          '次から次へと、ずっと切り続ける。27種類の果物がまな板に飛び乗り、スライス、半割り、角切りをランダムに。模様も切り方も毎回違います。自分で線を引いて切ることもできます。',
+          '次から次へと、ずっと切り続ける。50種類の果物がまな板に飛び乗り、スライス、半割り、角切りをランダムに。模様も切り方も毎回違います。自分で線を引いて切ることもできます。',
         playLabel: 'ブラウザで遊ぶ',
         howToLabel: '遊び方',
         howToSteps: [
@@ -101,7 +101,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
       ko: {
         title: '무한 과일 자르기',
         description:
-          '하나 또 하나, 끝없이 자릅니다. 27가지 과일이 도마 위로 뛰어올라 얇게, 반으로, 깍둑썰기로 무작위로 잘립니다. 무늬도 칼질도 매번 다르고, 직접 선을 그어 자를 수도 있어요.',
+          '하나 또 하나, 끝없이 자릅니다. 50가지 과일이 도마 위로 뛰어올라 얇게, 반으로, 깍둑썰기로 무작위로 잘립니다. 무늬도 칼질도 매번 다르고, 직접 선을 그어 자를 수도 있어요.',
         playLabel: '브라우저로 플레이',
         howToLabel: '플레이 방법',
         howToSteps: [

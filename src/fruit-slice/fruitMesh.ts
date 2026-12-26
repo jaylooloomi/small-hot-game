@@ -51,7 +51,79 @@ const SHAPES: Record<string, RadiusFn> = {
   fig: (d) => 0.7 + 0.38 * bump(polar(d), 0.42) - 0.03 * bump(PI - polar(d), 0.4),
   mangosteen: (d) => ellipsoid(d, 0.84, 0.74),
   guava: (d) => ellipsoid(d, 0.8, 0.88) + 0.08 * bump(polar(d), 0.4),
+  pomelo: (d) => ellipsoid(d, 1.12, 1.02) + 0.3 * bump(polar(d), 0.5) - 0.06 * bump(PI - polar(d), 0.4),
+  mandarin: (d) => ellipsoid(d, 0.88, 0.68) - 0.06 * bump(polar(d), 0.3) - 0.05 * bump(PI - polar(d), 0.35),
+  kumquat: (d) => ellipsoid(d, 0.54, 0.72),
+  plum: (d) => 0.76 - 0.12 * bump(polar(d), 0.3) - 0.04 * bump(atan2(d.z, d.x), 0.2) * sin(polar(d)),
+  cherry: (d) => ellipsoid(d, 0.7, 0.64) - 0.17 * bump(polar(d), 0.36),
+  jujube: (d) => ellipsoid(d, 0.7, 0.84) - 0.1 * bump(polar(d), 0.28),
+  'dragon-yellow': (d) => ellipsoid(d, 0.76, 1.02),
+  'mango-golden': (d) => ellipsoid(d, 0.66, 1.34, 0.8) + 0.05 * d.z * (1 - abs(d.y)) + 0.1 * bump(PI - polar(d), 0.35),
+  'asian-pear': (d) => ellipsoid(d, 0.98, 0.86) - 0.18 * bump(polar(d), 0.28) - 0.14 * bump(PI - polar(d), 0.28),
+  durian: (d) => ellipsoid(d, 0.94, 1.12),
+  sugarapple: (d) => ellipsoid(d, 0.88, 0.84) + 0.05 * bump(PI - polar(d), 0.5) - 0.08 * bump(polar(d), 0.3),
+  lychee: (d) => ellipsoid(d, 0.64, 0.68) + 0.04 * bump(polar(d) - 0.6, 0.5),
+  longan: () => 0.62,
+  rambutan: (d) => ellipsoid(d, 0.64, 0.74),
+  coconut: (d) => ellipsoid(d, 0.98, 1.04) + 0.06 * bump(polar(d), 0.4),
+  passion: (d) => ellipsoid(d, 0.78, 0.82),
+  starfruit: (d) => {
+    const s = sin(polar(d));
+    const lobe = 0.4 + 0.48 * abs(cos(atan2(d.z, d.x) * 2.5)) ** 1.45;
+    return 1 / sqrt((s / lobe) ** 2 + (d.y / 1.2) ** 2);
+  },
+  persimmon: (d) => ellipsoid(d, 0.96, 0.7) * (1 + 0.025 * cos(atan2(d.z, d.x) * 4) * sin(polar(d))) - 0.07 * bump(polar(d), 0.35),
+  tomato: (d) => ellipsoid(d, 0.92, 0.76) * (1 + 0.02 * cos(atan2(d.z, d.x) * 5) * sin(polar(d)) * (d.y > 0 ? 1.5 : 0.6)) - 0.12 * bump(polar(d), 0.32),
+  waxapple: (d) => {
+    const t = polar(d);
+    return 0.72 + 0.22 * bump(t - 2.2, 0.5) + 0.12 * bump(t, 0.45) - 0.24 * bump(PI - t, 0.34) + 0.03 * cos(atan2(d.z, d.x) * 4) * bump(t - 2.3, 0.4);
+  },
+  loquat: (d) => 0.64 + 0.12 * bump(polar(d), 0.5) - 0.03 * bump(PI - polar(d), 0.25),
+  grape: (d) => ellipsoid(d, 0.6, 0.7),
+  kiwano: (d) => ellipsoid(d, 0.8, 1.1),
 };
+
+/** 表面浮雕：球面均勻撒點，每點長出一顆凸粒或尖刺。 */
+interface Relief {
+  count: number;
+  height: number;
+  /** 由離中心的相對距離（0 中心、1 邊緣）算高度 0–1 */
+  profile: (x: number) => number;
+}
+const RELIEFS: Record<string, Relief> = {
+  durian: { count: 230, height: 0.15, profile: (x) => (1 - x) ** 1.15 },
+  'sugar-apple': { count: 95, height: 0.1, profile: (x) => sqrt(Math.max(0, 1 - x * x)) },
+  lychee: { count: 260, height: 0.035, profile: (x) => (1 - x) ** 0.8 },
+  kiwano: { count: 46, height: 0.21, profile: (x) => Math.max(0, 1 - x * 1.7) ** 1.5 },
+};
+
+function makeRelief(relief: Relief, rng: SeededRng): (d: THREE.Vector3) => number {
+  const { count, profile } = relief;
+  const spacing = sqrt((4 * PI) / count);
+  const ys = new Float32Array(count);
+  const xs = new Float32Array(count);
+  const zs = new Float32Array(count);
+  const turn = rng.range(0, 6);
+  for (let i = 0; i < count; i++) {
+    const y = 1 - ((i + 0.5) / count) * 2;
+    const r = sqrt(1 - y * y);
+    const a = i * 2.399963 + turn + rng.range(-0.12, 0.12) * spacing;
+    xs[i] = cos(a) * r;
+    ys[i] = y;
+    zs[i] = sin(a) * r;
+  }
+  return (d) => {
+    // 點依 y 排序，只查附近緯度
+    const mid = ((1 - d.y) / 2) * count;
+    const reach = Math.ceil((spacing * count) / 2) + 1;
+    let best = -1;
+    for (let i = Math.max(0, Math.floor(mid - reach)); i < Math.min(count, mid + reach); i++) {
+      const dot = xs[i] * d.x + ys[i] * d.y + zs[i] * d.z;
+      if (dot > best) best = dot;
+    }
+    return profile(Math.min(1, acos(Math.min(1, best)) / (spacing * 0.62)));
+  };
+}
 
 const BANANA_BEND = 2.1;
 
@@ -100,11 +172,11 @@ class SoupBuilder {
     geo.dispose();
   }
   /** 彎曲葉片：由 origin 沿 dir 生長，往 up 捲曲 */
-  leaf(origin: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3, length: number, width: number, curl: number, base: number, tip: number, pointy = 1): void {
+  leaf(origin: THREE.Vector3, dir: THREE.Vector3, up: THREE.Vector3, length: number, width: number, curl: number, base: number, tip: number, pointy = 1, [nu, nv] = [4, 7]): void {
     const side = new THREE.Vector3().crossVectors(dir, up).normalize();
     const c0 = new THREE.Color(base);
     const c1 = new THREE.Color(tip);
-    this.grid(4, 7, (u, v) => {
+    this.grid(nu, nv, (u, v) => {
       const s = (u - 0.5) * 2;
       const w = width * sin(PI * Math.min(1, 0.22 + v * 0.78)) ** pointy * (v > 0.995 ? 0.02 : 1);
       const k = curl * v;
@@ -151,7 +223,47 @@ function addExtras(b: SoupBuilder, kind: FruitKind, radius: RadiusFn, rng: Seede
       b.leaf(at(t, a, 0.005), dir, up, len * rng.range(0.85, 1.15), w, curl, c0, c1, pointy);
     }
   };
+  switch (kind.id) {
+    case 'cherry':
+      b.stem(new THREE.Vector3(0, top - 0.04, 0), new THREE.Vector3(rng.range(-0.25, 0.25), top + 1.15, rng.range(-0.1, 0.2)), 0.022, 0.032, 0x7f9a3a);
+      return;
+    case 'rambutan': {
+      const n = 150;
+      for (let i = 0; i < n; i++) {
+        const t = acos(1 - ((i + 0.5) / n) * 2);
+        const a = i * 2.399963 + rng.range(-0.15, 0.15);
+        const out = radialDir(t, a);
+        const tan = radialDir(t + PI / 2, a + rng.range(-0.8, 0.8));
+        const dir = out.clone().addScaledVector(tan, 0.35).normalize();
+        const up = tan.clone().addScaledVector(dir, -tan.dot(dir)).normalize();
+        b.leaf(at(t, a, -0.01), dir, up, rng.range(0.24, 0.36), 0.02, 1.1, 0xc9242c, 0xb9c24a, 0.6, [2, 5]);
+      }
+      b.stem(new THREE.Vector3(0, top - 0.04, 0), new THREE.Vector3(0, top + 0.2, 0), 0.045, 0.035, 0x6b5230);
+      return;
+    }
+  }
   switch (kind.family) {
+    case 'persimmon':
+      ring(4, 0.2, 0.46, 0.24, 0.12, 0.35, 0x7f8f45, 0x6d7038, 0.55);
+      b.stem(new THREE.Vector3(0, top - 0.03, 0), new THREE.Vector3(0, top + 0.13, 0), 0.055, 0.05, 0x5c4a28);
+      break;
+    case 'tomato':
+      ring(6, 0.1, 0.42, 0.055, 0.2, -0.25, 0x4f8f2a, 0x3f7f24);
+      b.stem(new THREE.Vector3(0, top - 0.03, 0), new THREE.Vector3(0.04, top + 0.24, 0), 0.04, 0.035, 0x4f8a2c);
+      break;
+    case 'durian':
+      b.stem(new THREE.Vector3(0, top - 0.06, 0), new THREE.Vector3(0.03, top + 0.32, 0), 0.1, 0.085, 0x7a6a3a);
+      break;
+    case 'lychee':
+    case 'loquat':
+    case 'grape':
+    case 'sugarapple':
+    case 'passion':
+    case 'kiwano':
+    case 'waxapple':
+    case 'starfruit':
+      b.stem(new THREE.Vector3(0, top - 0.05, 0), new THREE.Vector3(0.02, top + 0.16, 0), 0.042, 0.032, kind.family === 'grape' ? 0x7f9a45 : 0x6b5a30);
+      break;
     case 'apple': {
       const lean = kind.id === 'pear' ? 0.1 : 0.05;
       b.stem(new THREE.Vector3(0, top - 0.05, 0), new THREE.Vector3(rng.range(-lean, lean), top + (kind.id === 'pear' ? 0.32 : 0.42), rng.range(-lean, lean)), 0.03, 0.042, 0x5a3a1c);
@@ -177,6 +289,10 @@ function addExtras(b: SoupBuilder, kind: FruitKind, radius: RadiusFn, rng: Seede
       b.stem(new THREE.Vector3(0, top - 0.06, 0), new THREE.Vector3(0.04, top + 0.16, 0), 0.065, 0.035, 0x67723a);
       break;
     case 'peach':
+      if (kind.id !== 'peach') {
+        b.stem(new THREE.Vector3(0, top - 0.05, 0), new THREE.Vector3(0.03, top + 0.2, 0), 0.028, 0.026, 0x6a5228);
+        break;
+      }
       b.stem(new THREE.Vector3(0, top - 0.05, 0), new THREE.Vector3(0.02, top + 0.14, 0), 0.035, 0.03, 0x5c4020);
       b.leaf(new THREE.Vector3(0.02, top + 0.06, 0), new THREE.Vector3(0.85, 0.4, 0.3).normalize(), new THREE.Vector3(-0.4, 0.9, 0).normalize(), 0.75, 0.17, -0.7, 0x4b8a26, 0x3f7a22);
       break;
@@ -201,10 +317,10 @@ function addExtras(b: SoupBuilder, kind: FruitKind, radius: RadiusFn, rng: Seede
           const a = ((i + (r % 2) * 0.5) / n) * 2 * PI + rng.range(-0.12, 0.12);
           const out = radialDir(t, a);
           const tan = radialDir(t - PI / 2, a);
-          b.leaf(at(t, a, -0.015), tan.clone().multiplyScalar(0.93).addScaledVector(out, 0.36).normalize(), out, 0.46 * rng.range(0.85, 1.2), 0.15, 0.42, kind.colors[0], kind.colors[1], 0.9);
+          b.leaf(at(t, a, -0.015), tan.clone().multiplyScalar(0.93).addScaledVector(out, 0.36).normalize(), out, (kind.id === 'dragon-yellow' ? 0.2 : 0.46) * rng.range(0.85, 1.2), kind.id === 'dragon-yellow' ? 0.1 : 0.15, 0.42, kind.colors[0], kind.colors[1], 0.9);
         }
       }
-      ring(7, 0.16, 0.6, 0.1, 0.95, -0.35, kind.colors[0], kind.colors[1]);
+      ring(7, 0.16, kind.id === 'dragon-yellow' ? 0.28 : 0.6, 0.1, 0.95, -0.35, kind.colors[0], kind.colors[1]);
       break;
     }
     case 'pineapple':
@@ -231,8 +347,10 @@ export function buildFruit(kind: FruitKind, seed: number): FruitModel {
   const phase = [rng.range(0, 6), rng.range(0, 6), rng.range(0, 6)];
   const lump = kind.family === 'pineapple' ? 0.004 : 0.016;
   const shape = SHAPES[kind.id] ?? SHAPES[kind.family];
+  const reliefSpec = RELIEFS[kind.id];
+  const relief = reliefSpec ? makeRelief(reliefSpec, rng) : null;
   const radius: RadiusFn = (d) =>
-    shape(d) * size * (1 + lump * (sin(d.x * 2.6 + phase[0]) + sin(d.y * 3.1 + phase[1]) + sin(d.z * 2.4 + phase[2])));
+    (relief ? relief(d) * reliefSpec.height : 0) + shape(d) * size * (1 + lump * (sin(d.x * 2.6 + phase[0]) + sin(d.y * 3.1 + phase[1]) + sin(d.z * 2.4 + phase[2])));
 
   const b = new SoupBuilder();
   const rad = new Uint16Array(RAD_W * RAD_H);
@@ -251,11 +369,12 @@ export function buildFruit(kind: FruitKind, seed: number): FruitModel {
     b.stem(end(1.4, 0), end(1.95, 0.08), 0.15, 0.085, 0xa89a3a);
     b.stem(end(-1.45, 0), end(-1.58, 0), 0.08, 0.05, 0x2a1c0e);
   } else {
-    const [nu, nv] = kind.family === 'pineapple' ? [128, 88] : [72, 48];
+    const [nu, nv] = kind.family === 'pineapple' || relief ? [128, 88] : kind.family === 'starfruit' ? [120, 48] : [72, 48];
+    const skinColor = new THREE.Color();
     b.grid(nu, nv, (u, v) => {
       const d = v === 0 ? new THREE.Vector3(0, 1, 0) : v === 1 ? new THREE.Vector3(0, -1, 0) : radialDir(v * PI, u === 1 ? 0 : u * 2 * PI);
       return d.multiplyScalar(radius(d));
-    }, PART_SKIN, null);
+    }, PART_SKIN, relief ? (u, v) => skinColor.setRGB(relief(radialDir(v * PI, u * 2 * PI)), 0, 0) : null);
     for (let j = 0; j < RAD_H; j++)
       for (let i = 0; i < RAD_W; i++) {
         const d = radialDir(((j + 0.5) / RAD_H) * PI, ((i + 0.5) / RAD_W - 0.5) * 2 * PI);
@@ -282,6 +401,7 @@ function createMaterial(kind: FruitKind, seed: number, radMap: THREE.DataTexture
       uSkin2: { value: skin2 },
       uFlesh: { value: flesh },
       uFlesh2: { value: flesh2 },
+      uTune: { value: new THREE.Vector3(...(kind.tune ?? [0, 0, 0])) },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float part;\nattribute vec3 extra;\nvarying vec3 vP;\nvarying float vPart;\nvarying vec3 vExtra;')

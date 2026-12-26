@@ -14,10 +14,13 @@ export interface FruitKind {
   styles: readonly (readonly [CutStyle, Pose])[];
   /** 切片厚度（世界單位） */
   slice: number;
+  /** 同 family 內的微調：citrus x=白瓤加厚；peach x=果皮光滑度 y=果核縮放增量 z=果核紅暈減弱 */
+  tune?: readonly [number, number, number];
 }
 
 const WHEEL = [['slices', 'lie'], ['slices', 'lie'], ['halves', 'lie'], ['quarters', 'lie']] as const;
 const LONG = [['halves', 'away'], ['quarters', 'away'], ['slices', 'away']] as const;
+const SMALL = [['halves', 'away'], ['halves', 'lie'], ['quarters', 'away'], ['slices', 'lie']] as const;
 const BIG = [['slices', 'lie'], ['quarters', 'lie'], ['chunks', 'lie'], ['halves', 'away']] as const;
 
 export const FRUITS: readonly FruitKind[] = [
@@ -48,4 +51,27 @@ export const FRUITS: readonly FruitKind[] = [
   { id: 'fig', family: 'fig', zh: '無花果', en: 'Fig', colors: [0x3f1c46, 0x7f8f4a, 0xd8304a, 0xffc7a0], juice: 0xe85a6a, styles: LONG, slice: 0.22 },
   { id: 'mangosteen', family: 'mangosteen', zh: '山竹', en: 'Mangosteen', colors: [0x4a1230, 0x2c0a1e, 0xfffdf8, 0xe9e4da], juice: 0xf4d8e4, styles: [['halves', 'lie'], ['slices', 'lie']], slice: 0.36 },
   { id: 'guava', family: 'guava', zh: '紅心芭樂', en: 'Pink Guava', colors: [0x9ccc3f, 0xd8df74, 0xfb6f78, 0xffb0a4], juice: 0xff9a9c, styles: WHEEL, slice: 0.24 },
+  { id: 'pomelo', family: 'citrus', zh: '文旦柚', en: 'Pomelo', colors: [0xc3cf4a, 0xe0d560, 0xf7efb0, 0xfffbdc], juice: 0xfaf3c0, styles: WHEEL, slice: 0.32, tune: [0.15, 0, 0] },
+  { id: 'mandarin', family: 'citrus', zh: '椪柑', en: 'Mandarin', colors: [0xff7a08, 0xf05a00, 0xff7d00, 0xffa526], juice: 0xff9418, styles: WHEEL, slice: 0.22, tune: [-0.045, 0, 0] },
+  { id: 'kumquat', family: 'citrus', zh: '金棗', en: 'Kumquat', colors: [0xffa012, 0xff8200, 0xffaa1e, 0xffd05a], juice: 0xffb534, styles: SMALL, slice: 0.18, tune: [-0.01, 0, 0] },
+  { id: 'plum', family: 'peach', zh: '黑李', en: 'Plum', colors: [0x3a1030, 0x6e1430, 0xf7a62c, 0xc3202e], juice: 0xe8683a, styles: LONG, slice: 0.24, tune: [1, -0.12, 0] },
+  { id: 'cherry', family: 'peach', zh: '櫻桃', en: 'Cherry', colors: [0x8e0818, 0xb80f1e, 0xb5122a, 0x6c0416], juice: 0xc01028, styles: SMALL, slice: 0.2, tune: [1, -0.22, 0.2] },
+  { id: 'jujube', family: 'peach', zh: '蜜棗', en: 'Indian Jujube', colors: [0xa3cf3a, 0xc4d957, 0xf6f8dc, 0xe3ecb4], juice: 0xf0f6cc, styles: LONG, slice: 0.22, tune: [1, -0.28, 0.75] },
+  { id: 'dragon-yellow', family: 'dragon', zh: '黃龍果', en: 'Yellow Dragon Fruit', colors: [0xf8c71c, 0xa9b83a, 0xf4f3ec, 0xffffff], juice: 0xfff0b8, styles: BIG, slice: 0.24 },
+  { id: 'mango-golden', family: 'mango', zh: '金煌芒果', en: 'Golden Mango', colors: [0xffc526, 0xf2b01e, 0xffb70c, 0xffd548], juice: 0xffc430, styles: [['slices', 'away'], ['chunks', 'away'], ['halves', 'away'], ['slices', 'lie']], slice: 0.28 },
+  { id: 'asian-pear', family: 'apple', zh: '水梨', en: 'Asian Pear', colors: [0xc89a45, 0xdcb76a, 0xfdfbee, 0xf0ecd0], juice: 0xfcfae0, styles: LONG, slice: 0.27 },
+  { id: 'durian', family: 'durian', zh: '榴槤', en: 'Durian', colors: [0x9a9a3a, 0x4d5420, 0xffd452, 0xffe88c], juice: 0xffe070, styles: [['halves', 'lie'], ['quarters', 'lie'], ['halves', 'away'], ['slices', 'lie']], slice: 0.42 },
+  { id: 'sugar-apple', family: 'sugarapple', zh: '釋迦', en: 'Sugar Apple', colors: [0x8fb35a, 0x4c6a34, 0xfffbee, 0xf0e8cf], juice: 0xfaf4dc, styles: LONG, slice: 0.3 },
+  { id: 'lychee', family: 'lychee', zh: '荔枝', en: 'Lychee', colors: [0xd63a40, 0x9c1f30, 0xfaf7f2, 0xe6e0da], juice: 0xf6eeee, styles: SMALL, slice: 0.22 },
+  { id: 'longan', family: 'lychee', zh: '龍眼', en: 'Longan', colors: [0xc09355, 0x8d6430, 0xf5f1e6, 0xddd6c6], juice: 0xf4efe2, styles: SMALL, slice: 0.2 },
+  { id: 'rambutan', family: 'lychee', zh: '紅毛丹', en: 'Rambutan', colors: [0xd42a2e, 0xa3172a, 0xf8f6ee, 0xe2ddd2], juice: 0xf6f0ea, styles: SMALL, slice: 0.22 },
+  { id: 'coconut', family: 'coconut', zh: '椰子', en: 'Coconut', colors: [0x7a4e28, 0x4a2c14, 0xfffdf8, 0xe8eef0], juice: 0xf2f8fa, styles: [['halves', 'lie'], ['halves', 'away'], ['quarters', 'lie']], slice: 0.4 },
+  { id: 'passion-fruit', family: 'passion', zh: '百香果', en: 'Passion Fruit', colors: [0x4e1a3c, 0x7a2c50, 0xffb114, 0xffd84a], juice: 0xffbe28, styles: [['halves', 'lie'], ['halves', 'away'], ['quarters', 'lie']], slice: 0.3 },
+  { id: 'star-fruit', family: 'starfruit', zh: '楊桃', en: 'Star Fruit', colors: [0xe6c81e, 0xa9bb2c, 0xf6dc48, 0xfff0a0], juice: 0xfbe870, styles: [['slices', 'lie'], ['slices', 'lie'], ['halves', 'lie']], slice: 0.3 },
+  { id: 'persimmon', family: 'persimmon', zh: '甜柿', en: 'Persimmon', colors: [0xf56a10, 0xffa028, 0xff8a1c, 0xffb554], juice: 0xffa040, styles: WHEEL, slice: 0.24 },
+  { id: 'tomato', family: 'tomato', zh: '牛番茄', en: 'Tomato', colors: [0xd9160e, 0xf04818, 0xe8301e, 0xff9a4a], juice: 0xf2482c, styles: WHEEL, slice: 0.24 },
+  { id: 'wax-apple', family: 'waxapple', zh: '蓮霧', en: 'Wax Apple', colors: [0xb80f24, 0xf08a86, 0xfbfaf0, 0xf6c8c0], juice: 0xfcecea, styles: LONG, slice: 0.24 },
+  { id: 'loquat', family: 'loquat', zh: '枇杷', en: 'Loquat', colors: [0xf9a52a, 0xffc458, 0xffa62e, 0xffcb6c], juice: 0xffbe58, styles: SMALL, slice: 0.24 },
+  { id: 'grape', family: 'grape', zh: '巨峰葡萄', en: 'Kyoho Grape', colors: [0x2c0f38, 0x5a2456, 0xb9cf78, 0xe0eaae], juice: 0xcfe08e, styles: SMALL, slice: 0.2 },
+  { id: 'kiwano', family: 'kiwano', zh: '火參果', en: 'Horned Melon', colors: [0xff9614, 0xf56e00, 0x5fb524, 0xc3e868], juice: 0x9fdc4c, styles: [['slices', 'lie'], ['halves', 'away'], ['halves', 'lie'], ['quarters', 'lie']], slice: 0.28 },
 ];

@@ -9,7 +9,9 @@ import { PART_CUT, sliceSoup, soupVolume, STRIDE } from './slicer';
 
 describe('水果目錄', () => {
   it('每種水果都有著色器、切法與唯一 id', () => {
+    expect(FRUITS.length).toBe(50);
     expect(new Set(FRUITS.map((f) => f.id)).size).toBe(FRUITS.length);
+    expect(new Set(FRUITS.map((f) => f.zh)).size).toBe(FRUITS.length);
     for (const f of FRUITS) {
       expect(FAMILY_GLSL[f.family], f.id).toBeTruthy();
       expect(f.styles.length, f.id).toBeGreaterThan(0);
@@ -18,7 +20,7 @@ describe('水果目錄', () => {
 });
 
 describe('切割核心', () => {
-  it('27 種水果連切三刀：體積守恆且切面封閉', () => {
+  it('50 種水果連切三刀：體積守恆且切面封閉', () => {
     for (const kind of FRUITS) {
       const { soup } = buildFruit(kind, 4242);
       const total = soupVolume(soup);
@@ -41,7 +43,7 @@ describe('切割核心', () => {
 });
 
 describe('無限循環編排', () => {
-  it('每 27 顆一定出齊所有種類', () => {
+  it('每 50 顆一定出齊所有種類', () => {
     const bag = new FruitBag(new SeededRng(9));
     for (let round = 0; round < 5; round++) expect(new Set(FRUITS.map(() => bag.next().id)).size).toBe(FRUITS.length);
   });
