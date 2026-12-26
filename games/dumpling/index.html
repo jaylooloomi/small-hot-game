@@ -323,6 +323,214 @@
         top: calc(2% + 39px);
       }
     }
+
+    .clean #book,
+    .playing #book,
+    .finished #panel:not([hidden]) {
+      display: none;
+    }
+    #book {
+      position: fixed;
+      right: 3%;
+      top: calc(4% + 44px);
+      font-size: 14px;
+      padding: 8px 13px;
+    }
+    #receipt {
+      position: fixed;
+      bottom: 3%;
+      left: 50%;
+      transform: translateX(-50%);
+      box-sizing: border-box;
+      width: min(94vw, 590px);
+      background: #2c160ef5;
+      border: 1px solid #ffd1928c;
+      border-radius: 18px;
+      padding: 14px 18px;
+      box-shadow: 0 8px 22px #39150755;
+      text-align: center;
+    }
+    #grades button {
+      position: fixed;
+      transform: translate(-50%, -50%);
+      padding: 5px 12px;
+      background: #281711ed;
+      border: 1px solid #ffedc68c;
+      min-width: 66px;
+      font: bold 15px system-ui;
+      box-shadow: 0 2px 6px #240e0077;
+    }
+    #grades button[aria-pressed="true"] {
+      background: #ffdc83;
+      color: #481c0b;
+      border-color: white;
+    }
+    #receiptTop,
+    #bookTitle,
+    .options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    #receiptTop {
+      font-weight: bold;
+      font-size: 16px;
+    }
+    #openBook {
+      border: none;
+      background: transparent;
+      color: #ffda88;
+      padding: 5px;
+      font-size: 14px;
+    }
+    #steps {
+      margin: 5px 0;
+      color: #ffefd9;
+      font-size: 14px;
+    }
+    #tip {
+      color: #ffcf85;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .options button {
+      padding: 10px 5px;
+      flex: 1;
+      font-size: 15px;
+    }
+    #retry {
+      background: #ac341a;
+      border-color: #ffd096;
+    }
+    #album {
+      border: none;
+      border-radius: 22px;
+      background: #fff5de;
+      color: #492518;
+      width: min(440px, 86vw);
+      padding: 20px;
+      max-height: 83vh;
+    }
+    #album::backdrop {
+      background: #221207a8;
+    }
+    #album h2 {
+      font: 700 23px serif;
+      margin: 0;
+    }
+    #album p {
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    #album button {
+      color: #623117;
+      background: #fffaf1;
+      border: 1px solid #b99b75;
+    }
+    #stamps {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    #stamps button {
+      border-radius: 11px;
+      padding: 11px 2px;
+      font-size: 14px;
+    }
+    #stamps button[data-earned="true"] {
+      color: #892916;
+      border-color: #ac4428;
+      background: #ffe3ac;
+    }
+    #stamps button:hover {
+      background: #fad5ae;
+    }
+    @media (max-width: 420px) {
+      #receipt {
+        padding: 10px;
+      }
+      #receiptTop,
+      #steps,
+      #openBook,
+      #tip,
+      .options button {
+        font-size: 13px;
+      }
+      #grades button {
+        min-width: 53px;
+        padding: 5px 8px;
+        font-size: 13px;
+      }
+    }
+    @media (max-height: 650px) {
+      #receipt {
+        padding: 7px 12px;
+        bottom: 1.5%;
+      }
+      #tip {
+        margin: 3px 0 6px;
+        font-size: 13px;
+      }
+      #steps {
+        margin: 2px 0;
+        font-size: 13px;
+      }
+      .options button {
+        padding: 6px;
+        font-size: 13px;
+      }
+      #receiptTop {
+        font-size: 14px;
+      }
+    }
+    @media (max-height: 500px) and (min-width: 570px) {
+      #receipt {
+        width: 42%;
+        right: 2%;
+        left: auto;
+        transform: none;
+        bottom: 8%;
+      }
+      #receiptTop {
+        flex-wrap: wrap;
+        gap: 0;
+      }
+      #steps {
+        line-height: 1.6;
+      }
+      #grades button {
+        font-size: 12px;
+        padding: 4px 7px;
+        min-width: 50px;
+      }
+    }
+
+    #comparison {
+      font-size: 13px;
+      color: #f6d8ac;
+      font-weight: 400;
+    }
+    .finished canvas {
+      cursor: pointer;
+    }
+    @media (max-width: 500px), (max-height: 500px) {
+      #comparison {
+        font-size: 12px;
+      }
+      #receiptTop {
+        flex-wrap: wrap;
+        column-gap: 5px;
+        row-gap: 1px;
+      }
+      #comparison {
+        order: 3;
+        width: 100%;
+      }
+      #steps {
+        font-size: 12px;
+      }
+    }
   </style>
   <header>
     <b>手作</b>
@@ -332,6 +540,18 @@
     </div>
   </header>
   <button id="sound" aria-pressed="false">音效 關</button>
+  <button id="book"></button>
+  <dialog id="album" aria-labelledby="albumTitle">
+    <div id="bookTitle">
+      <h2 id="albumTitle"></h2>
+      <button id="closeBook">關閉</button>
+    </div>
+    <p>
+      一顆餃子的三步都拿到 100 分，就能蓋上金印。點選任一款，從它開始新的一盤。
+    </p>
+    <div id="stamps"></div>
+    <p id="storage"></p>
+  </dialog>
   <footer>
     <button id="pause">暫停</button><button id="speed">1×</button
     ><button id="hide">淨畫面 H</button>
@@ -350,6 +570,21 @@
     </div>
     <button id="tap"></button>
     <div id="result" role="status"></div>
+  </section>
+  <div id="grades" hidden></div>
+  <section id="receipt" hidden aria-label="本盤成績">
+    <div id="receiptTop">
+      <span id="summary"></span><span id="comparison"></span
+      ><button id="openBook"></button>
+    </div>
+    <div aria-live="polite">
+      <div id="steps"></div>
+      <div id="tip"></div>
+    </div>
+    <div class="options">
+      <button id="watch">回到自動</button><button id="next">換一題</button
+      ><button id="retry">同題再挑戰</button>
+    </div>
   </section>
   <script type="module" src="./table.js"></script>
 </html>

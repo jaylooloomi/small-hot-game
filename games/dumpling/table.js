@@ -1,4 +1,11 @@
-﻿import { N, M, createPattern, shape, deform } from "./dough.js";
+import {
+  readStamps,
+  stampKey,
+  summarize,
+  practiceCode,
+  advice,
+} from "./review.js";
+import { N, M, createPattern, shape, deform } from "./dough.js";
 import { contact, filling, flourMap } from "./food.js";
 import { kitchenAudio } from "./kitchen.js";
 import { orderFor, progressFor, previewTime } from "./order.js";
@@ -459,6 +466,118 @@ const actions = ["放餡", "捏褶", "封口"];
 const stops = [0.215, 0.38, 0.55];
 let run = null;
 const recordKey = "dumpling.best.v2";
+let stamps = new Set(),
+  canSave = true;
+try {
+  stamps = readStamps(localStorage.getItem(stampKey));
+} catch {
+  canSave = false;
+}
+function bookLabel() {
+  $("book").textContent = "集章冊 " + stamps.size + "/12";
+}
+bookLabel();
+function nameFor(id) {
+  return recipes[Math.floor(id / 2)][0] + "・" + (id % 2 ? "福袋" : "月牙");
+}
+function showBook() {
+  $("albumTitle").textContent = "手作金印　" + stamps.size + " / 12";
+  $("storage").textContent = canSave
+    ? "進度保存在這個瀏覽器。"
+    : "無法寫入瀏覽器，目前只保留本次進度。";
+  $("stamps").replaceChildren(
+    ...Array.from({ length: 12 }, (_, id) => {
+      const btn = document.createElement("button");
+      btn.dataset.earned = String(stamps.has(id));
+      btn.textContent = (stamps.has(id) ? "★ " : "○ ") + nameFor(id);
+      btn.onclick = () => {
+        $("album").close();
+        start(practiceCode(id));
+      };
+      return btn;
+    }),
+  );
+  $("album").showModal();
+}
+$("book").onclick = $("openBook").onclick = showBook;
+$("closeBook").onclick = () => $("album").close();
+let previous = null;
+const gradeButtons = servingsButtons();
+function servingsButtons() {
+  return Array.from({ length: 4 }, (_, index) => {
+    const btn = document.createElement("button");
+    btn.onclick = () => choose(index);
+    $("grades").append(btn);
+    return btn;
+  });
+}
+function choose(index) {
+  const row = run.review.rows[index];
+  gradeButtons.forEach((btn, i) =>
+    btn.setAttribute("aria-pressed", String(index === i)),
+  );
+  $("steps").textContent =
+    nameFor(row.id) +
+    "　" +
+    row.steps.map((step, i) => actions[i] + " " + step.points).join(" · ");
+  $("tip").textContent = advice(row.steps);
+}
+function positionGrades() {
+  const point = new T.Vector3();
+  plate.updateMatrixWorld(true);
+  servings.forEach((copy, i) => {
+    point.copy(copy.position);
+    point.z += i < 2 ? 0.61 : 0.81;
+    point.applyMatrix4(plate.matrixWorld).project(camera);
+    gradeButtons[i].style.left = (point.x + 1) * 50 + "%";
+    gradeButtons[i].style.top = (1 - point.y) * 50 + "%";
+  });
+}
+function reviewPlate(best) {
+  run.review = summarize(run.order, run.attempts, stamps);
+  stamps = run.review.stamps;
+  try {
+    localStorage.setItem(stampKey, JSON.stringify([...stamps]));
+  } catch {
+    canSave = false;
+  }
+  bookLabel();
+  $("openBook").textContent =
+    "★ " +
+    stamps.size +
+    "/12" +
+    (run.review.added ? "　+" + run.review.added : "") +
+    "　›";
+  $("openBook").setAttribute(
+    "aria-label",
+    "集章冊 " + stamps.size + " 枚，這盤新增 " + run.review.added,
+  );
+  const change =
+    previous?.code === run.code ? run.score - previous.score : null;
+  previous = { code: run.code, score: run.score };
+  $("summary").textContent = run.score + " / 1200　最佳 " + best;
+  $("comparison").textContent =
+    change === null
+      ? "點餃子看分數"
+      : change === 0
+        ? "同題平手"
+        : "比上次 " + (change > 0 ? "+" : "") + change + " 分";
+  $("receipt").hidden = false;
+  document.body.classList.add("finished");
+  run.review.rows.forEach((row, i) => {
+    const btn = gradeButtons[i];
+    btn.textContent = (row.score === 300 ? "★ " : "") + row.score;
+    btn.setAttribute(
+      "aria-label",
+      nameFor(row.id) + " " + row.score + " 分，查看步驟",
+    );
+  });
+  choose(run.review.weakest);
+}
+function hideReview() {
+  document.body.classList.remove("finished");
+  $("grades").hidden = $("receipt").hidden = true;
+}
 const query = new URLSearchParams(location.search);
 const shared = query.get("order");
 const fixedOrder = /^[0-9]{6}$/.test(shared ?? "");
@@ -512,7 +631,9 @@ const servings = slots.slice(0, 4).map((source, i) => {
   return copy;
 });
 function clearPlate() {
+  hideReview();
   plate.visible = false;
+  bowl.visible = stack.visible = true;
   tray.visible = true;
 }
 function present() {
@@ -532,11 +653,27 @@ function reveal(dt) {
   const progress = smooth(run.reveal, 0, 1);
   plate.position.z = -3.8 * (1 - progress) - 0.06;
   plate.rotation.y = (progress - 1) * 0.22;
+  const wideShort = innerHeight <= 500 && innerWidth >= 570;
+  bowl.visible = stack.visible = !wideShort;
+  plate.position.x = wideShort ? (-innerWidth / innerHeight) * 1.93 : 0;
+  if (!wideShort && innerHeight >= 720) plate.position.z -= 0.4 * progress;
+  if (!wideShort && innerHeight < 720) plate.position.z -= 0.68 * progress;
+  if (run.reveal === 1) {
+    positionGrades();
+    $("grades").hidden = false;
+  }
 }
-function start() {
+window.addEventListener("resize", () => {
+  if (run?.done) {
+    reveal(0);
+    renderer.render(scene, camera);
+  }
+});
+function start(code) {
   clearPlate();
   run = { piece: 1, stage: 0, score: 0, chain: 0, waiting: false, done: false };
-  run.code = fixedOrder ? shared : String(Math.floor(100000 + 900000 * R()));
+  run.code = code ?? String(Math.floor(100000 + 900000 * R()));
+  run.attempts = [];
   run.order = orderFor(run.code);
   run.perfect = 0;
   $("ticket").hidden = false;
@@ -580,7 +717,7 @@ function finish() {
   } catch {}
   $("score").textContent = "出餐！ " + run.score + " / 1200 分";
   $("result").textContent = "個人最佳 " + best + " 分";
-  $("tap").textContent = "再包一盤";
+  reviewPlate(best);
   $("tap").disabled = false;
   $("dish").textContent =
     run.perfect === 12
@@ -624,6 +761,19 @@ function advance(dt) {
   $("guide").style.setProperty("--position", run.position * 100 + "%");
 }
 const canvas = renderer.domElement;
+const picker = new T.Raycaster();
+canvas.onclick = (e) => {
+  if (!run?.done || run.reveal !== 1) return;
+  picker.setFromCamera(
+    {
+      x: (2 * e.clientX) / innerWidth - 1,
+      y: 1 - (2 * e.clientY) / innerHeight,
+    },
+    camera,
+  );
+  const hit = picker.intersectObjects(servings, false)[0];
+  if (hit) choose(servings.indexOf(hit.object));
+};
 canvas.onpointerdown = (e) => {
   if (!run?.waiting || gesture || !e.isPrimary || e.button !== 0) return;
   e.preventDefault();
@@ -657,21 +807,26 @@ canvas.onpointerup = (e) => {
   }
   time = previewTime(run.stage, run.position);
   gesture = null;
-  tap();
+  tap(true);
 };
 canvas.onlostpointercapture = canvas.onpointercancel = (e) => {
   if (gesture?.id === e.pointerId) resetGesture();
 };
 window.addEventListener("blur", resetGesture);
-function tap() {
+function tap(byGesture = false) {
   if (!run) return;
-  if (run.done) return start();
+  if (run.done) return start(run.code);
   if (!run.waiting || gesture) return;
   $("guide").hidden = true;
   playSound(run.stage);
   const points = judge(run.position, run.center);
   run.chain = points >= 70 ? run.chain + 1 : 0;
   run.score += points;
+  run.attempts.push({
+    points,
+    gesture: byGesture,
+    delta: run.position - run.center,
+  });
   if (points === 100) run.perfect++;
   const quality = points / 100;
   if (run.stage === 0) state.fullness = 0.68 + 0.38 * quality;
@@ -717,8 +872,11 @@ function tap() {
     run.stage === 3 ? "裝盤中…" : "準備" + actions[run.stage];
   updateScore();
 }
-$("tap").onclick = tap;
-$("play").onclick = start;
+$("tap").onclick = () => tap();
+$("play").onclick = () => start(fixedOrder ? shared : undefined);
+$("watch").onclick = () => $("exit").click();
+$("retry").onclick = () => start(run.code);
+$("next").onclick = () => start();
 $("exit").onclick = () => {
   clearPlate();
   gesture = null;
@@ -734,7 +892,7 @@ begin();
 const clock = new T.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.08);
-  if (paused) return;
+  if (paused || $("album").open) return;
   if (run?.done) {
     if (run.reveal < 1) {
       reveal(dt);
@@ -793,10 +951,11 @@ ondblclick = (e) => {
   if (!run && e.target === renderer.domElement) toggle();
 };
 onkeydown = (e) => {
+  if ($("album").open) return;
   if (run) {
     if (
       e.code === "Space" &&
-      ![$("exit"), $("sound"), $("copy")].includes(e.target)
+      (e.target.tagName !== "BUTTON" || e.target === $("tap"))
     ) {
       e.preventDefault();
       if (!e.repeat) tap();
@@ -807,4 +966,4 @@ onkeydown = (e) => {
   if (e.key.toLowerCase() === "h") toggle();
 };
 if (query.get("clean") === "1") toggle();
-else if (fixedOrder) start();
+else if (fixedOrder) start(shared);
