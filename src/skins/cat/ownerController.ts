@@ -17,9 +17,29 @@ export interface OwnerPettingInput {
 const TMP_V1 = new THREE.Vector3();
 const TMP_V2 = new THREE.Vector3();
 const TMP_V3 = new THREE.Vector3();
+const TMP_V4 = new THREE.Vector3();
+const TMP_V5 = new THREE.Vector3();
+const TMP_V6 = new THREE.Vector3();
+const TMP_V7 = new THREE.Vector3();
+const TMP_V8 = new THREE.Vector3();
 const TMP_M4 = new THREE.Matrix4();
 const TMP_Q1 = new THREE.Quaternion();
 const TMP_Q2 = new THREE.Quaternion();
+const TMP_Q3 = new THREE.Quaternion();
+const TMP_Q4 = new THREE.Quaternion();
+const TMP_Q5 = new THREE.Quaternion();
+const TMP_Q6 = new THREE.Quaternion();
+const TMP_E1 = new THREE.Euler(0, 0, 0, 'XYZ');
+const IK_LEFT_TARGET = new THREE.Vector3();
+const IK_RIGHT_TARGET = new THREE.Vector3();
+const IK_LEFT_POLE = new THREE.Vector3();
+const IK_RIGHT_POLE = new THREE.Vector3();
+const IK_LEFT_FINGER = new THREE.Vector3();
+const IK_LEFT_PALM = new THREE.Vector3();
+const IK_RIGHT_FINGER = new THREE.Vector3();
+const IK_RIGHT_PALM = new THREE.Vector3();
+const DEFAULT_FWD = new THREE.Vector3(0, 0, 1);
+const DEFAULT_DOWN = new THREE.Vector3(0, -1, 0);
 
 /**
  * Drives the rigged CC0 adult male owner (24 bones, olive-green T-shirt, dark hair):
@@ -32,6 +52,7 @@ const TMP_Q2 = new THREE.Quaternion();
 export class RealisticOwnerController {
   public readonly root: THREE.Group;
   private model: THREE.Object3D;
+  private bodyMeshes: THREE.Mesh[] = [];
   private bodyMaterials: THREE.MeshPhysicalMaterial[] = [];
   private bones = new Map<string, THREE.Bone>();
   private baseQuats = new Map<string, THREE.Quaternion>();
@@ -53,6 +74,7 @@ export class RealisticOwnerController {
         obj.castShadow = true;
         obj.receiveShadow = true;
         obj.frustumCulled = false;
+        this.bodyMeshes.push(obj);
 
         const mat = obj.material as THREE.MeshStandardMaterial;
         if (mat && mat.isMeshStandardMaterial) {
@@ -98,6 +120,15 @@ export class RealisticOwnerController {
     return out.set(this.root.position.x - 0.145, 1.38, this.root.position.z + 0.04);
   }
 
+  setPerformanceMode(lowCostMaterial: boolean, castShadows: boolean): void {
+    for (const m of this.bodyMaterials) {
+      m.sheen = lowCostMaterial ? 0 : 0.28;
+    }
+    for (const mesh of this.bodyMeshes) {
+      mesh.castShadow = castShadows;
+    }
+  }
+
   private poseBoneInRootSpace(name: string, eulerX: number, eulerY: number, eulerZ: number): void {
     const bone = this.bones.get(name);
     const base = this.baseQuats.get(name);
@@ -106,31 +137,22 @@ export class RealisticOwnerController {
     bone.quaternion.copy(base);
     this.root.updateMatrixWorld(true);
 
-    const rootWorldQ = new THREE.Quaternion();
-    this.root.getWorldQuaternion(rootWorldQ);
+    this.root.getWorldQuaternion(TMP_Q1);
+    bone.parent.getWorldQuaternion(TMP_Q2);
 
-    const parentWorldQ = new THREE.Quaternion();
-    bone.parent.getWorldQuaternion(parentWorldQ);
+    TMP_E1.set(eulerX, eulerY, eulerZ, 'XYZ');
+    TMP_Q3.setFromEuler(TMP_E1);
 
-    const deltaInRoot = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(eulerX, eulerY, eulerZ, 'XYZ')
-    );
+    TMP_Q4.copy(TMP_Q2).invert();
+    TMP_Q5.copy(TMP_Q1).invert();
+    TMP_Q4.multiply(TMP_Q1).multiply(TMP_Q3).multiply(TMP_Q5).multiply(TMP_Q2);
 
-    const invParent = parentWorldQ.clone().invert();
-    const invRoot = rootWorldQ.clone().invert();
-    const localDelta = invParent
-      .multiply(rootWorldQ)
-      .multiply(deltaInRoot)
-      .multiply(invRoot)
-      .multiply(parentWorldQ);
-
-    bone.quaternion.copy(localDelta).multiply(base);
+    bone.quaternion.copy(TMP_Q4).multiply(base);
   }
 
   /**
    * Exact analytical 2-bone world-space IK solver for human arms (Arm -> ForeArm -> Hand).
-   * Ensures both palms land directly on the cat's cheeks / back / sides with natural outward elbows
-   * and ZERO arm crossing or floating in empty air!
+   * Zero per-frame heap allocations for smooth GC-free frame pacing!
    */
   private solveTwoBoneIK(
     upperName: string,
@@ -146,28 +168,29 @@ export class RealisticOwnerController {
     const end = this.bones.get(endName);
     if (!upper || !lower || !end || !upper.parent || !lower.parent) return;
 
-    const startUpperQ = upper.quaternion.clone();
-    const startLowerQ = lower.quaternion.clone();
+    const startUpperQ = TMP_Q5.copy(upper.quaternion);
+    const startLowerQ = TMP_Q6.copy(lower.quaternion);
 
     this.root.updateMatrixWorld(true);
-    const A = upper.getWorldPosition(new THREE.Vector3());
-    const B = lower.getWorldPosition(new THREE.Vector3());
-    const C = end.getWorldPosition(new THREE.Vector3());
+    const A = upper.getWorldPosition(TMP_V1);
+    const B = lower.getWorldPosition(TMP_V2);
+    const C = end.getWorldPosition(TMP_V3);
 
     const L1 = A.distanceTo(B);
     const L2 = B.distanceTo(C);
     if (L1 < 0.001 || L2 < 0.001) return;
 
-    const toTarget = targetWorld.clone().sub(A);
+    const toTarget = TMP_V4.copy(targetWorld).sub(A);
     const minDist = Math.abs(L1 - L2) + 0.015;
     const maxDist = L1 + L2 - 0.01;
-    const dist = THREE.MathUtils.clamp(toTarget.length(), minDist, maxDist);
-    const dir = toTarget.lengthSq() > 1e-8 ? toTarget.normalize() : new THREE.Vector3(0, 0, 1);
+    const rawLen = toTarget.length();
+    const dist = THREE.MathUtils.clamp(rawLen, minDist, maxDist);
+    const dir = rawLen > 1e-4 ? toTarget.divideScalar(rawLen) : TMP_V4.copy(DEFAULT_FWD);
 
     // Pole vector perpendicular to shoulder->target axis keeps elbow pointing outward & downward naturally
-    const toPole = poleWorld.clone().sub(A);
+    const toPole = TMP_V5.copy(poleWorld).sub(A);
     toPole.addScaledVector(dir, -toPole.dot(dir));
-    const bendDir = toPole.lengthSq() > 1e-6 ? toPole.normalize() : new THREE.Vector3(0, -1, 0);
+    const bendDir = toPole.lengthSq() > 1e-6 ? toPole.normalize() : TMP_V5.copy(DEFAULT_DOWN);
 
     const cosAlpha = THREE.MathUtils.clamp(
       (L1 * L1 + dist * dist - L2 * L2) / (2 * L1 * dist),
@@ -175,37 +198,29 @@ export class RealisticOwnerController {
       1
     );
     const sinAlpha = Math.sqrt(Math.max(0, 1 - cosAlpha * cosAlpha));
-    const desiredB = A.clone()
+    const desiredB = TMP_V6.copy(A)
       .addScaledVector(dir, L1 * cosAlpha)
       .addScaledVector(bendDir, L1 * sinAlpha);
 
     // Step 1: Rotate upper arm so (B - A) -> (desiredB - A)
-    const curUpperDir = B.clone().sub(A).normalize();
-    const desUpperDir = desiredB.clone().sub(A).normalize();
-    const worldDelta1 = new THREE.Quaternion().setFromUnitVectors(curUpperDir, desUpperDir);
-    const upperParentWQ = upper.parent.getWorldQuaternion(new THREE.Quaternion());
-    const upperWQ = upper.getWorldQuaternion(new THREE.Quaternion());
-    const solvedUpperQ = upperParentWQ
-      .clone()
-      .invert()
-      .multiply(worldDelta1)
-      .multiply(upperWQ);
+    const curUpperDir = TMP_V7.copy(B).sub(A).normalize();
+    const desUpperDir = TMP_V8.copy(desiredB).sub(A).normalize();
+    const worldDelta1 = TMP_Q1.setFromUnitVectors(curUpperDir, desUpperDir);
+    const upperParentWQ = upper.parent.getWorldQuaternion(TMP_Q2);
+    const upperWQ = upper.getWorldQuaternion(TMP_Q3);
+    const solvedUpperQ = TMP_Q4.copy(upperParentWQ).invert().multiply(worldDelta1).multiply(upperWQ);
     upper.quaternion.copy(solvedUpperQ);
     upper.updateMatrixWorld(true);
 
     // Step 2: Rotate forearm so (C - B) -> (target - B)
-    const B2 = lower.getWorldPosition(new THREE.Vector3());
-    const C2 = end.getWorldPosition(new THREE.Vector3());
-    const curLowerDir = C2.clone().sub(B2).normalize();
-    const desLowerDir = targetWorld.clone().sub(B2).normalize();
-    const worldDelta2 = new THREE.Quaternion().setFromUnitVectors(curLowerDir, desLowerDir);
-    const lowerParentWQ = lower.parent.getWorldQuaternion(new THREE.Quaternion());
-    const lowerWQ = lower.getWorldQuaternion(new THREE.Quaternion());
-    const solvedLowerQ = lowerParentWQ
-      .clone()
-      .invert()
-      .multiply(worldDelta2)
-      .multiply(lowerWQ);
+    const B2 = lower.getWorldPosition(TMP_V2);
+    const C2 = end.getWorldPosition(TMP_V3);
+    const curLowerDir = TMP_V7.copy(C2).sub(B2).normalize();
+    const desLowerDir = TMP_V8.copy(targetWorld).sub(B2).normalize();
+    const worldDelta2 = TMP_Q1.setFromUnitVectors(curLowerDir, desLowerDir);
+    const lowerParentWQ = lower.parent.getWorldQuaternion(TMP_Q2);
+    const lowerWQ = lower.getWorldQuaternion(TMP_Q3);
+    const solvedLowerQ = lowerParentWQ.invert().multiply(worldDelta2).multiply(lowerWQ);
 
     upper.quaternion.copy(startUpperQ).slerp(solvedUpperQ, blend);
     lower.quaternion.copy(startLowerQ).slerp(solvedLowerQ, blend);
@@ -240,7 +255,7 @@ export class RealisticOwnerController {
 
     if (this.palmAxisMinusZ) {
       // Grab3D Casual Woman (54-bone rig): local +Y = fingertips, local -Z = palm normal (thumbs naturally UP!)
-      const zAxis = rawPalm.clone().negate();
+      const zAxis = TMP_V4.copy(rawPalm).negate();
       const xAxis = TMP_V3.crossVectors(yAxis, zAxis).normalize();
       zAxis.crossVectors(xAxis, yAxis).normalize();
       TMP_M4.makeBasis(xAxis, yAxis, zAxis);
@@ -409,16 +424,16 @@ export class RealisticOwnerController {
 
       // Remember: when owner faces +Z (toward camera/desk):
       // Owner's LEFT arm is on +X side (viewer's right); Owner's RIGHT arm is on -X side (viewer's left)!
-      const leftTarget = new THREE.Vector3();
-      const rightTarget = new THREE.Vector3();
-      const leftPole = new THREE.Vector3(ownerPos.x + 0.52, ownerPos.y + 0.92, ownerPos.z + 0.02);
-      const rightPole = new THREE.Vector3(ownerPos.x - 0.52, ownerPos.y + 0.92, ownerPos.z + 0.02);
+      const leftTarget = IK_LEFT_TARGET;
+      const rightTarget = IK_RIGHT_TARGET;
+      const leftPole = IK_LEFT_POLE.set(ownerPos.x + 0.52, ownerPos.y + 0.92, ownerPos.z + 0.02);
+      const rightPole = IK_RIGHT_POLE.set(ownerPos.x - 0.52, ownerPos.y + 0.92, ownerPos.z + 0.02);
 
       // Desired finger tip directions & palm normals in world space (oriented cleanly around the cat!)
-      const leftFinger = new THREE.Vector3();
-      const leftPalm = new THREE.Vector3();
-      const rightFinger = new THREE.Vector3();
-      const rightPalm = new THREE.Vector3();
+      const leftFinger = IK_LEFT_FINGER;
+      const leftPalm = IK_LEFT_PALM;
+      const rightFinger = IK_RIGHT_FINGER;
+      const rightPalm = IK_RIGHT_PALM;
 
       if (petStyle === 'mochi_cheeks') {
         // Palms cup cat's left & right cheeks symmetrically from outside, squeezing inward like plush mochi!
@@ -426,9 +441,11 @@ export class RealisticOwnerController {
         const rubY = c1 * 0.012 * rubAmp;
         const yAdj = this.palmAxisMinusZ ? -0.042 : 0;
         const zAdj = this.palmAxisMinusZ ? -0.025 : 0;
-        const headCenter = new THREE.Vector3(cat.x, cat.y + 0.195 + yAdj, cat.z - 0.01 + zAdj);
-        leftTarget.set(headCenter.x + 0.105 - squeeze, headCenter.y + rubY, headCenter.z - 0.075);
-        rightTarget.set(headCenter.x - 0.105 + squeeze, headCenter.y - rubY, headCenter.z - 0.075);
+        const hx = cat.x;
+        const hy = cat.y + 0.195 + yAdj;
+        const hz = cat.z - 0.01 + zAdj;
+        leftTarget.set(hx + 0.105 - squeeze, hy + rubY, hz - 0.075);
+        rightTarget.set(hx - 0.105 + squeeze, hy - rubY, hz - 0.075);
 
         leftFinger.set(-0.22, this.palmAxisMinusZ ? -0.08 : -0.22, 0.95);
         leftPalm.set(-0.96, -0.1, -0.2);
@@ -441,9 +458,11 @@ export class RealisticOwnerController {
         const pressL = Math.abs(c1) * 0.012 * rubAmp;
         const pressR = Math.abs(s1) * 0.012 * rubAmp;
         const yAdj = this.palmAxisMinusZ ? -0.02 : 0;
-        const backCenter = new THREE.Vector3(cat.x, cat.y + 0.195 + yAdj, cat.z - 0.045);
-        leftTarget.set(backCenter.x + 0.088, backCenter.y - pressL, backCenter.z - 0.055 + strokeL);
-        rightTarget.set(backCenter.x - 0.088, backCenter.y - pressR, backCenter.z - 0.055 + strokeR);
+        const bx = cat.x;
+        const by = cat.y + 0.195 + yAdj;
+        const bz = cat.z - 0.045;
+        leftTarget.set(bx + 0.088, by - pressL, bz - 0.055 + strokeL);
+        rightTarget.set(bx - 0.088, by - pressR, bz - 0.055 + strokeR);
 
         leftFinger.set(-0.18, -0.35, 0.92);
         leftPalm.set(-0.25, -0.95, -0.18);

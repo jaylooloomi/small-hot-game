@@ -12,6 +12,11 @@ import {
 import { RealisticAssetLoader, normalizeModelToHeight } from './assetLoader';
 import { CatAnimMode, RealisticCatController } from './catController';
 import { FloorShatterSystem } from './floorShatterSystem';
+import {
+  QUALITY_PROFILES,
+  detectRecommendedQualityTier,
+  stepDownQualityTier,
+} from './gpuProfile';
 import { PreloadedItemModels, createCatItemMesh } from './itemModels';
 import { RealisticOwnerController } from './ownerController';
 import {
@@ -73,7 +78,7 @@ const ITEM_Z = 0.195;
 export class CatGameScene implements GameSceneAdapter {
   private container: HTMLElement;
   private renderer: THREE.WebGLRenderer;
-  private post: UE5PostPipeline;
+  private post: UE5PostPipeline | null = null;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private loader = new RealisticAssetLoader();
@@ -107,11 +112,19 @@ export class CatGameScene implements GameSceneAdapter {
   private dangerLight!: THREE.PointLight;
   private dustMotes!: THREE.Points;
   private dustMat!: THREE.PointsMaterial;
+  private godRayMeshes: THREE.Mesh[] = [];
   private godRayUniforms: {
     uTime: { value: number };
     uColor: { value: THREE.Color };
     uOpacity: { value: number };
   }[] = [];
+  private pipCullStaticGroups: THREE.Object3D[] = [];
+  private blindInstances: THREE.InstancedMesh | null = null;
+  private fgDeskTopMesh: THREE.Mesh | null = null;
+  private mullionsMesh: THREE.Mesh | null = null;
+  private walnutTextures: THREE.Texture[] = [];
+  private woodFloorTex: THREE.CanvasTexture | null = null;
+  private itemContactShadow!: THREE.Mesh;
 
   // Room theme state, cached textures, and themeable materials/props
   private currentRoom: RoomStyle = 'studio';
@@ -140,6 +153,7 @@ export class CatGameScene implements GameSceneAdapter {
   private chairGroup: THREE.Group | null = null;
   private shelfGroup: THREE.Group | null = null;
   private lampGroup: THREE.Group | null = null;
+  private optionalDecorProps: THREE.Object3D[] = [];
   private glbOriginalMats = new Map<
     THREE.MeshStandardMaterial,
     {
@@ -172,7 +186,18 @@ export class CatGameScene implements GameSceneAdapter {
   private pipImpactFlashUntil = -1;
   private pipLastImpactTier: 'normal' | 'electric' | 'gold' = 'normal';
   private particles: Particle3D[] = [];
-  private dropletGeom = new THREE.SphereGeometry(0.0058, 10, 8);
+  private dropletGeom = new THREE.SphereGeometry(0.0058, 8, 6);
+  private espressoMat = new THREE.MeshStandardMaterial({
+    color: 0x3b1a07,
+    roughness: 0.12,
+    metalness: 0.04,
+  });
+  private amberBacklitMat = new THREE.MeshStandardMaterial({
+    color: 0xb85d19,
+    emissive: 0x5c2604,
+    emissiveIntensity: 0.35,
+    roughness: 0.14,
+  });
   private furTuftGeom = new THREE.PlaneGeometry(0.028, 0.014);
   private furTuftMats: THREE.MeshBasicMaterial[] = [
     new THREE.MeshBasicMaterial({
@@ -219,14 +244,24 @@ export class CatGameScene implements GameSceneAdapter {
 
   // State & timers
   private time = 0;
-  private qualityTier: QualityTier = 'high';
-  private usePostComposer = true;
+  private qualityTier: QualityTier = 'medium';
+  private qualityLocked = false;
+  private dynamicResScale = 1.0;
+  private usePostComposer = false;
+  private shadowFrameCounter = 0;
   private fpsFrames = 0;
   private fpsLastTs = performance.now();
+  private bootTs = performance.now();
   private currentFrameMs = 16.6;
   private lastDrawCalls = 0;
   private lastTriangles = 0;
   private lowFpsStrikes = 0;
+  private onQualityChangeCb?: (tier: QualityTier, auto: boolean) => void;
+  private heavyItemsLoaded = false;
+  private heavyItemsLoading = false;
+  private camDesiredPosTmp = new THREE.Vector3();
+  private camDesiredTgtTmp = new THREE.Vector3();
+  private catOriginTmp = new THREE.Vector3();
   private shakeIntensity = 0;
   private caughtElapsed = 0;
   private caughtEraserDropped = false;
@@ -278,18 +313,31 @@ export class CatGameScene implements GameSceneAdapter {
     const width = Math.max(container.clientWidth, 320);
     const height = Math.max(container.clientHeight, 320);
 
+    const explicitQuality = this.readExplicitQualityPreference();
+    const isMobileUa =
+      typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    const preferAntialias = explicitQuality !== 'low' && !isMobileUa;
+
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: preferAntialias,
       powerPreference: 'high-performance',
       alpha: false,
+      stencil: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.info.autoReset = false;
-    this.qualityTier = this.resolveInitialQualityTier();
+
+    if (explicitQuality) {
+      this.qualityTier = explicitQuality;
+      this.qualityLocked = true;
+    } else {
+      this.qualityTier = this.detectInitialQualityTier(isMobileUa);
+      this.qualityLocked = false;
+    }
     this.applyQualityPixelRatio();
     this.renderer.setSize(width, height);
 
@@ -303,25 +351,11 @@ export class CatGameScene implements GameSceneAdapter {
     this.camera = new THREE.PerspectiveCamera(48, width / height, 0.04, 28);
     this.updateCameraForViewport(width, height);
 
-    // Detect low-bandwidth GPUs (e.g. GT 710 / integrated / software) so they default to direct fast ACES rendering!
-    try {
-      const gl = this.renderer.getContext();
-      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-      const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
-      if (/GT 710|GT 720|GT 730|Intel.*HD|SwiftShader|llvmpipe|Microsoft Basic/i.test(gpuName)) {
-        this.usePostComposer = false;
-      }
-    } catch {
-      // ignore
-    }
-
-    // Unreal Engine 5-inspired post-processing pipeline (auto-adapts to GPU bandwidth for smooth gameplay!)
-    this.post = createUE5PostPipeline(this.renderer, this.scene, this.camera, width, height);
-
     this.setupLights();
     this.buildStudioArchitecture();
     this.buildVolumetricAtmosphere();
     this.buildRareAura();
+    this.buildItemContactShadow();
     this.buildWarningChevrons();
 
     this.shatterSystem = new FloorShatterSystem(this.scene, ({ spec }) => {
@@ -340,20 +374,21 @@ export class CatGameScene implements GameSceneAdapter {
       this.pipActiveUntil = Math.max(this.pipActiveUntil, this.time + 1.05);
       this.onCrashImpact?.(spec);
     });
-    this.shatterSystem.initLazy(TABLE_Y, DESK_RIGHT_EDGE);
+    if (QUALITY_PROFILES[this.qualityTier].enableRapier) {
+      this.shatterSystem.initLazy(TABLE_Y, DESK_RIGHT_EDGE);
+    }
     (window as unknown as { __TEST_DROP__?: (id: string) => void }).__TEST_DROP__ = (id: string) => {
       this.launchCompletedItem(id);
     };
 
-    this.applyQualitySettings(false);
-
     const savedTheme = loadSavedRoomTheme();
     this.setRoomTheme(savedTheme.room, savedTheme.time);
+    this.applyQualitySettings(false);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
-    // Async load all Meshopt GLB / Poly Haven 1K GLTF / HDRI assets without blocking UI boot
+    // Async load all Meshopt GLB / HDRI assets in priority stages without blocking UI boot
     void this.loadRealisticAssets();
   }
 
@@ -367,8 +402,8 @@ export class CatGameScene implements GameSceneAdapter {
     this.sunLight.position.set(-4.1, 2.2, 0.45);
     this.sunLight.target.position.set(0.12, 0.78, -1.15);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
-    this.sunLight.shadow.radius = 2.4;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.radius = 2.0;
     this.sunLight.shadow.camera.near = 0.5;
     this.sunLight.shadow.camera.far = 9.0;
     this.sunLight.shadow.camera.left = -1.9;
@@ -424,25 +459,29 @@ export class CatGameScene implements GameSceneAdapter {
   }
 
   private buildStudioArchitecture(): void {
-    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+    const aniso = Math.min(
+      QUALITY_PROFILES[this.qualityTier].maxAnisotropy,
+      this.renderer.capabilities.getMaxAnisotropy()
+    );
     const walnutDiff = this.loader.loadTexture('/assets/textures/walnut/diff.jpg', {
       srgb: true,
       repeatX: 2,
       repeatY: 2,
-      maxAnisotropy: maxAniso,
+      maxAnisotropy: aniso,
     });
     const walnutNor = this.loader.loadTexture('/assets/textures/walnut/nor_gl.jpg', {
       srgb: false,
       repeatX: 2,
       repeatY: 2,
-      maxAnisotropy: maxAniso,
+      maxAnisotropy: aniso,
     });
     const walnutRough = this.loader.loadTexture('/assets/textures/walnut/rough.jpg', {
       srgb: false,
       repeatX: 2,
       repeatY: 2,
-      maxAnisotropy: maxAniso,
+      maxAnisotropy: aniso,
     });
+    this.walnutTextures = [walnutDiff, walnutNor, walnutRough];
 
     // Rich dark roasted oiled walnut wood (matches docs/concept/01-opening.png!)
     this.walnutMat = new THREE.MeshPhysicalMaterial({
@@ -468,6 +507,7 @@ export class CatGameScene implements GameSceneAdapter {
     fgTop.position.set(DESK_RIGHT_EDGE - deskW / 2, TABLE_Y - 0.024, 0.16);
     fgTop.castShadow = true;
     fgTop.receiveShadow = true;
+    this.fgDeskTopMesh = fgTop;
     fgDeskGroup.add(fgTop);
 
     this.deskLegMat = new THREE.MeshStandardMaterial({ color: '#2b190f', roughness: 0.65 });
@@ -501,9 +541,11 @@ export class CatGameScene implements GameSceneAdapter {
     backWall.position.set(0.2, 1.55, -2.22);
     backWall.receiveShadow = true;
     this.scene.add(backWall);
+    this.pipCullStaticGroups.push(backWall);
 
     const woodFloorTex = createWoodFloorTexture();
-    woodFloorTex.anisotropy = Math.min(8, maxAniso);
+    woodFloorTex.anisotropy = aniso;
+    this.woodFloorTex = woodFloorTex;
     this.floorMat = new THREE.MeshStandardMaterial({
       map: woodFloorTex,
       color: '#a88468',
@@ -520,6 +562,7 @@ export class CatGameScene implements GameSceneAdapter {
     ceiling.rotation.x = Math.PI / 2;
     ceiling.position.y = 2.95;
     this.scene.add(ceiling);
+    this.pipCullStaticGroups.push(ceiling);
 
     // 4. Left Window Wall with 30-Slat InstancedMesh Wooden Venetian Blinds & Taipei 101 Skyline!
     const winGroup = new THREE.Group();
@@ -546,6 +589,7 @@ export class CatGameScene implements GameSceneAdapter {
     if (mergedMullions) {
       const mullionsMesh = new THREE.Mesh(mergedMullions, this.winFrameMat);
       mullionsMesh.castShadow = true;
+      this.mullionsMesh = mullionsMesh;
       winGroup.add(mullionsMesh);
     }
     for (const mg of mullionGeoms) mg.dispose();
@@ -560,6 +604,7 @@ export class CatGameScene implements GameSceneAdapter {
     const blindInstances = new THREE.InstancedMesh(slatGeom, this.slatMat, slatCount);
     blindInstances.castShadow = true;
     blindInstances.receiveShadow = true;
+    this.blindInstances = blindInstances;
     const dummy = new THREE.Object3D();
     for (let i = 0; i < slatCount; i++) {
       dummy.position.set(0, 1.02 + i * 0.062, 0.042);
@@ -581,6 +626,7 @@ export class CatGameScene implements GameSceneAdapter {
     this.buildGirlsWindowCurtains();
     winGroup.add(this.girlsWindowCurtains);
     this.scene.add(winGroup);
+    this.pipCullStaticGroups.push(winGroup);
 
     // 5. Framed Wall Print on Back Wall above Owner
     const photoGroup = new THREE.Group();
@@ -607,6 +653,7 @@ export class CatGameScene implements GameSceneAdapter {
     pArt.position.z = 0.016;
     photoGroup.add(pArt);
     this.scene.add(photoGroup);
+    this.pipCullStaticGroups.push(photoGroup);
 
     // 6. Ultrawide Dual-Pane Monitor on Back Desk (cleanly clear of right bookshelf!)
     const monGroup = new THREE.Group();
@@ -643,6 +690,7 @@ export class CatGameScene implements GameSceneAdapter {
     screen.position.set(0, 0.36, 0.015);
     monGroup.add(screen);
     this.scene.add(monGroup);
+    this.pipCullStaticGroups.push(monGroup);
 
     // 7. Signature Bookshelf Props matching docs/concept/01-opening.png! (aligned cleanly to shifted shelf x=0.88)
     // 7a. Glowing cratered Moon Lamp
@@ -657,6 +705,7 @@ export class CatGameScene implements GameSceneAdapter {
     const moonLamp = new THREE.Mesh(new THREE.SphereGeometry(0.05, 24, 20), this.moonLampMat);
     moonLamp.position.set(0.86, 1.495, -1.88);
     this.scene.add(moonLamp);
+    this.pipCullStaticGroups.push(moonLamp);
 
     // 7b. Ceramic White Lucky Cat (招財貓) on upper shelf
     const luckyGroup = new THREE.Group();
@@ -681,6 +730,7 @@ export class CatGameScene implements GameSceneAdapter {
     lcCollar.position.y = 0.078;
     luckyGroup.add(lcCollar);
     this.scene.add(luckyGroup);
+    this.pipCullStaticGroups.push(luckyGroup);
 
     // 7c. Miniature Taipei 101 collectible on middle shelf (merged into 1 draw call!)
     const mini101Geoms: THREE.BufferGeometry[] = [];
@@ -743,6 +793,7 @@ export class CatGameScene implements GameSceneAdapter {
     ivyInst.instanceMatrix.needsUpdate = true;
     if (ivyInst.instanceColor) ivyInst.instanceColor.needsUpdate = true;
     this.scene.add(ivyInst);
+    this.pipCullStaticGroups.push(ivyInst);
 
     // 8. Girls' Room Exclusive 3D Props (fairy lights, blush desk mat, wainscoting, ceramic bunny, rose vase & scented candle)
     this.buildGirlsRoomProps();
@@ -1091,33 +1142,41 @@ export class CatGameScene implements GameSceneAdapter {
     this.renderer.toneMappingExposure = preset.exposure;
     this.scene.environmentIntensity = preset.envIntensity;
 
-    // Lights
+    // Lights (compensated smoothly when medium/low trims extra accent lights!)
+    const qp = QUALITY_PROFILES[this.qualityTier];
     this.hemiLight.color.set(preset.hemiSky);
     this.hemiLight.groundColor.set(preset.hemiGround);
-    this.hemiLight.intensity = preset.hemiIntensity;
+    this.hemiLight.intensity = preset.hemiIntensity * qp.hemiBoost;
 
     this.sunLight.color.set(preset.sunColor);
-    this.sunLight.intensity = preset.sunIntensity;
+    this.sunLight.intensity = preset.sunIntensity * qp.sunBoost;
     this.sunLight.position.set(preset.sunPos[0], preset.sunPos[1], preset.sunPos[2]);
 
     this.catRimLight.color.set(preset.catRimColor);
     this.catRimLight.intensity = preset.catRimIntensity;
+    this.catRimLight.visible = qp.extraAccentLights;
 
     this.faceFillLight.color.set(preset.faceFillColor);
     this.faceFillLight.intensity = preset.faceFillIntensity;
+    this.faceFillLight.visible = qp.extraAccentLights;
 
     this.lampLight.color.set(preset.lampColor);
     this.lampLight.intensity = preset.lampIntensity;
+    this.lampLight.visible = qp.secondaryLights;
 
     this.monitorGlowLight.color.set(preset.monitorGlowColor);
     this.monitorGlowLight.intensity = preset.monitorGlowIntensity;
+    this.monitorGlowLight.visible = qp.secondaryLights;
 
     this.moonLight.color.set(preset.moonColor);
     this.moonLight.intensity = preset.moonIntensity;
+    this.moonLight.visible = qp.extraAccentLights;
 
     this.baseFairyLightIntensity = preset.fairyLightIntensity;
     this.baseFairyEmissive = preset.fairyEmissive;
     this.fairyLight.intensity = preset.fairyLightIntensity;
+    this.fairyLight.visible = qp.extraAccentLights && isGirls;
+    this.floorCrashLight.visible = qp.extraAccentLights;
 
     // Volumetric god-rays & dust motes
     this.godRayUniforms.forEach((u, idx) => {
@@ -1223,6 +1282,8 @@ export class CatGameScene implements GameSceneAdapter {
         preserveNaturalColors: true,
         palmAxisMinusZ: true,
       });
+      const qp = QUALITY_PROFILES[this.qualityTier];
+      female.setPerformanceMode(!qp.enableClearcoat, qp.shadowsEnabled);
       female.root.position.set(this.ownerBasePos.x, this.ownerBasePos.y - 0.045, this.ownerBasePos.z);
       female.root.rotation.y = Math.PI;
       this.femaleOwner = female;
@@ -1283,6 +1344,7 @@ export class CatGameScene implements GameSceneAdapter {
       const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.2), mat);
       beam.position.set(-0.22 + i * 0.18, 1.38 - i * 0.1, -1.15 + i * 0.36);
       beam.rotation.set(0.12, 0.24, -0.58);
+      this.godRayMeshes.push(beam);
       this.scene.add(beam);
     }
 
@@ -1328,6 +1390,35 @@ export class CatGameScene implements GameSceneAdapter {
     this.scene.add(this.rareAuraRing);
   }
 
+  /** Ultra-cheap soft desk contact shadow shown beneath items when real-time shadow maps are off (Low tier) */
+  private buildItemContactShadow(): void {
+    const s = 64;
+    const c = document.createElement('canvas');
+    c.width = s;
+    c.height = s;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(18, 9, 3, 0.65)');
+    g.addColorStop(0.55, 'rgba(20, 10, 4, 0.28)');
+    g.addColorStop(1, 'rgba(20, 10, 4, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    const tex = new THREE.CanvasTexture(c);
+    this.itemContactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.16, 0.16),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+      })
+    );
+    this.itemContactShadow.rotation.x = -Math.PI / 2;
+    this.itemContactShadow.position.set(ITEM_START_X, TABLE_Y + 0.0014, ITEM_Z);
+    this.itemContactShadow.visible = false;
+    this.scene.add(this.itemContactShadow);
+  }
+
   /** Scene 03 glowing amber dual-chevron warning cue (`<<` beside owner's turning ear, facing camera!) */
   private buildWarningChevrons(): void {
     this.warnChevronMat = new THREE.MeshBasicMaterial({
@@ -1354,54 +1445,201 @@ export class CatGameScene implements GameSceneAdapter {
     this.scene.add(this.warnChevronGroup);
   }
 
-  private resolveInitialQualityTier(): QualityTier {
-    if (typeof window !== 'undefined') {
-      const q = new URLSearchParams(window.location.search).get('quality');
-      if (q === 'high' || q === 'medium' || q === 'low') return q;
-      const saved = window.localStorage.getItem('pawty_quality');
-      if (saved === 'high' || saved === 'medium' || saved === 'low') return saved;
-      const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-      if (isMobile && (window.devicePixelRatio || 1) <= 2) return 'medium';
+  private readExplicitQualityPreference(): QualityTier | null {
+    if (typeof window === 'undefined') return null;
+    const q = new URLSearchParams(window.location.search).get('quality');
+    if (q === 'high' || q === 'medium' || q === 'low') return q;
+    const saved = window.localStorage.getItem('pawty_quality');
+    if (saved === 'high' || saved === 'medium' || saved === 'low') return saved;
+    return null;
+  }
+
+  private detectInitialQualityTier(isMobile: boolean): QualityTier {
+    let rendererName = '';
+    try {
+      const gl = this.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      rendererName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
+    } catch {
+      // ignore masked renderer info
     }
-    return 'high';
+    const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }) : null;
+    return detectRecommendedQualityTier({
+      rendererName,
+      isMobile,
+      hardwareConcurrency: nav?.hardwareConcurrency,
+      deviceMemory: nav?.deviceMemory,
+    });
   }
 
   private applyQualityPixelRatio(): void {
-    const cap = this.qualityTier === 'high' ? 1.75 : this.qualityTier === 'medium' ? 1.35 : 1.0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+    const cap = QUALITY_PROFILES[this.qualityTier].maxDpr;
+    const baseDpr = Math.min(window.devicePixelRatio || 1, cap);
+    const effective = Math.max(0.7, baseDpr * this.dynamicResScale);
+    this.renderer.setPixelRatio(effective);
+  }
+
+  private ensurePostPipeline(): void {
+    const profile = QUALITY_PROFILES[this.qualityTier];
+    if (profile.usePostComposer) {
+      if (!this.post) {
+        const w = Math.max(this.container.clientWidth, 320);
+        const h = Math.max(this.container.clientHeight, 320);
+        this.post = createUE5PostPipeline(
+          this.renderer,
+          this.scene,
+          this.camera,
+          w,
+          h,
+          profile.composerSamples
+        );
+        this.post.resize(w, h, this.renderer.getPixelRatio());
+      }
+      this.post.bloomPass.enabled = profile.bloomStrength > 0;
+      this.post.bloomPass.strength = profile.bloomStrength;
+      this.usePostComposer = true;
+    } else {
+      this.usePostComposer = false;
+      if (this.post) {
+        this.post.dispose();
+        this.post = null;
+      }
+    }
   }
 
   private applyQualitySettings(triggerResize = true): void {
+    const profile = QUALITY_PROFILES[this.qualityTier];
     this.applyQualityPixelRatio();
-    const isLow = this.qualityTier === 'low';
-    this.usePostComposer = !isLow;
-    this.post.bloomPass.enabled = !isLow;
-    this.post.bloomPass.strength = this.qualityTier === 'high' ? 0.24 : 0.14;
-    const shells = this.qualityTier === 'high' ? 3 : this.qualityTier === 'medium' ? 2 : 1;
-    this.cat?.setFurShellCount(shells);
-    if (this.sunLight) {
-      const shadowSize = this.qualityTier === 'high' ? 2048 : 1024;
-      if (this.sunLight.shadow.mapSize.x !== shadowSize) {
-        this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
-        if (this.sunLight.shadow.map) {
-          this.sunLight.shadow.map.dispose();
-          this.sunLight.shadow.map = null;
-        }
+    this.ensurePostPipeline();
+
+    // Fur shells & low-cost PBR shading (disables sheen/clearcoat double-IBL on weak GPUs!)
+    this.cat?.setFurShellCount(profile.furShells);
+    this.cat?.setPerformanceMode(!profile.enableClearcoat, profile.shadowsEnabled);
+    this.maleOwner?.setPerformanceMode(!profile.enableClearcoat, profile.shadowsEnabled);
+    this.femaleOwner?.setPerformanceMode(!profile.enableClearcoat, profile.shadowsEnabled);
+
+    if (this.walnutMat) {
+      this.walnutMat.clearcoat = profile.enableClearcoat ? 0.44 : 0;
+    }
+    if (this.photoArtMat) {
+      this.photoArtMat.clearcoat = profile.enableClearcoat ? 0.85 : 0;
+    }
+
+    // Texture anisotropy cap
+    const maxAniso = Math.min(profile.maxAnisotropy, this.renderer.capabilities.getMaxAnisotropy());
+    for (const tex of this.walnutTextures) {
+      if (tex.anisotropy !== maxAniso) {
+        tex.anisotropy = maxAniso;
+        tex.needsUpdate = true;
       }
     }
+    if (this.woodFloorTex && this.woodFloorTex.anisotropy !== maxAniso) {
+      this.woodFloorTex.anisotropy = maxAniso;
+      this.woodFloorTex.needsUpdate = true;
+    }
+
+    // Volumetric god rays, dust motes & high-poly decorative shelf clutter (books_set = 40k tris!)
+    for (const beam of this.godRayMeshes) {
+      beam.visible = profile.godRaysVisible;
+    }
+    if (this.dustMotes) {
+      this.dustMotes.visible = profile.dustMotesVisible;
+    }
+    for (const prop of this.optionalDecorProps) {
+      prop.visible = profile.tier !== 'low';
+    }
+
+    // Real-time shadows: High = 1024 every frame, Medium = 512 every 2nd frame (no blind casters), Low = OFF + contact shadow
+    this.renderer.shadowMap.enabled = profile.shadowsEnabled;
+    this.renderer.shadowMap.autoUpdate = profile.shadowsEnabled && profile.shadowUpdateInterval <= 1;
+    if (this.sunLight) {
+      this.sunLight.castShadow = profile.shadowsEnabled;
+      if (profile.shadowsEnabled && profile.shadowMapSize > 0) {
+        if (this.sunLight.shadow.mapSize.x !== profile.shadowMapSize) {
+          this.sunLight.shadow.mapSize.set(profile.shadowMapSize, profile.shadowMapSize);
+          if (this.sunLight.shadow.map) {
+            this.sunLight.shadow.map.dispose();
+            this.sunLight.shadow.map = null;
+          }
+        }
+        this.renderer.shadowMap.needsUpdate = true;
+      } else if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+    }
+    const castEnvShadows = profile.shadowsEnabled && profile.tier === 'high';
+    if (this.blindInstances) this.blindInstances.castShadow = castEnvShadows;
+    if (this.mullionsMesh) this.mullionsMesh.castShadow = castEnvShadows;
+    if (this.fgDeskTopMesh) this.fgDeskTopMesh.castShadow = castEnvShadows;
+    if (this.currentItemMesh) {
+      this.currentItemMesh.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.castShadow = profile.shadowsEnabled;
+      });
+    }
+    if (this.itemContactShadow) {
+      this.itemContactShadow.visible = !profile.shadowsEnabled && Boolean(this.currentItemMesh);
+    }
+
+    // Sync lights + brightness compensation for active room/time
+    if (this.hemiLight && this.sunLight) {
+      const preset = getLightingPreset(this.currentRoom, this.currentTime);
+      this.hemiLight.intensity = preset.hemiIntensity * profile.hemiBoost;
+      this.sunLight.intensity = preset.sunIntensity * profile.sunBoost;
+      this.catRimLight.visible = profile.extraAccentLights;
+      this.faceFillLight.visible = profile.extraAccentLights;
+      this.moonLight.visible = profile.extraAccentLights;
+      this.fairyLight.visible = profile.extraAccentLights && this.currentRoom === 'girls';
+      this.floorCrashLight.visible = profile.extraAccentLights;
+      this.lampLight.visible = profile.secondaryLights;
+      this.monitorGlowLight.visible = profile.secondaryLights;
+    }
+
+    // Floor shatter & Rapier physics budget
+    if (this.shatterSystem) {
+      this.shatterSystem.setPerformanceProfile({
+        maxPersistentPieces: profile.maxPersistentShards,
+        shardScale: profile.shardScale,
+        allowImpactLight: profile.extraAccentLights,
+      });
+      if (profile.enableRapier) {
+        this.shatterSystem.initLazy(TABLE_Y, DESK_RIGHT_EDGE);
+      }
+    }
+
+    // If user upgrades from Low -> Medium/High, lazily fetch heavy photogrammetry items
+    if (profile.loadHeavyItemGltfs && this.assetsReady && !this.heavyItemsLoaded && !this.heavyItemsLoading) {
+      void this.loadHeavyItemModels();
+    }
+
+    if (!profile.enableFloorPip) {
+      const frameEl = document.getElementById('crash-pip-frame');
+      if (frameEl) frameEl.classList.remove('visible', 'is-impact', 'tier-gold', 'tier-electric');
+    }
+
     if (triggerResize) this.handleResize();
   }
 
-  setQualityTier(tier: QualityTier): void {
+  setQualityTier(tier: QualityTier, userInitiated = true): void {
     this.qualityTier = tier;
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem('pawty_quality', tier);
+    this.dynamicResScale = 1.0;
+    this.lowFpsStrikes = 0;
+    if (userInitiated) {
+      this.qualityLocked = true;
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('pawty_quality', tier);
+      }
     }
     this.applyQualitySettings(true);
+    this.onQualityChangeCb?.(tier, !userInitiated);
   }
 
   getQualityTier(): QualityTier {
     return this.qualityTier;
+  }
+
+  onQualityChange(cb: (tier: QualityTier, auto: boolean) => void): void {
+    this.onQualityChangeCb = cb;
   }
 
   /**
@@ -1467,57 +1705,23 @@ export class CatGameScene implements GameSceneAdapter {
     try {
       await this.loader.init();
 
-      const [
-        envMap,
-        catGltf,
-        ownerGltf,
-        chairGltf,
-        shelfGltf,
-        plantGltf,
-        eraserGltf,
-        lampGltf,
-        cameraGltf,
-        booksGltf,
-        vaseGltf,
-        succulentGltf,
-        laptopGltf,
-      ] = await Promise.all([
+      // Stage 1 (Core): HDRI + Cat + Owner + Chair + Bookshelf + Eraser so the scene renders fast!
+      const [envMap, catGltf, ownerGltf, chairGltf, shelfGltf, eraserGltf] = await Promise.all([
         this.loader.loadHDRI('/assets/hdri/pine_attic_1k.hdr', this.renderer),
         this.loader.loadGLB('/assets/models/cat_shorthair_opt.glb'),
         this.loader.loadGLB('/assets/models/owner_olive.glb'),
         this.loader.loadGLB('/assets/models/office_chair_dark.glb'),
         this.loader.loadGLB('/assets/models/bookshelf_teal.glb'),
-        this.loader.loadGLB('/assets/models/houseplant_opt.glb'),
         this.loader.loadGLB('/assets/models/eraser_pink.glb'),
-        this.loader.loadGLB('/assets/models/desk_lamp.glb'),
-        this.loader.loadGLB('/assets/models/vintage_camera.glb'),
-        this.loader.loadGLB('/assets/models/books_set.glb'),
-        this.loader.loadGLB('/assets/models/antique_ceramic_vase_01/antique_ceramic_vase_01_1k.gltf'),
-        this.loader.loadGLB('/assets/models/potted_plant_02/potted_plant_02_1k.gltf'),
-        this.loader.loadGLB('/assets/models/classic_laptop/classic_laptop_1k.gltf'),
       ]);
 
       if (this.disposed) return;
 
       this.scene.environment = envMap;
       this.scene.environmentIntensity = 0.62;
-
-      // Preload real photogrammetry item templates scaled cleanly to real-world desktop meters!
       this.preloadedItems.eraser = normalizeModelToHeight(eraserGltf.scene, 0.02);
-      this.preloadedItems.vase = normalizeModelToHeight(vaseGltf.scene, 0.195);
-      this.preloadedItems.succulent = normalizeModelToHeight(succulentGltf.scene, 0.145);
-      this.preloadedItems.laptop = normalizeModelToHeight(laptopGltf.scene, 0.165);
-
-      // Enhance real porcelain vase glaze clearcoat
-      this.preloadedItems.vase.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
-          o.material.roughness = 0.14;
-          o.material.envMapIntensity = 1.25;
-        }
-      });
 
       // 1. Hero GPU-Skinned Super-Fluffy Tabby Cat on Foreground-Left Dark Walnut Desk
-      // rotation.y = 1.50 rad shows her cute 3/4 face, gleaming golden eye, teal collar & white chest cleanly!
       this.cat = new RealisticCatController(catGltf);
       this.cat.root.position.copy(this.catBasePos);
       this.cat.root.rotation.y = 1.5;
@@ -1554,21 +1758,37 @@ export class CatGameScene implements GameSceneAdapter {
       this.shelfGroup = shelf;
       this.scene.add(shelf);
 
-      // 5. Poly Haven Vintage SLR Camera + Hardcover Books resting flush ON TOP of bookshelf planks (zero floating/clipping!)
+      // Apply room theme & quality tier immediately so core actors look right right away
+      this.setRoomTheme(this.currentRoom, this.currentTime);
+      this.applyQualitySettings(false);
+      this.assetsReady = true;
+
+      // Stage 2 (Background study props): load without stalling first frame!
+      const [plantGltf, lampGltf, cameraGltf, booksGltf] = await Promise.all([
+        this.loader.loadGLB('/assets/models/houseplant_opt.glb'),
+        this.loader.loadGLB('/assets/models/desk_lamp.glb'),
+        this.loader.loadGLB('/assets/models/vintage_camera.glb'),
+        this.loader.loadGLB('/assets/models/books_set.glb'),
+      ]);
+      if (this.disposed) return;
+
       const cameraProp = normalizeModelToHeight(cameraGltf.scene, 0.11);
       cameraProp.position.set(0.76, 0.972, -1.94);
       cameraProp.rotation.y = -0.24;
       this.optimizeStaticGlbByMaterial(cameraProp);
       disableShadowCast(cameraProp);
       this.scene.add(cameraProp);
+      this.pipCullStaticGroups.push(cameraProp);
+      this.optionalDecorProps.push(cameraProp);
 
       const booksProp = normalizeModelToHeight(booksGltf.scene, 0.2);
       booksProp.position.set(0.68, 1.452, -1.96);
       this.optimizeStaticGlbByMaterial(booksProp);
       disableShadowCast(booksProp);
       this.scene.add(booksProp);
+      this.pipCullStaticGroups.push(booksProp);
+      this.optionalDecorProps.push(booksProp);
 
-      // 6. Poly Haven Architect Desk Lamp on Left Side of Back Desk
       const lamp = normalizeModelToHeight(lampGltf.scene, 0.56);
       lamp.position.set(-0.42, TABLE_Y, -1.55);
       lamp.rotation.y = 0.78;
@@ -1578,46 +1798,80 @@ export class CatGameScene implements GameSceneAdapter {
       this.lampGroup = lamp;
       this.scene.add(lamp);
 
-      // 7. Potted Houseplant near Left Window Sill
       const plant = normalizeModelToHeight(plantGltf.scene, 0.62);
       plant.position.set(-0.5, TABLE_Y - 0.04, -1.32);
       this.optimizeStaticGlbByMaterial(plant);
       disableShadowCast(plant);
       this.scene.add(plant);
+      this.pipCullStaticGroups.push(plant);
 
-      // Re-apply active room theme & quality tier so loaded GLBs immediately match!
       this.setRoomTheme(this.currentRoom, this.currentTime);
       this.applyQualitySettings(false);
 
-      // Force current/next items to upgrade to real GLB/GLTF meshes if currently showing fallback
-      this.assetsReady = true;
-      const cur = this.currentItemId;
-      const nxt = this.nextItemId;
-      this.currentItemId = '';
-      this.nextItemId = '';
-      if (cur && nxt) this.syncItems(cur, nxt);
+      // Stage 3 (Heavy 1K photogrammetry desktop items): skip on Low tier to save ~3.5MB VRAM & 1K maps!
+      if (QUALITY_PROFILES[this.qualityTier].loadHeavyItemGltfs) {
+        void this.loadHeavyItemModels();
+      }
     } catch (err) {
       console.error('[CatGameScene] Asset loading failed:', err);
     }
   }
 
+  private async loadHeavyItemModels(): Promise<void> {
+    if (this.heavyItemsLoaded || this.heavyItemsLoading || this.disposed) return;
+    this.heavyItemsLoading = true;
+    try {
+      const [vaseGltf, succulentGltf, laptopGltf] = await Promise.all([
+        this.loader.loadGLB('/assets/models/antique_ceramic_vase_01/antique_ceramic_vase_01_1k.gltf'),
+        this.loader.loadGLB('/assets/models/potted_plant_02/potted_plant_02_1k.gltf'),
+        this.loader.loadGLB('/assets/models/classic_laptop/classic_laptop_1k.gltf'),
+      ]);
+      if (this.disposed) return;
+
+      this.preloadedItems.vase = normalizeModelToHeight(vaseGltf.scene, 0.195);
+      this.preloadedItems.succulent = normalizeModelToHeight(succulentGltf.scene, 0.145);
+      this.preloadedItems.laptop = normalizeModelToHeight(laptopGltf.scene, 0.165);
+
+      this.preloadedItems.vase.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) {
+          o.material.roughness = 0.14;
+          o.material.envMapIntensity = 1.25;
+        }
+      });
+
+      this.heavyItemsLoaded = true;
+      const cur = this.currentItemId;
+      const nxt = this.nextItemId;
+      if (cur === 'vase' || cur === 'succulent' || cur === 'laptop') this.currentItemId = '';
+      if (nxt === 'vase' || nxt === 'succulent' || nxt === 'laptop') this.nextItemId = '';
+      if (cur && nxt) this.syncItems(cur, nxt);
+    } catch (err) {
+      console.error('[CatGameScene] Optional photogrammetry items failed:', err);
+    } finally {
+      this.heavyItemsLoading = false;
+    }
+  }
+
   private syncItems(currentId: string, nextId: string): void {
+    const profile = QUALITY_PROFILES[this.qualityTier];
+    const itemsMap = profile.loadHeavyItemGltfs ? this.preloadedItems : { eraser: this.preloadedItems.eraser };
+
     if (this.currentItemId !== currentId || !this.currentItemMesh) {
       if (this.currentItemMesh) this.scene.remove(this.currentItemMesh);
       this.currentItemId = currentId;
-      this.currentItemMesh = createCatItemMesh(currentId, this.preloadedItems);
+      this.currentItemMesh = createCatItemMesh(currentId, itemsMap, profile.shadowsEnabled);
       this.currentItemMesh.position.set(ITEM_START_X, TABLE_Y + 0.09, ITEM_Z);
       this.currentItemDropAnim = 0.01;
       this.scene.add(this.currentItemMesh);
+      if (this.itemContactShadow) {
+        this.itemContactShadow.visible = !profile.shadowsEnabled;
+      }
     }
 
     if (this.nextItemId !== nextId || !this.nextItemMesh) {
       if (this.nextItemMesh) this.scene.remove(this.nextItemMesh);
       this.nextItemId = nextId;
-      this.nextItemMesh = createCatItemMesh(nextId, this.preloadedItems);
-      this.nextItemMesh.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.castShadow = false;
-      });
+      this.nextItemMesh = createCatItemMesh(nextId, itemsMap, false);
       this.nextItemMesh.scale.setScalar(0.52);
       this.nextItemMesh.position.set(0.035, TABLE_Y, -0.145);
       this.nextItemMesh.rotation.y = 0.42;
@@ -1663,26 +1917,15 @@ export class CatGameScene implements GameSceneAdapter {
   }
 
   private spawnCoffeeSplash(origin: THREE.Vector3): void {
-    // Dynamic golden-backlit espresso splash fan arcing cleanly out of the tipping mug (02-push-cup.png!)
-    const espressoMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3b1a07,
-      roughness: 0.04,
-      metalness: 0.02,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
-    });
-    const amberBacklitMat = new THREE.MeshPhysicalMaterial({
-      color: 0xb85d19,
-      emissive: 0x5c2604,
-      emissiveIntensity: 0.35,
-      roughness: 0.06,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.04,
-    });
-    for (let i = 0; i < 30; i++) {
+    // Dynamic golden-backlit espresso splash fan arcing cleanly out of the tipping mug (cached materials!)
+    const dropCount = Math.max(12, Math.round(28 * QUALITY_PROFILES[this.qualityTier].shardScale));
+    for (let i = 0; i < dropCount; i++) {
       const isAmber = i % 3 === 0;
-      const drop = new THREE.Mesh(this.dropletGeom, isAmber ? amberBacklitMat : espressoMat);
-      const fanAngle = (i / 30) * Math.PI * 0.72 - 0.15;
+      const drop = new THREE.Mesh(
+        this.dropletGeom,
+        isAmber ? this.amberBacklitMat : this.espressoMat
+      );
+      const fanAngle = (i / dropCount) * Math.PI * 0.72 - 0.15;
       const speed = 0.48 + Math.random() * 0.78;
       drop.position.set(
         origin.x + Math.cos(fanAngle) * 0.022,
@@ -1707,6 +1950,7 @@ export class CatGameScene implements GameSceneAdapter {
         life: 0,
         maxLife: 0.58 + Math.random() * 0.35,
         gravity: 2.5,
+        sharedMaterial: true,
       });
     }
   }
@@ -1747,7 +1991,7 @@ export class CatGameScene implements GameSceneAdapter {
 
   captureSnapshotDataUrl(): string | null {
     try {
-      if (this.usePostComposer) {
+      if (this.usePostComposer && this.post) {
         this.post.composer.render();
       } else {
         this.renderer.render(this.scene, this.camera);
@@ -1945,7 +2189,14 @@ export class CatGameScene implements GameSceneAdapter {
     this.animateCameraAndPost(dt, snapshot);
 
     this.renderer.info.reset();
-    if (this.usePostComposer) {
+    const activeProfile = QUALITY_PROFILES[this.qualityTier];
+    if (activeProfile.shadowsEnabled && activeProfile.shadowUpdateInterval > 1) {
+      this.shadowFrameCounter = (this.shadowFrameCounter + 1) % activeProfile.shadowUpdateInterval;
+      if (this.shadowFrameCounter === 0) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    if (this.usePostComposer && this.post) {
       this.post.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -1954,11 +2205,11 @@ export class CatGameScene implements GameSceneAdapter {
     this.lastDrawCalls = this.renderer.info.render.calls;
     this.lastTriangles = this.renderer.info.render.triangles;
 
-    // Live FPS & WebGL2 telemetry + automatic dynamic quality guard
+    // Live FPS & WebGL2 telemetry + automatic adaptive quality governor for weak GPUs!
     this.fpsFrames += 1;
     this.currentFrameMs = this.currentFrameMs * 0.85 + dt * 1000 * 0.15;
     const now = performance.now();
-    if (now - this.fpsLastTs >= 500) {
+    if (now - this.fpsLastTs >= 800) {
       const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastTs));
       const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
       const metrics: SceneMetrics = {
@@ -1976,10 +2227,25 @@ export class CatGameScene implements GameSceneAdapter {
       (window as unknown as { __GAME_FPS__?: number }).__GAME_FPS__ = fps;
       (window as unknown as { __SCENE_METRICS__?: SceneMetrics }).__SCENE_METRICS__ = metrics;
 
-      if (this.usePostComposer && fps > 0 && fps < 22) {
+      // Adaptive performance guard (after 2.5s warmup, only while tab is visible)
+      const warmedUp = this.assetsReady && now - this.bootTs > 2500;
+      const tabVisible = typeof document === 'undefined' || !document.hidden;
+      if (warmedUp && tabVisible && fps > 0 && fps < 28) {
         this.lowFpsStrikes += 1;
-        if (this.lowFpsStrikes >= 3) {
-          this.usePostComposer = false;
+        if (this.lowFpsStrikes >= 2) {
+          this.lowFpsStrikes = 0;
+          const lower = !this.qualityLocked ? stepDownQualityTier(this.qualityTier) : null;
+          if (lower) {
+            this.setQualityTier(lower, false);
+          } else if (this.usePostComposer && this.post) {
+            this.usePostComposer = false;
+            this.post.dispose();
+            this.post = null;
+          } else if (this.dynamicResScale > 0.74 && fps < 24) {
+            this.dynamicResScale = this.dynamicResScale > 0.88 ? 0.85 : 0.72;
+            this.applyQualityPixelRatio();
+            this.handleResize();
+          }
         }
       } else {
         this.lowFpsStrikes = 0;
@@ -2182,13 +2448,14 @@ export class CatGameScene implements GameSceneAdapter {
       }
 
       // Update owner bones AFTER root position/rotation are updated so 2-bone IK has zero 1-frame lag!
+      this.catOriginTmp.copy(this.cat ? this.cat.root.position : this.catBasePos);
       owner.update(dt, snap, {
         active: petActive,
         approach,
         style: this.pettingStyle,
         intensity: this.petIntensity,
         phase: this.petPhase,
-        catWorldPos: this.cat ? this.cat.root.position.clone() : this.catBasePos.clone(),
+        catWorldPos: this.catOriginTmp,
       });
     }
   }
@@ -2211,6 +2478,16 @@ export class CatGameScene implements GameSceneAdapter {
     const dropY = (1 - t) * 0.085;
     const microLift = this.itemRockImpulse * 0.004;
     this.currentItemMesh.position.set(x, TABLE_Y + dropY + microLift, ITEM_Z);
+
+    if (this.itemContactShadow) {
+      const showContact = !QUALITY_PROFILES[this.qualityTier].shadowsEnabled;
+      this.itemContactShadow.visible = showContact;
+      if (showContact) {
+        this.itemContactShadow.position.set(x, TABLE_Y + 0.0014, ITEM_Z);
+        const s = 0.78 + t * 0.22;
+        this.itemContactShadow.scale.setScalar(s);
+      }
+    }
 
     // Dramatic teetering tilt over the right walnut edge + crisp contact impulse rock away from paw!
     const teeterStart = 0.54;
@@ -2282,6 +2559,7 @@ export class CatGameScene implements GameSceneAdapter {
     if (!frameEl || !viewEl) return;
 
     const showPip =
+      QUALITY_PROFILES[this.qualityTier].enableFloorPip &&
       snap.status === 'playing' &&
       (this.time < this.pipActiveUntil || this.shatterSystem.hasActiveDrops());
 
@@ -2336,9 +2614,26 @@ export class CatGameScene implements GameSceneAdapter {
       this.pipFocusCurrent.z
     );
 
-    // Hide warning chevrons in floor camera so they never photobomb the PiP
-    const prevWarnVis = this.warnChevronGroup.visible;
-    this.warnChevronGroup.visible = false;
+    // Cull all off-camera / background heavy meshes during the PiP floor pass (cuts PiP draw calls by ~70%!)
+    const hiddenForPip: Array<{ obj: THREE.Object3D; prev: boolean }> = [];
+    const hideIfVisible = (obj: THREE.Object3D | null | undefined) => {
+      if (obj && obj.visible) {
+        hiddenForPip.push({ obj, prev: true });
+        obj.visible = false;
+      }
+    };
+    hideIfVisible(this.warnChevronGroup);
+    hideIfVisible(this.cat?.root);
+    hideIfVisible(this.maleOwner?.root);
+    hideIfVisible(this.femaleOwner?.root);
+    hideIfVisible(this.chairGroup);
+    hideIfVisible(this.shelfGroup);
+    hideIfVisible(this.lampGroup);
+    hideIfVisible(this.girlsRoomProps);
+    hideIfVisible(this.studioShelfProps);
+    hideIfVisible(this.dustMotes);
+    for (const beam of this.godRayMeshes) hideIfVisible(beam);
+    for (const grp of this.pipCullStaticGroups) hideIfVisible(grp);
 
     const prevAutoClear = this.renderer.autoClear;
     const prevShadowAuto = this.renderer.shadowMap.autoUpdate;
@@ -2353,7 +2648,10 @@ export class CatGameScene implements GameSceneAdapter {
     this.renderer.setViewport(0, 0, canvasRect.width, canvasRect.height);
     this.renderer.shadowMap.autoUpdate = prevShadowAuto;
     this.renderer.autoClear = prevAutoClear;
-    this.warnChevronGroup.visible = prevWarnVis;
+
+    for (const entry of hiddenForPip) {
+      entry.obj.visible = entry.prev;
+    }
   }
 
   private animateCameraAndPost(dt: number, snap: EngineSnapshot): void {
@@ -2368,7 +2666,7 @@ export class CatGameScene implements GameSceneAdapter {
     this.dangerLight.intensity = this.dangerBlend * 1.45 + this.warnBlend * 0.55;
     this.dangerLight.color.setHex(this.dangerBlend > 0.3 ? 0xff3b30 : 0xffa833);
 
-    this.post.updateUniforms(this.time, this.warnBlend, this.dangerBlend);
+    this.post?.updateUniforms(this.time, this.warnBlend, this.dangerBlend);
 
     // Subtle organic handheld camera breathing + dramatic close-up swoop for petting punishment!
     const breathX = Math.sin(this.time * 0.7) * 0.0025;
@@ -2418,8 +2716,10 @@ export class CatGameScene implements GameSceneAdapter {
       this.camInitialized = true;
     } else {
       const camLerp = Math.min(1, dt * (isCaught ? 7.5 : 10));
-      this.camPosCurrent.lerp(new THREE.Vector3(desiredPosX, desiredPosY, desiredPosZ), camLerp);
-      this.camTargetCurrent.lerp(new THREE.Vector3(desiredTgtX, desiredTgtY, desiredTgtZ), camLerp);
+      this.camDesiredPosTmp.set(desiredPosX, desiredPosY, desiredPosZ);
+      this.camDesiredTgtTmp.set(desiredTgtX, desiredTgtY, desiredTgtZ);
+      this.camPosCurrent.lerp(this.camDesiredPosTmp, camLerp);
+      this.camTargetCurrent.lerp(this.camDesiredTgtTmp, camLerp);
     }
 
     let shakeX = 0;
@@ -2489,7 +2789,7 @@ export class CatGameScene implements GameSceneAdapter {
     const height = Math.max(this.container.clientHeight, 320);
     this.updateCameraForViewport(width, height);
     this.renderer.setSize(width, height);
-    this.post.resize(width, height, this.renderer.getPixelRatio());
+    this.post?.resize(width, height, this.renderer.getPixelRatio());
   }
 
   dispose(): void {
@@ -2498,14 +2798,23 @@ export class CatGameScene implements GameSceneAdapter {
     this.clearFallingFX();
     this.shatterSystem?.dispose();
     this.dropletGeom.dispose();
+    this.espressoMat.dispose();
+    this.amberBacklitMat.dispose();
     this.furTuftGeom.dispose();
     for (const m of this.furTuftMats) m.dispose();
     this.heart3DGeom.dispose();
     this.heart3DMat.dispose();
     this.angerArcGeom.dispose();
     this.anger3DMat.dispose();
+    if (this.itemContactShadow) {
+      this.itemContactShadow.geometry.dispose();
+      const mat = this.itemContactShadow.material as THREE.MeshBasicMaterial;
+      mat.map?.dispose();
+      mat.dispose();
+    }
     this.loader.dispose();
-    this.post.dispose();
+    this.post?.dispose();
+    this.post = null;
     this.renderer.dispose();
     void this.assetsReady;
   }

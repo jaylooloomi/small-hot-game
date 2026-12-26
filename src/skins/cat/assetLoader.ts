@@ -107,6 +107,18 @@ export function normalizeModelToHeight(
     if (obj instanceof THREE.Mesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
+      // Strip KHR_materials_transmission (e.g. tiny glass lens on vintage_camera.glb) so Three.js NEVER
+      // triggers a hidden second full-scene transmission render pass + mipmap chain every frame!
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (m instanceof THREE.MeshPhysicalMaterial && m.transmission > 0) {
+          m.transmission = 0;
+          m.transparent = true;
+          m.opacity = 0.42;
+          m.roughness = Math.min(m.roughness, 0.12);
+          m.needsUpdate = true;
+        }
+      }
     }
   });
   wrapper.add(root);

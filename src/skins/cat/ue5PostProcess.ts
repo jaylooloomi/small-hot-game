@@ -94,12 +94,16 @@ export function createUE5PostPipeline(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   width: number,
-  height: number
+  height: number,
+  requestedSamples = 2
 ): UE5PostPipeline {
-  // Hardware MSAA 4x + HalfFloat HDR target (10x faster than GTAOPass + SMAAPass!)
+  // Respect hardware maxSamples & cap at 2x MSAA so mid-range GPUs keep crisp anti-aliasing at half the fillrate cost!
+  const maxSamples = renderer.capabilities.isWebGL2
+    ? Math.min(requestedSamples, renderer.capabilities.maxSamples || 0)
+    : 0;
   const rt = new THREE.WebGLRenderTarget(width, height, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: maxSamples,
   });
   const composer = new EffectComposer(renderer, rt);
 
@@ -107,9 +111,9 @@ export function createUE5PostPipeline(
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(Math.round(width * 0.5), Math.round(height * 0.5)),
-    0.24,
-    0.52,
-    0.9
+    0.22,
+    0.5,
+    0.92
   );
   composer.addPass(bloomPass);
 

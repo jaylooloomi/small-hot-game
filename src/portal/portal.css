@@ -57,7 +57,7 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: linear-gradient(var(--sky-top), var(--sky-mid) 52%, var(--sky-deep));
+  background: linear-gradient(180deg, #2d6658 0%, #24564a 48%, #1d473d 100%);
   color: var(--ink-cream);
 }
 
@@ -67,7 +67,7 @@ button:focus-visible {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 36px 24px 0;
+  padding: 40px 24px 0;
 }
 
 .hero-top-row {
@@ -77,87 +77,25 @@ button:focus-visible {
   gap: 16px;
 }
 
+.hero-copy {
+  max-width: 520px;
+}
+
 .site-title {
   margin: 0;
-  font-size: clamp(38px, 6vw, 62px);
+  font-size: clamp(38px, 5.2vw, 58px);
   font-weight: 900;
-  line-height: 1.15;
-  letter-spacing: 0.01em;
+  line-height: 1.16;
+  letter-spacing: 0.015em;
   color: var(--ink-cream);
 }
 
 .site-bio {
-  margin: 10px 0 0;
-  font-size: 17.5px;
+  margin: 12px 0 0;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 1.7;
+  line-height: 1.72;
   color: rgba(255, 248, 230, 0.94);
-}
-
-/* Handcrafted cream pill button with custom rounded SVG down-arrow */
-.hero-jump {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  min-height: 44px;
-  padding: 0 18px 0 22px;
-  border-radius: 999px;
-  background: var(--paper-cream);
-  color: var(--ink);
-  border: 2px solid var(--paper-cream);
-  font-family: var(--font-round);
-  font-size: 15.5px;
-  font-weight: 900;
-  text-decoration: none;
-  box-shadow: 0 4px 0 rgba(12, 28, 25, 0.28);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
-}
-
-.hero-jump:hover {
-  background: var(--accent-brick);
-  border-color: var(--accent-brick);
-  color: #ffffff;
-  transform: translateY(1px);
-}
-
-.hero-jump-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(62, 42, 30, 0.12);
-  flex-shrink: 0;
-  transition: background-color 0.15s ease;
-}
-
-.hero-jump:hover .hero-jump-icon {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.hero-jump-icon svg {
-  width: 14px;
-  height: 14px;
-  display: block;
-  animation: jump-bob 1.9s ease-in-out infinite;
-}
-
-@keyframes jump-bob {
-  0%,
-  100% {
-    transform: translateY(-1px);
-  }
-  50% {
-    transform: translateY(2px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-jump-icon svg {
-    animation: none;
-  }
 }
 
 /* Fixed-size language switcher: NEVER resizes or jitters when cycling zh-TW / EN / 日本語 / 한국어 */
@@ -194,36 +132,37 @@ button:focus-visible {
   transform: scale(0.96);
 }
 
-/* Peeking Cat + Wooden Sign: positive top gap guarantees ZERO overlap with CTA button & ZERO ear cropping at any width (390px–2560px)! */
+/* Full-bleed forest backdrop + BIG seamless kumao-style peeking orange cat & wooden sign */
 .hero-art-wrap {
   position: relative;
   z-index: 2;
   width: 100%;
-  margin-top: 8px;
+  margin-top: -124px;
   margin-bottom: -1px;
   line-height: 0;
   pointer-events: none;
 }
 
-.hero-horizon-svg {
+.hero-backdrop-svg {
   position: absolute;
   inset: auto 0 0 0;
   width: 100%;
-  height: 70px;
+  height: 100%;
   display: block;
+  z-index: 1;
 }
 
 .hero-art-svg {
   position: relative;
   z-index: 2;
   display: block;
-  width: min(1160px, 100%);
+  width: min(1320px, 100%);
   height: auto;
   margin: 0 auto;
 }
 
 .cat-eyes {
-  transform-origin: 715px 176px;
+  transform-origin: 788px 242px;
   transform-box: view-box;
   animation: cat-blink 5s infinite;
 }
@@ -647,7 +586,16 @@ button:focus-visible {
 /* ============================================================
    Responsive Breakpoints (matching kumao.app's 860px & 700px)
    ============================================================ */
+@media (max-width: 1060px) {
+  .hero-art-wrap {
+    margin-top: -84px;
+  }
+}
+
 @media (max-width: 960px) {
+  .hero-art-wrap {
+    margin-top: -64px;
+  }
   .game-card,
   .games-list.has-featured-pair .game-card:nth-child(-n + 2) {
     grid-column: span 3;
@@ -667,19 +615,13 @@ button:focus-visible {
   .site-bio {
     font-size: 15.5px;
   }
-  .hero-jump {
-    margin-top: 14px;
-    min-height: 40px;
-    font-size: 14.5px;
-  }
   .hero-art-wrap {
-    margin-top: 8px;
-  }
-  .hero-horizon-svg {
-    height: 36px;
+    margin-top: -6px;
   }
   .hero-art-svg {
-    width: 100%;
+    width: 132%;
+    max-width: none;
+    margin-left: -28%;
     height: auto;
   }
   .games-stage {

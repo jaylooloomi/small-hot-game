@@ -50,6 +50,7 @@ export interface GameSceneAdapter {
   setRoomTheme?(room: 'studio' | 'girls', time: 'day' | 'sunset' | 'night'): void;
   setQualityTier?(tier: QualityTier): void;
   getQualityTier?(): QualityTier;
+  onQualityChange?(cb: (tier: QualityTier, auto: boolean) => void): void;
   dispose(): void;
 }
 

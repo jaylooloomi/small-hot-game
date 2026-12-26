@@ -164,89 +164,92 @@ function maybeRedirectLegacySkinParam(): boolean {
 }
 
 /**
- * Handcrafted flat storybook SVG header:
- * Deep teal apartment study backdrop + Taipei 101 silhouette + crooked wooden "貓咪禁止上桌" sign
- * + big round peeking orange tabby cat (with 5s blink animation) seamlessly merging into the warm cream belly!
+ * Handcrafted kumao.app-inspired storybook hero:
+ * - Full-bleed edge-to-edge layered dusk forest / cozy rooftop silhouettes (never clipped abruptly on 1920px+)
+ * - One continuous sweeping warm-cream cat silhouette rising big & cozy beside the title/bio
+ * - Clean, iconic kawaii orange tabby face (soft tabby crown stripes, big blinking eyes, rosy cheeks, cream muzzle)
+ * - Crooked wooden "貓咪 禁止上桌" sign nestled naturally in the left valley below the bio
  */
 function buildPeekingCatHeroSvg(signLine1: string, signLine2: string): string {
   return `
-    <svg class="hero-horizon-svg" viewBox="0 0 1200 74" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 28 Q600 4 1200 28 L1200 74 L0 74 Z" fill="#f5e6c8"/>
+    <!-- Full-bleed atmospheric layered silhouette spanning 100% viewport width -->
+    <svg class="hero-backdrop-svg" viewBox="0 0 1920 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <!-- Far soft layer: gentle pine silhouettes & distant dusk ridge -->
+      <g fill="#224e46" opacity="0.72">
+        <path d="M0 380 L0 210 L42 125 L84 210 L118 148 L156 218 L208 104 L262 218 L302 152 L346 220 L402 92 L460 220 L512 140 L566 226 L628 112 L686 226 L748 146 L802 224 L868 96 L928 224 L986 150 L1044 226 L1110 108 L1168 226 L1224 148 L1280 222 L1344 98 L1404 222 L1462 146 L1518 220 L1582 104 L1642 220 L1698 144 L1754 218 L1816 112 L1874 218 L1920 142 L1920 380 Z"/>
+      </g>
+      <!-- Mid deeper layer: richer rhythmic pines + subtle Taipei 101 silhouette on left -->
+      <g fill="#193d37">
+        <path d="M-20 380 L38 174 L96 380 Z"/>
+        <path d="M98 380 L166 138 L234 380 Z"/>
+        <path d="M236 380 L294 182 L352 380 Z"/>
+        <path d="M358 380 L428 130 L498 380 Z"/>
+        <path d="M510 380 L578 164 L646 380 Z"/>
+        <path d="M652 380 L718 142 L784 380 Z"/>
+        <path d="M1230 380 L1296 152 L1362 380 Z"/>
+        <path d="M1372 380 L1446 126 L1520 380 Z"/>
+        <path d="M1532 380 L1594 170 L1656 380 Z"/>
+        <path d="M1664 380 L1738 134 L1812 380 Z"/>
+        <path d="M1806 380 L1874 168 L1942 380 Z"/>
+      </g>
+      <!-- Dark forest floor ridge + seamless full-width warm-cream horizon skirt -->
+      <path d="M0 302 Q480 282 960 296 T1920 300 L1920 380 L0 380 Z" fill="#14322d"/>
+      <path d="M0 342 Q960 326 1920 342 L1920 380 L0 380 Z" fill="#f5e6c8"/>
     </svg>
-    <svg class="hero-art-svg" viewBox="0 0 1200 290" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-      <g fill="#173531">
-        <rect x="0" y="130" width="90" height="160"/>
-        <ellipse cx="64" cy="118" rx="36" ry="20" transform="rotate(-24 64 118)"/>
-        <ellipse cx="104" cy="136" rx="34" ry="18" transform="rotate(18 104 136)"/>
-        <rect x="148" y="155" width="76" height="135" rx="4"/>
-        <path d="M254 290 L254 166 L246 154 L256 154 L249 140 L259 140 L252 126 L262 126 L256 112 L268 112 L268 84 L272 84 L272 112 L284 112 L278 126 L288 126 L281 140 L291 140 L284 154 L294 154 L286 166 L286 290 Z"/>
-        <rect x="920" y="118" width="94" height="172" rx="4"/>
-        <rect x="1032" y="92" width="168" height="198" rx="4"/>
-        <circle cx="965" cy="96" r="24"/>
+
+    <!-- Centered hero mascot + crooked wooden sign (never cropped on wide monitors) -->
+    <svg class="hero-art-svg" viewBox="0 0 1280 390" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <!-- Crooked wooden warning sign tucked naturally in the left valley below the bio -->
+      <g class="hero-sign-group" transform="translate(306 198) rotate(-4.5)">
+        <rect x="64" y="82" width="16" height="106" rx="4" fill="#7a4c28"/>
+        <rect x="0" y="0" width="144" height="88" rx="8" fill="#a86d3e"/>
+        <rect x="0" y="0" width="144" height="11" rx="5" fill="#bc804d"/>
+        <circle cx="15" cy="15" r="3" fill="#6b4120"/>
+        <circle cx="129" cy="15" r="3" fill="#6b4120"/>
+        <text x="72" y="39" text-anchor="middle" fill="#3a2213" font-family="'Zen Maru Gothic', 'Noto Sans TC', 'Noto Sans KR', sans-serif" font-size="21" font-weight="900">${signLine1}</text>
+        <text x="72" y="68" text-anchor="middle" fill="#3a2213" font-family="'Zen Maru Gothic', 'Noto Sans TC', 'Noto Sans KR', sans-serif" font-size="21.5" font-weight="900">${signLine2}</text>
       </g>
 
-      <!-- Crooked wooden warning sign positioned cleanly to the right of the left CTA button -->
-      <g transform="translate(362 116) rotate(-5)">
-        <rect x="52" y="72" width="14" height="86" rx="4" fill="#7c4e29"/>
-        <rect x="0" y="0" width="122" height="78" rx="7" fill="#a86d3e"/>
-        <rect x="0" y="0" width="122" height="10" rx="5" fill="#b97d4b"/>
-        <circle cx="14" cy="14" r="3" fill="#6d4322"/>
-        <circle cx="108" cy="14" r="3" fill="#6d4322"/>
-        <text x="61" y="34" text-anchor="middle" fill="#3b2314" font-family="'Zen Maru Gothic', 'Noto Sans TC', 'Noto Sans KR', sans-serif" font-size="18" font-weight="900">${signLine1}</text>
-        <text x="61" y="60" text-anchor="middle" fill="#3b2314" font-family="'Zen Maru Gothic', 'Noto Sans TC', 'Noto Sans KR', sans-serif" font-size="18.5" font-weight="900">${signLine2}</text>
+      <!-- Big plush rounded cat ears rising smoothly from the cream silhouette -->
+      <path d="M598 184 C568 58, 636 16, 718 102 Z" fill="#f5e6c8"/>
+      <path d="M618 162 C600 94, 638 72, 686 116 Z" fill="#f6c7b5" opacity="0.88"/>
+      <path d="M978 184 C1008 58, 940 16, 858 102 Z" fill="#f5e6c8"/>
+      <path d="M958 162 C976 94, 938 72, 890 116 Z" fill="#f6c7b5" opacity="0.88"/>
+
+      <!-- One sweeping, seamless kumao-style hill curve: melts from left/right edges into BIG plump cat head! -->
+      <path d="M0 349 C185 349, 366 346, 466 312 C540 286, 566 232, 600 166 C636 96, 706 72, 788 72 C870 72, 940 96, 976 166 C1010 232, 1036 286, 1110 312 C1176 335, 1228 345, 1280 349 L1280 396 L0 396 Z" fill="#f5e6c8"/>
+
+      <!-- Soft warm ginger tabby crown & 3 rounded forehead stripes (gentle storybook tint, zero harsh borders) -->
+      <path d="M624 148 C658 92, 718 72, 788 72 C858 72, 918 92, 952 148 C902 122, 846 114, 788 114 C730 114, 674 122, 624 148 Z" fill="#f1be78" opacity="0.86"/>
+      <g fill="#e09248" opacity="0.88">
+        <rect x="777" y="72" width="22" height="48" rx="11"/>
+        <rect x="734" y="81" width="18" height="40" rx="9" transform="rotate(-11 743 101)"/>
+        <rect x="824" y="81" width="18" height="40" rx="9" transform="rotate(11 833 101)"/>
       </g>
 
-      <path d="M584 128 C568 42, 622 24, 668 88 Z" fill="#f0b66b"/>
-      <path d="M598 114 C588 66, 616 56, 646 92 Z" fill="#f3a492"/>
-      <path d="M846 128 C862 42, 808 24, 762 88 Z" fill="#f0b66b"/>
-      <path d="M832 114 C842 66, 814 56, 784 92 Z" fill="#f3a492"/>
-
-      <path d="M0 244 C190 232, 390 228, 514 198 C550 104, 624 68, 715 68 C806 68, 880 104, 916 198 C1030 226, 1118 232, 1200 242 L1200 295 L0 295 Z" fill="#f5e6c8"/>
-
-      <g transform="translate(946 184) rotate(14)">
-        <path d="M36 14 C50 14, 50 40, 36 40" fill="none" stroke="#d49218" stroke-width="7.5" stroke-linecap="round"/>
-        <rect x="0" y="6" width="38" height="44" rx="7" fill="#eab035"/>
-        <ellipse cx="19" cy="8" rx="16" ry="4.5" fill="#4b2912"/>
-        <circle cx="48" cy="-4" r="4" fill="#4b2912"/>
-        <circle cx="60" cy="6" r="2.8" fill="#4b2912"/>
-      </g>
-
-      <path d="M564 134 C592 80, 650 68, 715 68 C780 68, 838 80, 866 134 C826 116, 774 110, 715 110 C656 110, 604 116, 564 134 Z" fill="#f0b66b"/>
-      <g fill="#de863c">
-        <rect x="707" y="69" width="16" height="36" rx="8"/>
-        <rect x="676" y="75" width="13" height="30" rx="6.5" transform="rotate(-10 682 90)"/>
-        <rect x="741" y="75" width="13" height="30" rx="6.5" transform="rotate(10 747 90)"/>
-      </g>
-
+      <!-- Big expressive blinking eyes (kumao proportions) -->
       <g class="cat-eyes">
-        <ellipse cx="648" cy="176" rx="13" ry="16" fill="#3e2a1e"/>
-        <circle cx="644" cy="170" r="4.2" fill="#fffaf0"/>
-        <ellipse cx="782" cy="176" rx="13" ry="16" fill="#3e2a1e"/>
-        <circle cx="778" cy="170" r="4.2" fill="#fffaf0"/>
+        <ellipse cx="690" cy="242" rx="17" ry="21" fill="#462d1e"/>
+        <circle cx="685" cy="233" r="5" fill="#fffaf0"/>
+        <ellipse cx="886" cy="242" rx="17" ry="21" fill="#462d1e"/>
+        <circle cx="881" cy="233" r="5" fill="#fffaf0"/>
       </g>
 
-      <ellipse cx="604" cy="202" rx="22" ry="13" fill="#f29f8d" opacity="0.72"/>
-      <ellipse cx="826" cy="202" rx="22" ry="13" fill="#f29f8d" opacity="0.72"/>
+      <!-- Soft rosy cheeks -->
+      <ellipse cx="626" cy="286" rx="34" ry="22" fill="#f29d94" opacity="0.78"/>
+      <ellipse cx="950" cy="286" rx="34" ry="22" fill="#f29d94" opacity="0.78"/>
 
-      <ellipse cx="715" cy="198" rx="46" ry="30" fill="#fff9ed"/>
-      <path d="M706 186 L724 186 L715 196 Z" fill="#e87b7b"/>
-      <path d="M715 196 C715 207, 698 210, 692 202 M715 196 C715 207, 732 210, 738 202" fill="none" stroke="#3e2a1e" stroke-width="4.2" stroke-linecap="round"/>
+      <!-- Pure warm-white oval muzzle + cute button nose & gentle cat smile -->
+      <ellipse cx="788" cy="264" rx="74" ry="50" fill="#fffdf7"/>
+      <ellipse cx="788" cy="246" rx="19" ry="13.5" fill="#4a2f1f"/>
+      <path d="M788 258 C788 273, 766 277, 756 266 M788 258 C788 273, 810 277, 820 266" fill="none" stroke="#4a2f1f" stroke-width="5" stroke-linecap="round"/>
 
-      <g stroke="#b68a62" stroke-width="3.2" stroke-linecap="round">
-        <line x1="576" y1="184" x2="532" y2="176"/>
-        <line x1="574" y1="198" x2="528" y2="202"/>
-        <line x1="854" y1="184" x2="898" y2="176"/>
-        <line x1="856" y1="198" x2="902" y2="202"/>
-      </g>
-
-      <g>
-        <ellipse cx="556" cy="240" rx="34" ry="20" fill="#fffaf0" stroke="#e4cfa9" stroke-width="3"/>
-        <line x1="544" y1="226" x2="544" y2="238" stroke="#d9bc8c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="566" y1="226" x2="566" y2="238" stroke="#d9bc8c" stroke-width="3" stroke-linecap="round"/>
-
-        <ellipse cx="872" cy="238" rx="34" ry="20" fill="#fffaf0" stroke="#e4cfa9" stroke-width="3"/>
-        <line x1="860" y1="224" x2="860" y2="236" stroke="#d9bc8c" stroke-width="3" stroke-linecap="round"/>
-        <line x1="882" y1="224" x2="882" y2="236" stroke="#d9bc8c" stroke-width="3" stroke-linecap="round"/>
+      <!-- Delicate minimal cat whiskers -->
+      <g stroke="#c69c72" stroke-width="3.6" stroke-linecap="round" opacity="0.78">
+        <line x1="600" y1="252" x2="546" y2="244"/>
+        <line x1="598" y1="272" x2="542" y2="276"/>
+        <line x1="976" y1="252" x2="1030" y2="244"/>
+        <line x1="978" y1="272" x2="1034" y2="276"/>
       </g>
     </svg>
   `;
@@ -352,18 +355,9 @@ class StreamPlayboxPortal {
       <header class="site-hero">
         <div class="hero-inner">
           <div class="hero-top-row">
-            <div>
+            <div class="hero-copy">
               <h1 class="site-title">${t.siteTitle}</h1>
               <p class="site-bio">${t.bioLine1}<br/>${t.bioLine2}</p>
-              <a class="hero-jump" href="#games">
-                <span>${t.sectionTitle}</span>
-                <span class="hero-jump-icon" aria-hidden="true">
-                  <svg viewBox="0 0 20 20" fill="none">
-                    <path d="M10 3.5V14.2" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
-                    <path d="M5.2 10.2L10 15.2L14.8 10.2" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                </span>
-              </a>
             </div>
             <button type="button" class="lang-pill" id="portal-lang-btn" aria-label="Switch Language">${LOCALE_LABELS[this.locale]}</button>
           </div>

@@ -417,6 +417,8 @@ export class RealisticCatController {
   public readonly root: THREE.Group;
   private bodyGroup = new THREE.Group();
   private collarGroup = new THREE.Group();
+  private baseMeshes: THREE.Mesh[] = [];
+  private baseMaterials: THREE.MeshPhysicalMaterial[] = [];
   private furShellLayers: THREE.Mesh[][] = [];
   private contactShadow!: THREE.Mesh;
   private contactShadowMat!: THREE.MeshBasicMaterial;
@@ -470,6 +472,7 @@ export class RealisticCatController {
         obj.receiveShadow = true;
         obj.frustumCulled = false;
         baseMeshes.push(obj);
+        this.baseMeshes.push(obj);
 
         const oldMat = obj.material as THREE.MeshStandardMaterial;
         if (oldMat && oldMat.map) {
@@ -486,6 +489,7 @@ export class RealisticCatController {
             sheenColor: new THREE.Color('#ffcb82'),
             envMapIntensity: 0.36,
           });
+          this.baseMaterials.push(baseMat);
 
           // Inject exact same anatomical GPU skinning into the base PBR mesh!
           baseMat.onBeforeCompile = (shader) => {
@@ -641,13 +645,29 @@ export class RealisticCatController {
     this.contactShadowMat.opacity = grounded ? 0.88 : 0;
   }
 
-  /** Dynamically scales volumetric fur shell passes for High (3) / Medium (2) / Low (1) quality tiers */
+  /** Dynamically scales volumetric fur shell passes for High (3) / Medium (1) / Low (0) quality tiers */
   setFurShellCount(count: number): void {
     for (let i = 0; i < this.furShellLayers.length; i++) {
       const visible = i < count;
       for (const mesh of this.furShellLayers[i]) {
         mesh.visible = visible;
       }
+    }
+    // Keep cat's coat bright, warm & golden-orange even when fur shells are off (Low tier)
+    const noShells = count === 0;
+    for (const m of this.baseMaterials) {
+      m.color.set(noShells ? '#ffd399' : '#e8b280');
+      m.envMapIntensity = noShells ? 0.58 : 0.36;
+    }
+  }
+
+  /** Reduces shader BRDF cost & shadow pass overhead on integrated / low-end GPUs */
+  setPerformanceMode(lowCostMaterial: boolean, castShadows: boolean): void {
+    for (const m of this.baseMaterials) {
+      m.sheen = lowCostMaterial ? 0 : 0.65;
+    }
+    for (const mesh of this.baseMeshes) {
+      mesh.castShadow = castShadows;
     }
   }
 

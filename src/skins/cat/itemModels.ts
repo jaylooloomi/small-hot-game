@@ -11,6 +11,7 @@ export interface PreloadedItemModels {
 
 let cachedBump: THREE.CanvasTexture | null = null;
 let cachedScreen: THREE.CanvasTexture | null = null;
+const proceduralTemplateCache = new Map<string, THREE.Group>();
 
 function getBump(): THREE.CanvasTexture {
   if (!cachedBump) cachedBump = createCeramicBumpTexture();
@@ -36,10 +37,10 @@ function pbr(
   });
 }
 
-function enableShadows(group: THREE.Object3D): THREE.Group {
+function enableShadows(group: THREE.Object3D, castShadow = true): THREE.Group {
   group.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
-      obj.castShadow = true;
+      obj.castShadow = castShadow;
       obj.receiveShadow = true;
     }
   });
@@ -131,21 +132,33 @@ export function createRealisticYellowMug(): THREE.Group {
  */
 export function createCatItemMesh(
   itemId: string,
-  preloaded?: PreloadedItemModels
+  preloaded?: PreloadedItemModels,
+  castShadow = true
 ): THREE.Group {
   if (itemId === 'eraser' && preloaded?.eraser) {
-    return enableShadows(preloaded.eraser.clone(true));
+    return enableShadows(preloaded.eraser.clone(true), castShadow);
   }
   if (itemId === 'vase' && preloaded?.vase) {
-    return enableShadows(preloaded.vase.clone(true));
+    return enableShadows(preloaded.vase.clone(true), castShadow);
   }
   if (itemId === 'succulent' && preloaded?.succulent) {
-    return enableShadows(preloaded.succulent.clone(true));
+    return enableShadows(preloaded.succulent.clone(true), castShadow);
   }
   if (itemId === 'laptop' && preloaded?.laptop) {
-    return enableShadows(preloaded.laptop.clone(true));
+    return enableShadows(preloaded.laptop.clone(true), castShadow);
   }
 
+  const cached = proceduralTemplateCache.get(itemId);
+  if (cached) {
+    return enableShadows(cached.clone(true), castShadow);
+  }
+
+  const built = buildProceduralItemMesh(itemId);
+  proceduralTemplateCache.set(itemId, built);
+  return enableShadows(built.clone(true), castShadow);
+}
+
+function buildProceduralItemMesh(itemId: string): THREE.Group {
   const g = new THREE.Group();
 
   switch (itemId) {

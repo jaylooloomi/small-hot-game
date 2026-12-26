@@ -45,7 +45,7 @@ export interface FloorCrashEvent {
   impactPos: THREE.Vector3;
 }
 
-const MAX_PERSISTENT_PIECES = 120;
+const DEFAULT_MAX_PERSISTENT_PIECES = 96;
 const MAX_PERSISTENT_DECALS = 16;
 
 /**
@@ -71,6 +71,10 @@ export class FloorShatterSystem {
   private persistentGroup = new THREE.Group();
   private persistentPieces: THREE.Object3D[] = [];
   private persistentDecals: THREE.Mesh[] = [];
+  private maxPersistentPieces = DEFAULT_MAX_PERSISTENT_PIECES;
+  private shardScale = 1.0;
+  private allowImpactLight = true;
+  private shardMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
   // Shared geometries & cached textures/materials for ultra-low draw calls
   private shardGeom = new THREE.OctahedronGeometry(0.014, 0);
@@ -127,6 +131,61 @@ export class FloorShatterSystem {
     this.impactFlashLight = new THREE.PointLight('#7dd3fc', 0, 1.8, 2.0);
     this.impactFlashLight.position.set(0.45, 0.16, 0.22);
     this.scene.add(this.impactFlashLight);
+  }
+
+  /** Adapts shard budget, persistent floor cap & impact flash light to current GPU quality tier */
+  setPerformanceProfile(opts: {
+    maxPersistentPieces: number;
+    shardScale: number;
+    allowImpactLight: boolean;
+  }): void {
+    this.maxPersistentPieces = Math.max(12, opts.maxPersistentPieces);
+    this.shardScale = THREE.MathUtils.clamp(opts.shardScale, 0.3, 1.0);
+    this.allowImpactLight = opts.allowImpactLight;
+    this.impactFlashLight.visible = opts.allowImpactLight;
+    if (!opts.allowImpactLight) {
+      this.impactFlashIntensity = 0;
+      this.impactFlashLight.intensity = 0;
+    }
+    this.trimPersistentPieces();
+  }
+
+  private trimPersistentPieces(): void {
+    while (this.persistentPieces.length > this.maxPersistentPieces) {
+      const oldest = this.persistentPieces.shift()!;
+      this.persistentGroup.remove(oldest);
+      oldest.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.userData.ownedMat && o.material instanceof THREE.Material) {
+          o.material.dispose();
+        }
+        if (o instanceof THREE.Mesh && o.userData.ownedGeom && o.geometry) {
+          o.geometry.dispose();
+        }
+      });
+    }
+  }
+
+  private getCachedShardMaterial(hex: number, soundKind: SkinItemVisual['soundKind']): THREE.MeshStandardMaterial {
+    const key = `${hex}|${soundKind}`;
+    let mat = this.shardMatCache.get(key);
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({
+        color: hex,
+        roughness:
+          soundKind === 'gold'
+            ? 0.16
+            : soundKind === 'glass'
+              ? 0.1
+              : soundKind === 'ceramic'
+                ? 0.22
+                : 0.44,
+        metalness: soundKind === 'gold' ? 0.9 : soundKind === 'electronics' ? 0.52 : 0.06,
+        transparent: soundKind === 'glass',
+        opacity: soundKind === 'glass' ? 0.82 : 1.0,
+      });
+      this.shardMatCache.set(key, mat);
+    }
+    return mat;
   }
 
   /** Lazily initializes Rapier 3D WASM in the background without delaying initial page render */
@@ -283,18 +342,7 @@ export class FloorShatterSystem {
   private registerPersistentPiece(obj: THREE.Object3D): void {
     this.persistentGroup.add(obj);
     this.persistentPieces.push(obj);
-    while (this.persistentPieces.length > MAX_PERSISTENT_PIECES) {
-      const oldest = this.persistentPieces.shift()!;
-      this.persistentGroup.remove(oldest);
-      oldest.traverse((o) => {
-        if (o instanceof THREE.Mesh && o.userData.ownedMat && o.material instanceof THREE.Material) {
-          o.material.dispose();
-        }
-        if (o instanceof THREE.Mesh && o.userData.ownedGeom && o.geometry) {
-          o.geometry.dispose();
-        }
-      });
-    }
+    this.trimPersistentPieces();
   }
 
   private spawnShockwave(origin: THREE.Vector3, hexColor: number, maxScale = 4.2): void {
@@ -421,15 +469,18 @@ export class FloorShatterSystem {
       this.addPersistentDecal(impactPos, this.inkTex, 0.16, true);
     } else if (spec.id === 'phone' || spec.id === 'laptop') {
       this.spawnCrackedWreckageSlab(impactPos, spec.id);
-      this.spawnSparks(impactPos, spec.id === 'laptop' ? 24 : 16, false);
+      this.spawnSparks(impactPos, Math.max(6, Math.round((spec.id === 'laptop' ? 24 : 16) * this.shardScale)), false);
       this.spawnShockwave(impactPos, 0x38bdf8, spec.id === 'laptop' ? 4.8 : 3.8);
-      this.impactFlashLight.color.setHex(0x60d8ff);
-      this.impactFlashLight.position.set(impactPos.x, 0.16, impactPos.z);
-      this.impactFlashIntensity = spec.id === 'laptop' ? 4.2 : 2.8;
+      if (this.allowImpactLight) {
+        this.impactFlashLight.color.setHex(0x60d8ff);
+        this.impactFlashLight.position.set(impactPos.x, 0.16, impactPos.z);
+        this.impactFlashIntensity = spec.id === 'laptop' ? 4.2 : 2.8;
+      }
 
       // Scatter bouncing laptop keycaps!
       if (spec.id === 'laptop') {
-        for (let k = 0; k < 14; k++) {
+        const keycapCount = Math.max(5, Math.round(14 * this.shardScale));
+        for (let k = 0; k < keycapCount; k++) {
           const key = new THREE.Mesh(this.keycapGeom, this.darkKeyMat);
           key.position.set(impactPos.x, 0.035, impactPos.z);
           this.scene.add(key);
@@ -449,52 +500,40 @@ export class FloorShatterSystem {
         }
       }
     } else if (spec.id === 'glasses') {
-      this.spawnSparks(impactPos, 10, false);
+      this.spawnSparks(impactPos, Math.max(5, Math.round(10 * this.shardScale)), false);
       this.spawnShockwave(impactPos, 0xd9f4ff, 2.8);
     } else if (spec.id === 'figure') {
-      this.spawnSparks(impactPos, 28, true);
+      this.spawnSparks(impactPos, Math.max(10, Math.round(28 * this.shardScale)), true);
       this.spawnShockwave(impactPos, 0xffd700, 5.4);
-      this.impactFlashLight.color.setHex(0xffd452);
-      this.impactFlashLight.position.set(impactPos.x, 0.18, impactPos.z);
-      this.impactFlashIntensity = 5.0;
+      if (this.allowImpactLight) {
+        this.impactFlashLight.color.setHex(0xffd452);
+        this.impactFlashLight.position.set(impactPos.x, 0.18, impactPos.z);
+        this.impactFlashIntensity = 5.0;
+      }
     } else {
       this.spawnShockwave(impactPos, 0xffe4b5, 2.0);
     }
 
-    // 2. Bouncing 3D material shards that settle persistently on the floor!
-    const shardCount =
+    // 2. Bouncing 3D material shards that settle persistently on the floor (cached lightweight PBR materials!)
+    const baseShardCount =
       spec.tier === 'jackpot'
-        ? 26
+        ? 24
         : spec.tier === 'rare'
-          ? 20
+          ? 18
           : spec.soundKind === 'ceramic' || spec.soundKind === 'glass'
-            ? 20
+            ? 18
             : 12;
+    const shardCount = Math.max(5, Math.round(baseShardCount * this.shardScale));
+    const persistLimit = Math.max(3, Math.round(10 * this.shardScale));
 
-    const sharedMats = spec.shardColors.map(
-      (hex) =>
-        new THREE.MeshPhysicalMaterial({
-          color: hex,
-          roughness:
-            spec.soundKind === 'gold'
-              ? 0.14
-              : spec.soundKind === 'glass'
-                ? 0.08
-                : spec.soundKind === 'ceramic'
-                  ? 0.2
-                  : 0.42,
-          metalness: spec.soundKind === 'gold' ? 0.92 : spec.soundKind === 'electronics' ? 0.55 : 0.06,
-          clearcoat: spec.soundKind === 'ceramic' || spec.soundKind === 'glass' ? 0.95 : 0.25,
-          transparent: spec.soundKind === 'glass',
-          opacity: spec.soundKind === 'glass' ? 0.82 : 1.0,
-        })
+    const sharedMats = spec.shardColors.map((hex) =>
+      this.getCachedShardMaterial(hex, spec.soundKind)
     );
 
     for (let i = 0; i < shardCount; i++) {
       const mat = sharedMats[i % sharedMats.length];
       const geom = i % 2 === 0 ? this.flatShardGeom : this.shardGeom;
       const shard = new THREE.Mesh(geom, mat);
-      shard.userData.ownedMat = i < sharedMats.length; // dispose each unique color mat once when evicted
       shard.position.set(
         impactPos.x + (Math.random() - 0.5) * 0.04,
         0.045 + Math.random() * 0.03,
@@ -526,7 +565,7 @@ export class FloorShatterSystem {
         gravity: 5.8,
         bounces: 0,
         restY: 0.008 + sy * 0.008,
-        persistOnRest: i < 12, // Keep up to 12 largest shards permanently on the floor per item!
+        persistOnRest: i < persistLimit,
       });
     }
 
@@ -698,6 +737,8 @@ export class FloorShatterSystem {
     this.sparkGoldMat.dispose();
     this.darkKeyMat.dispose();
     this.crackedScreenMat.dispose();
+    for (const mat of this.shardMatCache.values()) mat.dispose();
+    this.shardMatCache.clear();
     this.world?.free();
     this.world = null;
   }

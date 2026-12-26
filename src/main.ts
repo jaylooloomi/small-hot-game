@@ -65,6 +65,40 @@ const QUALITY_SHORT: Record<QualityTier, string> = {
   medium: 'MD',
   low: 'LD',
 };
+const QUALITY_TOOLTIP: Record<Locale, Record<QualityTier, string>> = {
+  'zh-TW': {
+    high: '高畫質 (HD) · 含光暈與細緻陰影',
+    medium: '均衡畫質 (MD) · 內顯推薦流暢',
+    low: '極速省電 (LD) · 老電腦／低階顯卡超順',
+  },
+  en: {
+    high: 'High Quality (HD) · Bloom & Shadows',
+    medium: 'Balanced (MD) · Smooth on Integrated GPU',
+    low: 'Fast Mode (LD) · Best for Low-End GPUs',
+  },
+  ja: {
+    high: '高画質 (HD) · ブルーム＆影あり',
+    medium: '標準画質 (MD) · 内蔵GPU向け',
+    low: '軽量モード (LD) · 低スペックPC快適',
+  },
+};
+const QUALITY_AUTO_TOAST: Record<Locale, Record<QualityTier, string>> = {
+  'zh-TW': {
+    high: '已切換至高畫質 (HD)',
+    medium: '已自動切換「均衡流暢 (MD)」以保持順暢',
+    low: '已自動切換「極速省電 (LD)」以消除卡頓',
+  },
+  en: {
+    high: 'Switched to High Quality (HD)',
+    medium: 'Auto-tuned to Balanced (MD) for smoother FPS',
+    low: 'Auto-tuned to Fast Mode (LD) for smooth gameplay',
+  },
+  ja: {
+    high: '高画質 (HD) に切り替えました',
+    medium: '快適動作のため標準画質 (MD) に自動調整しました',
+    low: 'カクつき防止のため軽量モード (LD) に自動調整しました',
+  },
+};
 
 const ENDING_SVG_ICONS: Record<string, string> = {
   perfect_escape: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
@@ -177,6 +211,12 @@ class DontLookBackApp {
     this.scene = this.skin.createScene(this.stageEl, (spec) => {
       this.sound.playImpact(spec.soundKind);
     });
+    this.scene.onQualityChange?.((tier, auto) => {
+      this.syncQualityControl();
+      if (auto) {
+        this.showToast(QUALITY_AUTO_TOAST[this.locale][tier]);
+      }
+    });
 
     this.mountUI();
     this.bindInputs();
@@ -184,6 +224,11 @@ class DontLookBackApp {
     this.syncQualityControl();
     this.renderLocalizedStaticCopy();
     this.syncHud(this.engine.getSnapshot());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        this.lastFrameTime = performance.now();
+      }
+    });
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -194,7 +239,7 @@ class DontLookBackApp {
       const q = this.scene.getQualityTier();
       this.btnQualityEl.textContent = QUALITY_SHORT[q];
       this.btnQualityEl.dataset.quality = q;
-      this.btnQualityEl.title = `Quality: ${q.toUpperCase()}`;
+      this.btnQualityEl.title = QUALITY_TOOLTIP[this.locale][q];
     }
   }
 
@@ -444,6 +489,7 @@ class DontLookBackApp {
       const next = QUALITY_ORDER[(QUALITY_ORDER.indexOf(cur) + 1) % QUALITY_ORDER.length];
       this.scene.setQualityTier(next);
       this.syncQualityControl();
+      this.showToast(QUALITY_TOOLTIP[this.locale][next]);
     });
 
     this.themePickerEl.addEventListener('click', (e) => {
@@ -475,6 +521,7 @@ class DontLookBackApp {
       window.localStorage.setItem('pawty_locale', this.locale);
       trackEvent('locale_change', { locale: this.locale });
       this.renderLocalizedStaticCopy();
+      this.syncQualityControl();
       this.lastRenderedItemId = '';
       this.lastRenderedNextId = '';
       this.lastRenderedScore = -1;
@@ -648,6 +695,13 @@ class DontLookBackApp {
   }
 
   private loop(now: number): void {
+    // Pause GPU/CPU work completely while tab is hidden (0% background GPU usage!)
+    if (document.hidden) {
+      this.lastFrameTime = now;
+      requestAnimationFrame((t) => this.loop(t));
+      return;
+    }
+
     const rawDelta = Math.min(60, Math.max(0, now - this.lastFrameTime));
     this.lastFrameTime = now;
 
