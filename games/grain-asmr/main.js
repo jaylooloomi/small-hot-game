@@ -1,3 +1,4 @@
+import {soundscape} from './soundscape.js';
 import { surface } from './surface.js';
 import { makeSounds } from './sounds.js';
 import { appendPoint, strokeTarget } from './stroke.js';
@@ -423,6 +424,10 @@ el('speed').onclick = () => {
   pace = pace === 1 ? 2 : pace === 2 ? 0.5 : 1;
   el('speed').textContent = pace + '×';
 };
+let bed
+const music=el('music')
+function selectBed(){bed.select(music.value).catch(()=>{music.value='off';bed.select('off')})}
+music.onchange=()=>{if(!enabled)el('sound').click();else selectBed()}
 el('sound').onclick = () => {
   audio ??= new AudioContext();
   audio.resume();
@@ -430,6 +435,9 @@ el('sound').onclick = () => {
   el('sound').textContent = enabled ? '靜音' : '開聲音';
   sounds ??= makeSounds(audio);
   sounds.mute(!enabled);
+  if(!bed){bed=soundscape(audio);selectBed()}
+  else if(enabled)selectBed()
+  bed.mute(!enabled)
 };
 onkeydown = (e) => {
   if (mode === 'watch' && e.key.toLowerCase() === 'h') clean();

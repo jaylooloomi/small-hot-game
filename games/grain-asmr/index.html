@@ -116,12 +116,43 @@
         padding: 8px 4px;
       }
     }
+
+    #music {
+      position: fixed;
+      right: 14px;
+      top: 14px;
+      border-radius: 20px;
+      padding: 9px 12px;
+      color: #f7e4c4;
+      background: #151c1ded;
+      border: 1px solid #fff2;
+    }
+    .clean #music {
+      display: none;
+    }
+    @media (max-width: 650px) {
+      #music {
+        top: 60px;
+        right: 8px;
+        padding: 5px;
+        font-size: 12px;
+      }
+    }
   </style>
   <header><a href="../../">‹ 大廳</a>｜穀物慢時光　<span></span></header>
   <section id="hud" hidden>
     <div><strong id="score"></strong><br /><small id="hint"></small></div>
     <b id="rice">白米</b><b id="corn">玉米</b>
   </section>
+  <select id="music" aria-label="音景">
+    <option value="0">晨光木桌</option>
+    <option value="1">雨日茶室</option>
+    <option value="2">田間午風</option>
+    <option value="3">暮色咖啡</option>
+    <option value="4">月下小院</option>
+    <option value="5">只聽環境</option>
+    <option value="off">只聽筷子</option>
+  </select>
   <nav>
     <button id="play">挑戰</button><button id="exit" hidden>回到觀賞</button>
     <button id="next"></button><button id="pause">暫停</button
