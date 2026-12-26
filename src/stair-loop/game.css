@@ -53,6 +53,24 @@ body:not(.playing) #game,
     #577682 69.5%
   );
 }
+#lastTap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border: 2px solid white;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #10394d;
+}
+#coach {
+  margin: 0 0 10px;
+  color: #a7f6ed;
+  font-size: clamp(12px, 3.6vw, 15px);
+}
+#coach:empty {
+  display: none;
+}
 #marker {
   position: absolute;
   top: -5px;
@@ -114,6 +132,11 @@ body:not(.playing) #game,
   transform: translateY(2px);
 }
 @media (max-width: 360px) {
+  #game #buttons button {
+    white-space: nowrap;
+    padding-inline: 4px;
+    font-size: 13px;
+  }
   #feedback {
     font-size: 14px;
   }

@@ -1,5 +1,32 @@
 import { it, expect } from "vitest";
-import { Summit, gap, timingZone, arrivalTime } from "./summit";
+import { Summit, gap, timingZone, arrivalTime, coaching } from "./summit";
+it.each([
+  [0.28, "10 次偏早"],
+  [-0.28, "10 次偏晚"],
+  [null, "漏了 10 次"],
+  [0.1, "十次全完美"],
+] as const)("coaches repeated offsets of %s", (offset, hint) => {
+  const game = new Summit();
+  for (let i = 1; i <= 10; i++) {
+    game.advance(
+      arrivalTime(i * gap) -
+        game.elapsed -
+        (offset ?? -0.55) / (1.45 + 0.12 * (i - 1)),
+    );
+    const hit = game.judge(offset !== null)!;
+    if (offset === null) expect(hit.offset).toBeNull();
+    else expect(hit.offset).toBeCloseTo(offset);
+  }
+  expect(coaching(game.history)).toContain(hint);
+});
+it("sets a reachable next goal for evenly split errors", () => {
+  const game = new Summit();
+  for (const offset of [0.4, -0.4, 0, 0, 0, 0, 0, 0, 0, 0]) {
+    game.distance = offset;
+    game.judge(true);
+  }
+  expect(coaching(game.history)).toContain("9 次完美");
+});
 it("keeps scoring aligned to the summit despite tempo changes and early taps", () => {
   const s = new Summit();
   let total = 0;

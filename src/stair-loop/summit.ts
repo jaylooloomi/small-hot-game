@@ -35,6 +35,7 @@ export class Summit {
     zone: ReturnType<typeof timingZone>;
     label: string;
     symbol: string;
+    offset: number | null;
   }[] = [];
   elapsed = 0;
   travel = 0;
@@ -97,8 +98,31 @@ export class Summit {
           : this.distance > 0
             ? "早"
             : "晚";
+    const offset = tap ? this.distance : null;
     this.distance += gap;
-    this.history.push({ score: this.score, zone, label, symbol });
-    return { label, points, bullseye, zone, symbol };
+    this.history.push({ score: this.score, zone, label, symbol, offset });
+    return { label, points, bullseye, zone, symbol, offset };
   }
+}
+
+// Only count taps outside the gold zone. A timeout has no timing direction.
+export function coaching(history: Summit["history"]) {
+  let early = 0,
+    late = 0,
+    missed = 0;
+  for (const { offset, zone } of history) {
+    if (offset === null) missed++;
+    else if (zone !== "perfect") {
+      if (offset > 0) early++;
+      else late++;
+    }
+  }
+  if (missed >= 3 && missed >= Math.max(early, late))
+    return `漏了 ${missed} 次，光圈變金色就按空白鍵或點鈴`;
+  if (early >= 2 && early > late)
+    return `${early} 次偏早，下局等白線再往右一點`;
+  if (late >= 2 && late > early) return `${late} 次偏晚，下局白線剛進金色就敲`;
+  const perfects = history.length - early - late - missed;
+  if (perfects === rounds) return "十次全完美！換人挑戰你的滿分";
+  return `下局目標　${perfects + 1} 次完美，瞄準金色中央`;
 }

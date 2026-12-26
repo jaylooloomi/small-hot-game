@@ -22,7 +22,7 @@ import {
 } from "./motion";
 import "./hud.css";
 import "./game.css";
-import { Summit, rounds, gap, timingZone } from "./summit";
+import { Summit, rounds, gap, timingZone, coaching } from "./summit";
 let challenge: Summit | undefined;
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -611,13 +611,14 @@ function renderHistory(s: Summit, player?: string) {
     name.textContent = player;
     grid.append(name);
   }
-  s.history.forEach(({ label, symbol, zone, score }, i) => {
+  s.history.forEach(({ label, symbol, zone, score, offset }, i) => {
     const stamp = document.createElement("span");
     stamp.title = [player, i + 1, label, score]
       .filter((v) => v !== undefined)
       .join(" · ");
     stamp.className = zone;
     stamp.textContent = symbol;
+    if (zone === "good") stamp.title += offset! > 0 ? "（偏早）" : "（偏晚）";
     grid.append(stamp);
   });
 }
@@ -625,13 +626,28 @@ function judge(tap: boolean) {
   const s = challenge;
   if (!s || s.finished) return;
   const result = s.judge(tap);
-  if (!result) return;
+  if (!result) {
+    if (tap && s.attempts === 0)
+      el("feedback").textContent = "還沒到！等白線進入金色再敲";
+    return;
+  }
+  const pin = el("lastTap");
+  pin.hidden = result.offset === null;
+  if (result.offset !== null) pin.style.left = 50 - result.offset * 50 + "%";
   if (result.points) burst = 0;
   ring(!!result.points);
-  const msg = result.label + (result.points ? " ＋" + result.points : "");
+  const msg =
+    result.label +
+    (result.zone === "good"
+      ? result.offset! > 0
+        ? " · 偏早"
+        : " · 偏晚"
+      : "") +
+    (result.points ? " ＋" + result.points : "");
   el("feedback").textContent = msg;
   stats(s);
   if (s.finished) {
+    el("coach").textContent = (opponent ? "2P · " : "") + coaching(s.history);
     if (opponent) renderHistory(opponent, "1P");
     renderHistory(s, opponent ? "2P" : undefined);
     const fresh = s.score > best;
@@ -645,8 +661,6 @@ function judge(tap: boolean) {
     el("pass").hidden = !!opponent;
     el("again").textContent = opponent ? "重新開局" : "再挑戰";
     el("feedback").textContent =
-      msg +
-      " ｜ " +
       (fresh ? "新紀錄！" : "最佳 " + best + " 分") +
       " · 完美 " +
       s.perfects +
@@ -657,6 +671,8 @@ function judge(tap: boolean) {
   }
 }
 function start(first?: Summit) {
+  el("coach").textContent = "";
+  el("lastTap").hidden = true;
   opponent = first;
   duel.textContent = "";
   duel.hidden = !first;
