@@ -1,9 +1,13 @@
+import { faces } from './mascot';
 import { controlsFor } from './controls';
 import { createHud } from './hud';
 import { toggleSound, effect } from './effects';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { Board, rotate, H, makeSequence } from './board';
+import { H } from './board';
+import { createChallenge } from './challenge';
+import { createPair, tick, winner, DURATION, STEP } from './duel';
+import { Highlights, sampleReplay } from './replay';
 import { ink, cheer } from './ink';
 const $ = (s) => document.querySelector(s);
 const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -58,7 +62,12 @@ let mode = 0,
   delay,
   particles = [];
 const hud = createHud(palette);
-const input = controlsFor(act, () => mode);
+const challenge = createChallenge(palette, effect);
+const input = controlsFor(act, () => (challenge.open ? 0 : mode));
+$('#try').onclick = () => {
+  input.reset();
+  challenge.start();
+};
 let level = 1;
 const guess = $('#guess'),
   choices = [...guess.querySelectorAll('button')];
@@ -97,13 +106,41 @@ $('#level').onclick = () => {
 };
 $('#sound').onclick = () =>
   ($('#sound').textContent = toggleSound() ? '音效開' : '音效關');
+let updateFaces;
+let history,
+  clip,
+  replayTime = null,
+  autoReplay = false,
+  accumulator = 0;
+const drops = [false, false];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const replayLabel = $('#replay');
+function toggleReplay() {
+  if (!clip || paused) return;
+  autoReplay = false;
+  if ($('#result button')) $('#result button').textContent = '精彩回放 · R';
+  replayTime = replayTime === null ? 0 : null;
+  delay = 1800;
+  particles = [];
+  hud.reset();
+  input.reset();
+  document.body.classList.toggle('replaying', replayTime !== null);
+}
+replayLabel.onclick = toggleReplay;
 function start() {
-  const sequence = makeSequence();
+  replayTime = null;
+  clip = null;
+  autoReplay = false;
+  document.body.classList.remove('replaying');
+  history = new Highlights();
+  accumulator = 0;
+  drops.fill(false);
   input.reset();
   hud.reset();
   cheer('加油');
-  boards = [0, 1].map((i) => new Board(mode <= i, sequence));
-  left = 60000;
+  boards = createPair(mode, Math.floor(Math.random() * 4294967296));
+  left = DURATION;
+  history.record(boards, left, null);
   pick = -1;
   updateGuess();
   delay = 0;
@@ -123,9 +160,11 @@ function start() {
       names[i] +
       '<small>消行</small><b>0</b><small>發送行數</small><b>0</b><small>最高連擊</small><b>0</b>';
   });
+  updateFaces = faces();
 }
 function pause() {
   paused = !paused;
+  document.body.classList.toggle('paused', paused);
   input.reset();
   $('#pause').textContent = paused ? '暫停中 · P 繼續' : '';
   buttons[3].textContent = paused ? '繼續' : '暫停';
@@ -161,17 +200,8 @@ buttons[4].onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
     : document.documentElement.requestFullscreen();
-function lock(i) {
-  const b = boards[i],
-    y = b.y,
-    before = b.score,
-    lines = b.lock(boards[1 - i]);
-  if (lines) {
-    const stats = document.querySelectorAll('.record')[i].querySelectorAll('b');
-    [b.cleared, b.attacks, b.bestCombo].forEach(
-      (value, k) => (stats[k].textContent = value),
-    );
-  }
+function feedback(i, { y, lines, gain }) {
+  const b = boards[i];
   effect(b.sent ? 'attack' : lines ? 'clear' : 'drop');
   if (b.sent && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (let k = 0; k < 10; k++)
@@ -188,10 +218,7 @@ function lock(i) {
         : lines + ' 行';
     hud.announce(
       i,
-      (b.combo > 1 ? b.combo + ' 連擊 · ' : '') +
-        event +
-        '  +' +
-        (b.score - before),
+      (b.combo > 1 ? b.combo + ' 連擊 · ' : '') + event + '  +' + gain,
     );
   }
   if (lines)
@@ -204,10 +231,12 @@ function lock(i) {
         v: i ? 5 : 1,
         t: 0.65,
       });
-  if (b.dead) finish(1 - i);
 }
 function finish(i) {
-  delay = 3000;
+  clip = history.clip(i);
+  if (clip) challenge.save(clip.puzzle, round, names[clip.side]);
+  autoReplay = !!clip && !mode && !reducedMotion.matches;
+  delay = autoReplay ? 1700 : 3500;
   if (i >= 0) wins[i]++;
   if (!mode && pick >= 0 && i >= 0) streak = pick === i ? streak + 1 : 0;
   const outcome =
@@ -215,7 +244,11 @@ function finish(i) {
   hud.score(wins);
   input.reset();
   effect('win');
-  const reason = boards.some((b) => b.dead) ? '堆頂' : '時間到';
+  const reason = boards.every((b) => b.dead)
+    ? '同時堆頂'
+    : boards.some((b) => b.dead)
+      ? '堆頂'
+      : '時間到';
   $('#result').innerHTML =
     (i < 0 ? '平手！' : names[i] + ' 勝出！') +
     '<small>' +
@@ -226,30 +259,28 @@ function finish(i) {
     boards[1].score +
     outcome +
     '</small>';
+  if (clip) {
+    const watch = document.createElement('button');
+    watch.textContent = autoReplay ? '即將回放 · R' : '精彩回放 · R';
+    watch.onclick = toggleReplay;
+    $('#result').append(watch);
+  }
 }
 function act(i, action) {
   const b = boards[i];
-  if (paused || delay || b.auto) return;
+  if (paused || delay || b.auto || drops[i]) return;
   if (action === 'left' || action === 'right')
     b.move(action === 'left' ? -1 : 1, 0);
-  if (action === 'spin') {
-    const s = rotate(b.shape);
-    for (const dx of [0, -1, 1, -2, 2, -3])
-      if (b.move(dx, 0, s)) {
-        effect('spin');
-        break;
-      }
-  }
+  if (action === 'spin' && b.turn()) effect('spin');
   if (action === 'down') b.move(0, 1);
-  if (action === 'drop') {
-    b.hardDrop();
-    lock(i);
-  }
+  if (action === 'drop') drops[i] = true;
 }
 addEventListener('keydown', (e) => {
+  if (challenge.open) return;
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'KeyH') document.body.classList.toggle('clean');
   if (e.code === 'KeyP') pause();
+  if (e.code === 'KeyR') toggleReplay();
 });
 if (new URLSearchParams(location.search).get('clean') === '1')
   document.body.classList.add('clean');
@@ -259,36 +290,65 @@ function frame(now) {
   const dt = Math.min(100, now - previous);
   previous = now;
   requestAnimationFrame(frame);
+  if (challenge.open) {
+    challenge.tick(dt);
+    return;
+  }
   if (paused) return;
-  ink(dt);
-  if (!delay) input.tick(dt);
-  if (delay) {
+  if (replayTime !== null) {
+    replayTime += dt;
+    if (replayTime >= clip.duration) toggleReplay();
+  } else if (delay) {
     delay -= dt;
-    if (delay <= 0) start();
+    if (delay <= 0) {
+      if (autoReplay) toggleReplay();
+      else start();
+    }
   } else {
-    if (left > 10000 && left - dt <= 10000) cheer('最後衝');
-    left = Math.max(0, left - dt);
-    if (!left)
-      finish(
-        boards[0].score === boards[1].score
-          ? -1
-          : Number(boards[1].score > boards[0].score),
-      );
-    for (const [i, b] of boards.entries()) {
-      if (delay) break;
-      const speed = b.auto
-        ? b.speed * (mode ? [3.4, 1.9, 1][level] : 1)
-        : 270 + left / 300;
-      if (b.advance(dt, speed)) lock(i);
+    accumulator += dt;
+    while (accumulator >= STEP && !delay) {
+      accumulator -= STEP;
+      input.tick(STEP);
+      left -= STEP;
+      if (left === 10000) cheer('最後衝');
+      const events = tick(boards, left, drops, mode ? [3.4, 1.9, 1][level] : 1);
+      drops.fill(false);
+      history.record(boards, left, events);
+      events?.forEach((event, i) => {
+        if (event) feedback(i, event);
+      });
+      const result = winner(boards, left);
+      if (result !== null) finish(result);
     }
   }
+  const replay = replayTime === null ? null : sampleReplay(clip, replayTime);
+  const view = replay?.boards ?? boards;
+  if (replay) {
+    const title =
+      names[clip.side] +
+      ' · ' +
+      clip.title +
+      (replay.impact ? ' +' + clip.gain : '');
+    if (replayLabel.textContent !== title) replayLabel.textContent = title;
+    replayLabel.className = clip.side ? 'pink' : 'blue';
+    replayLabel.style.setProperty('--progress', replay.progress * 100 + '%');
+  } else ink(dt);
   updateGuess();
-  hud.render(boards, left, dt);
+  hud.render(view, replay?.left ?? left, dt);
+  updateFaces(view, replay ? null : winner(boards, left), dt);
   cubes.count = ghost.count = 0;
-  boards.forEach((b, i) => {
+  view.forEach((b, i) => {
     const score = $('.stats').children[i].querySelector('b');
     const value = String(b.score).padStart(5, '0');
-    if (score.textContent !== value) score.textContent = value;
+    if (score.textContent !== value) {
+      score.textContent = value;
+      const stats = document
+        .querySelectorAll('.record')
+        [i].querySelectorAll('b');
+      [b.cleared, b.attacks, b.bestCombo].forEach(
+        (v, k) => (stats[k].textContent = v),
+      );
+    }
     const draw = (rows, x, y, mesh) =>
       rows.forEach((row, j) =>
         row.forEach((v, k) => {
@@ -297,7 +357,7 @@ function frame(now) {
       );
     draw(b.grid, 0, 0);
     if (!b.dead) {
-      draw(b.shape, b.x, b.dropY(), ghost);
+      draw(b.shape, b.x, b.landing ?? b.dropY(), ghost);
       draw(b.shape, b.x, b.y);
     }
   });

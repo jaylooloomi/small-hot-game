@@ -515,6 +515,232 @@
         letter-spacing: 0;
       }
     }
+
+    #result button {
+      margin: 0 0 1.2cqw;
+      display: inline-block;
+      vertical-align: middle;
+      font-size: clamp(12px, 1.7cqw, 20px);
+      border-color: #ffe578;
+      color: #ffe578;
+      background: #1a1934;
+    }
+    #replay,
+    .replaying #ink,
+    .replaying #result {
+      display: none;
+    }
+    .replaying #replay {
+      display: block;
+      position: relative;
+      min-width: 42%;
+      font-size: 2.1cqw;
+      background: #101631;
+      border-radius: 1cqw;
+      border: 0;
+      overflow: hidden;
+      padding: 0.3em 0;
+    }
+    #replay:before {
+      content: '↻  慢動作回放  ·  點此跳過';
+      display: block;
+      color: #ffe578;
+      font-size: 1.65cqw;
+      letter-spacing: 0.12em;
+    }
+    #replay:after {
+      content: '';
+      height: 0.32cqw;
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      background: currentColor;
+      width: var(--progress);
+    }
+    @media (max-width: 600px) {
+      .replaying #replay {
+        font-size: 2.8cqw;
+      }
+      #replay:before {
+        font-size: 2.2cqw;
+        letter-spacing: 0;
+      }
+    }
+
+    #try {
+      font-size: clamp(11px, 1.45cqw, 17px);
+      color: #ffea87;
+      border-color: #ffdd7666;
+      margin-top: 0.5cqw;
+      padding: 0.28em 1em;
+    }
+    #try:hover {
+      background: #665517;
+    }
+    .clean #try {
+      display: none;
+    }
+    dialog {
+      padding: clamp(12px, 3vh, 32px);
+      color: white;
+      background: #0c132c;
+      border: 1px solid #4f648d;
+      border-radius: 22px;
+      max-width: 96vw;
+      max-height: 97dvh;
+    }
+    dialog::backdrop {
+      background: #020518dc;
+      backdrop-filter: blur(5px);
+    }
+    .puzzle-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(16, 1fr);
+      aspect-ratio: 9/16;
+      width: min(50vw, 36dvh);
+      gap: 1px;
+      background: #18243c;
+      border: 2px solid #56e4ff;
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .puzzle-grid i {
+      background: #080f23;
+    }
+    .puzzle-grid .solid,
+    .puzzle-grid .hint {
+      border-radius: 12%;
+      box-shadow:
+        inset 0 2px #fff5,
+        inset 0 -2px #0005;
+    }
+    .puzzle-grid .ghost {
+      opacity: 0.35;
+    }
+    .puzzle-grid .hint {
+      outline: 2px solid #ffe578;
+      outline-offset: -2px;
+    }
+    .puzzle-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3vw;
+    }
+    .puzzle-wrap small {
+      font-size: 14px;
+      letter-spacing: 0.1em;
+    }
+    .puzzle-wrap output {
+      display: block;
+      margin: 12px auto;
+      color: #ffe578;
+      font-size: 14px;
+    }
+    .puzzle-wrap h2 {
+      margin: 8px auto;
+      font-size: clamp(20px, 3vw, 32px);
+    }
+    .puzzle-wrap p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: #b5c2df;
+    }
+    .puzzle-wrap button {
+      font-size: 15px;
+      min-height: 44px;
+      padding: 0.5em 0.8em;
+    }
+    .pad {
+      display: flex;
+      gap: 4px;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .pad button {
+      min-width: 45px;
+      font-size: 18px;
+      padding: 0.4em;
+    }
+    .pad button:last-child {
+      background: #53edff;
+      color: #101630;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      .puzzle-wrap {
+        flex-direction: column;
+        gap: 8px;
+      }
+      .puzzle-grid {
+        width: min(51vw, 30dvh);
+      }
+      .puzzle-wrap p {
+        display: none;
+      }
+      .puzzle-wrap h2 {
+        margin: 3px;
+      }
+      .puzzle-wrap output {
+        margin: 6px;
+      }
+      .pad {
+        margin-bottom: 7px;
+      }
+      .puzzle-wrap button {
+        padding: 0.38em;
+      }
+    }
+    @media (max-height: 450px) {
+      .puzzle-wrap p {
+        display: none;
+      }
+    }
+
+    @keyframes charge {
+      50% {
+        transform: translateX(12%) rotate(9deg) scale(1.15);
+      }
+    }
+    @keyframes jump {
+      40% {
+        transform: translateY(-18%) scaleY(1.12);
+      }
+      75% {
+        transform: scaleY(0.88);
+      }
+    }
+    @keyframes nervous {
+      25% {
+        transform: translateX(4%);
+      }
+      75% {
+        transform: translateX(-4%);
+      }
+    }
+    svg[data-pose='loss'] {
+      opacity: 0.6;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      svg[data-pose='attack'] {
+        animation: charge 0.4s ease-out;
+      }
+      .pink svg[data-pose='attack'] {
+        scale: -1 1;
+      }
+      svg[data-pose='win'] {
+        animation: jump 0.62s ease 2;
+      }
+      svg[data-pose='danger'] {
+        animation: nervous 0.16s linear 3;
+      }
+      .paused svg,
+      .paused .message,
+      body:has(dialog[open]) svg,
+      body:has(dialog[open]) .message {
+        animation-play-state: paused;
+      }
+    }
   </style>
   <main>
     <header>
@@ -523,7 +749,11 @@
         <small>星際方塊 PK</small>
       </div>
       <canvas id="ink" width="800" height="180"></canvas>
-      <div id="round"></div>
+      <button id="replay" aria-label="跳過回放"></button>
+      <div class="round-box">
+        <div id="round"></div>
+        <button id="try">一手練習</button>
+      </div>
     </header>
     <div class="stats"></div>
     <div id="arena">
@@ -564,5 +794,19 @@
     </footer>
     <nav></nav>
   </main>
+  <dialog id="challenge" aria-labelledby="objective">
+    <div class="puzzle-wrap">
+      <div class="puzzle-grid"></div>
+      <div>
+        <small></small>
+        <h2 id="objective"></h2>
+        <output></output>
+        <p>← → 移動　↑ 旋轉　↓ 下移<br />空白鍵直落 · 不限時間，原局已暫停</p>
+        <div class="pad"></div>
+        <button id="hint">看落點</button> <button id="retry">重試</button>
+        <button id="back">回到對戰</button>
+      </div>
+    </div>
+  </dialog>
   <script type="module" src="./main.js"></script>
 </html>

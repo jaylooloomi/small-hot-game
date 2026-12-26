@@ -20,14 +20,18 @@ export function createHud(palette) {
   }
   function render(boards, left, dt) {
     const seconds = Math.ceil(left / 1000);
-    clock.textContent =
+    const time =
       seconds === 60 ? '1:00' : '0:' + String(seconds).padStart(2, '0');
+    if (clock.textContent !== time) clock.textContent = time;
     clock.classList.toggle('urgent', seconds <= 10);
     const diff = boards[0].score - boards[1].score;
-    lead.textContent = diff
+    const label = diff
       ? (diff > 0 ? '◀ +' : '+') + Math.abs(diff) + (diff < 0 ? ' ▶' : '')
       : '平手';
-    lead.className = diff > 0 ? 'blue' : diff < 0 ? 'pink' : '';
+    if (lead.textContent !== label) {
+      lead.textContent = label;
+      lead.className = diff > 0 ? 'blue' : diff < 0 ? 'pink' : '';
+    }
     boards.forEach((b, i) => {
       if ((remaining[i] -= dt) <= 0 && messages[i].textContent)
         messages[i].textContent = '';

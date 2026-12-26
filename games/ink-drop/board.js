@@ -13,12 +13,12 @@ const patterns = [
   '011/110',
   '001/111',
 ];
-export function makeSequence(length = 500) {
+export function makeSequence(length = 500, random = Math.random) {
   const sequence = [];
   while (sequence.length < length) {
     const bag = patterns.map((_, i) => i);
     while (bag.length)
-      sequence.push(...bag.splice(Math.floor(Math.random() * bag.length), 1));
+      sequence.push(...bag.splice(Math.floor(random() * bag.length), 1));
   }
   return sequence.slice(0, length);
 }
@@ -84,7 +84,7 @@ function plan(board) {
       holes * 10 -
       rough -
       2 * Math.max(...heights) +
-      Math.random() * board.noise;
+      board.random() * board.noise;
     if (score > best) {
       best = score;
       choice = path;
@@ -102,16 +102,18 @@ export class Board {
   cleared = 0;
   attacks = 0;
   bestCombo = 0;
-  constructor(auto, sequence) {
+  constructor(auto, sequence, random = Math.random) {
+    this.random = random;
     this.auto = auto;
     this.sequence = sequence;
-    this.noise = 3 + Math.random() * 6;
+    this.noise = 3 + this.random() * 6;
     this.spawn();
   }
   spawn() {
     if (this.index + 1 >= this.sequence.length)
       this.sequence.push(...makeSequence(patterns.length));
-    this.shape = shapeFor(this.sequence[this.index++]);
+    this.pieceId = this.sequence[this.index++];
+    this.shape = shapeFor(this.pieceId);
     this.next = shapeFor(this.sequence[this.index]);
     this.x = Math.floor((W - this.shape[0].length) / 2);
     this.y = 0;
@@ -119,7 +121,7 @@ export class Board {
     this.dead = !fits(this.grid, this.shape, this.x, 0);
     this.path = this.auto && !this.dead ? plan(this) : [];
     this.grounded = 0;
-    this.speed = 45 + Math.random() * 55;
+    this.speed = 45 + this.random() * 55;
   }
   move(dx, dy, s = this.shape) {
     if (!fits(this.grid, s, this.x + dx, this.y + dy)) return false;
@@ -127,6 +129,13 @@ export class Board {
     this.y += dy;
     this.shape = s;
     return true;
+  }
+  turn() {
+    const next = rotate(this.shape);
+    for (const dx of [0, -1, 1, -2, 2, -3]) {
+      if (this.move(dx, 0, next)) return true;
+    }
+    return false;
   }
   advance(dt, interval) {
     this.elapsed += dt;
@@ -153,7 +162,7 @@ export class Board {
     while (fits(this.grid, this.shape, this.x, y + 1)) y++;
     return y;
   }
-  lock(other) {
+  lock() {
     const lines = place(this.grid, this.shape, this.x, this.y);
     this.combo = lines ? this.combo + 1 : 0;
     this.score += 5 + lines * lines * 100 + Math.max(0, this.combo - 1) * 50;
@@ -164,12 +173,11 @@ export class Board {
     this.cleared += lines;
     this.attacks += this.sent;
     this.bestCombo = Math.max(this.bestCombo, this.combo);
-    other.pending += this.sent;
     while (this.pending > 0) {
       this.pending--;
       if (this.grid.shift().some(Boolean)) this.dead = true;
       const row = empty().fill(8);
-      row[Math.floor(Math.random() * W)] = 0;
+      row[Math.floor(this.random() * W)] = 0;
       this.grid.push(row);
     }
     if (!this.dead) this.spawn();

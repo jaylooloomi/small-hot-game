@@ -1,3 +1,4 @@
+import { resolveLocks } from './duel';
 import { expect, it } from 'vitest';
 import { Board, H, W, fits, rotate, makeSequence } from './board';
 
@@ -8,12 +9,12 @@ it('clears consecutive rows and queues an attack on the opponent', () => {
     a.grid[H - 1].fill(1, 2);
     a.x = 0;
     a.y = a.dropY();
-    expect(a.lock(b)).toBe(1);
+    expect(resolveLocks([a, b], [true, false])[0].lines).toBe(1);
   }
   expect(a.score).toBe(260);
   expect(b.pending).toBe(1);
   b.y = b.dropY();
-  b.lock(a);
+  resolveLocks([b, a], [true, false]);
   expect(b.grid[H - 1].filter(Boolean)).toHaveLength(W - 1);
 });
 
@@ -29,7 +30,7 @@ it('keeps automatic placements legal across repeated games', () => {
         expect(++ticks).toBeLessThan(40);
       }
       expect(a.move(0, 1)).toBe(false);
-      a.lock(b);
+      resolveLocks([a, b], [true, false])[0].lines;
       expect(a.grid).toHaveLength(H);
     }
   }
@@ -68,7 +69,7 @@ it('cancels an incoming attack before sending the remainder', () => {
   for (const row of a.grid.slice(-2)) row.fill(1, 2);
   a.x = 0;
   a.hardDrop();
-  expect(a.lock(b)).toBe(2);
+  expect(resolveLocks([a, b], [true, false])[0].lines).toBe(2);
   expect([a.blocked, a.sent, a.pending, b.pending]).toEqual([1, 1, 0, 1]);
   expect(a.grid.flat().every((v) => !v)).toBe(true);
 });
