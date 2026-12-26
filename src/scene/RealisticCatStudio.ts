@@ -239,20 +239,21 @@ export class RealisticCatStudio {
   }
 
   private buildStudioArchitecture(): void {
+    const base = import.meta.env.BASE_URL;
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
-    const walnutDiff = this.loader.loadTexture('/assets/textures/walnut/diff.jpg', {
+    const walnutDiff = this.loader.loadTexture(`${base}assets/textures/walnut/diff.jpg`, {
       srgb: true,
       repeatX: 2,
       repeatY: 2,
       maxAnisotropy: maxAniso,
     });
-    const walnutNor = this.loader.loadTexture('/assets/textures/walnut/nor_gl.jpg', {
+    const walnutNor = this.loader.loadTexture(`${base}assets/textures/walnut/nor_gl.jpg`, {
       srgb: false,
       repeatX: 2,
       repeatY: 2,
       maxAnisotropy: maxAniso,
     });
-    const walnutRough = this.loader.loadTexture('/assets/textures/walnut/rough.jpg', {
+    const walnutRough = this.loader.loadTexture(`${base}assets/textures/walnut/rough.jpg`, {
       srgb: false,
       repeatX: 2,
       repeatY: 2,
@@ -549,6 +550,7 @@ export class RealisticCatStudio {
       this.physics.init(TABLE_Y, TABLE_RIGHT_EDGE_X),
     ]);
 
+    const base = import.meta.env.BASE_URL;
     const [
       envMap,
       catGltf,
@@ -561,16 +563,16 @@ export class RealisticCatStudio {
       cameraGltf,
       booksGltf,
     ] = await Promise.all([
-      this.loader.loadHDRI('/assets/hdri/pine_attic_1k.hdr', this.renderer),
-      this.loader.loadGLB('/assets/models/cat_orange.glb'),
-      this.loader.loadGLB('/assets/models/owner_olive.glb'),
-      this.loader.loadGLB('/assets/models/office_chair_dark.glb'),
-      this.loader.loadGLB('/assets/models/bookshelf_teal.glb'),
-      this.loader.loadGLB('/assets/models/houseplant_opt.glb'),
-      this.loader.loadGLB('/assets/models/eraser_pink.glb'),
-      this.loader.loadGLB('/assets/models/desk_lamp.glb'),
-      this.loader.loadGLB('/assets/models/vintage_camera.glb'),
-      this.loader.loadGLB('/assets/models/books_set.glb'),
+      this.loader.loadHDRI(`${base}assets/hdri/pine_attic_1k.hdr`, this.renderer),
+      this.loader.loadGLB(`${base}assets/models/cat_orange.glb`),
+      this.loader.loadGLB(`${base}assets/models/owner_olive.glb`),
+      this.loader.loadGLB(`${base}assets/models/office_chair_dark.glb`),
+      this.loader.loadGLB(`${base}assets/models/bookshelf_teal.glb`),
+      this.loader.loadGLB(`${base}assets/models/houseplant_opt.glb`),
+      this.loader.loadGLB(`${base}assets/models/eraser_pink.glb`),
+      this.loader.loadGLB(`${base}assets/models/desk_lamp.glb`),
+      this.loader.loadGLB(`${base}assets/models/vintage_camera.glb`),
+      this.loader.loadGLB(`${base}assets/models/books_set.glb`),
     ]);
 
     if (this.disposed) return;
