@@ -3,13 +3,19 @@ import { SeededRng } from '../engine/prng';
 import {
   applyMove,
   cloneBoard,
+  dailyKey,
+  dailySeed,
+  generateForLevel,
   generateLevel,
   isSolved,
   movableCount,
+  playtest,
+  progressOf,
   solve,
   specForLevel,
   specForShow,
   starsFor,
+  targetFail,
 } from './puzzle';
 
 describe('ring-sort puzzle', () => {
@@ -66,5 +72,34 @@ describe('ring-sort puzzle', () => {
     expect(starsFor(10, 10, false)).toBe(3);
     expect(starsFor(10, 10, true)).toBe(2);
     expect(starsFor(40, 10, false)).toBe(1);
+  });
+
+  it('keeps measured difficulty near the sawtooth target instead of spiking', () => {
+    const measure = (lv: number) => {
+      let sum = 0;
+      for (let s = 1; s <= 12; s++) {
+        const l = generateForLevel(lv, new SeededRng(s * 97 + lv));
+        sum += playtest(l.board, l.spec.capacity, new SeededRng(s), 30).fail;
+      }
+      return sum / 12;
+    };
+    for (const lv of [1, 6, 10, 11, 20, 40]) {
+      expect(Math.abs(measure(lv) - targetFail(lv)), `level ${lv}`).toBeLessThan(0.17);
+    }
+    expect(measure(11)).toBeLessThan(measure(10));
+  });
+
+  it('gives everyone the same daily puzzle, switching at midnight in Taiwan', () => {
+    expect(dailyKey(new Date('2026-12-26T15:59:00Z'))).toBe('2026-12-26');
+    expect(dailyKey(new Date('2026-12-26T16:01:00Z'))).toBe('2026-12-27');
+    const make = (k: string) => JSON.stringify(generateForLevel(14, new SeededRng(dailySeed(k)), 6).board);
+    expect(make('2026-12-26')).toBe(make('2026-12-26'));
+    expect(make('2026-12-26')).not.toBe(make('2026-12-27'));
+  });
+
+  it('reports progress from 0 to 1', () => {
+    const start = [[0, 1], [1, 0], []];
+    expect(progressOf(start, start)).toBe(0);
+    expect(progressOf([[0, 0], [1, 1], []], start)).toBe(1);
   });
 });

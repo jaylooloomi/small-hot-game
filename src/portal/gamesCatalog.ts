@@ -446,7 +446,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '只能放到空桿，或最上面是同色、而且還有空位的桿。',
           '每種顏色各疊滿一整根就過關，卡住時可以復原、看提示，或加一根桿。',
         ],
-        tip: '直播時讓聊天室喊「2 到 5」，你照著按數字鍵就好；網址加上 ?auto=1&ui=0 就是純淨的自動播放背景。',
+        tip: '選「聊天室一起玩」並輸入 Twitch 頻道，觀眾打「2到5」就能投票決定下一步；網址加上 ?auto=1&ui=0 就是純淨的自動播放背景。',
       },
       en: {
         title: 'Ring Stack Master',
@@ -459,7 +459,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           'Rings only go on an empty peg, or on the same colour with room to spare.',
           'Fill one whole peg per colour to clear the level. Stuck? Undo, take a hint, or add a peg.',
         ],
-        tip: 'Let chat call out “2 to 5” and just press the numbers. Add ?auto=1&ui=0 to the URL for a clean auto-play background.',
+        tip: 'Pick chat mode and enter your Twitch channel: viewers type “2 5” to vote on the next move. Add ?auto=1&ui=0 to the URL for a clean auto-play background.',
       },
       ja: {
         title: 'リング積みマスター',
@@ -472,7 +472,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '置けるのは空の棒か、一番上が同じ色で空きのある棒だけです。',
           '各色を1本ずつ満杯にすればクリア。詰まったら「元に戻す」「ヒント」「棒を追加」を使いましょう。',
         ],
-        tip: '配信ではコメントに「2から5」と指示してもらい、数字キーを押すだけ。URLに ?auto=1&ui=0 を付けると自動プレイ背景になります。',
+        tip: 'チャットモードでTwitchチャンネルを入力すると、視聴者が「2 5」と打って次の一手に投票できます。URLに ?auto=1&ui=0 を付けると自動プレイ背景になります。',
       },
       ko: {
         title: '링 쌓기 마스터',
@@ -485,7 +485,7 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
           '빈 기둥이나, 맨 위가 같은 색이고 자리가 남은 기둥에만 놓을 수 있어요.',
           '색마다 기둥 하나를 가득 채우면 클리어. 막히면 되돌리기, 힌트, 기둥 추가를 쓰세요.',
         ],
-        tip: '방송에서 채팅으로 “2에서 5”라고 받아 숫자 키만 누르세요. 주소에 ?auto=1&ui=0을 붙이면 깔끔한 자동 플레이 배경이 됩니다.',
+        tip: '채팅 모드에서 Twitch 채널을 입력하면 시청자가 “2 5”라고 쳐서 다음 수를 투표할 수 있어요. 주소에 ?auto=1&ui=0을 붙이면 깔끔한 자동 플레이 배경이 됩니다.',
       },
     },
   },

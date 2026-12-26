@@ -1,18 +1,22 @@
 import './ringSort.css';
 import { SeededRng, generateSeed } from '../engine/prng';
 import { RingSound, SoundMode } from './audio';
+import { ChatMessage, ChatStatus, TwitchChat, VoteRound, cleanChannel, parseVote } from './chat';
 import {
   Board,
   Move,
   PuzzleLevel,
   applyMove,
   cloneBoard,
+  dailyKey,
+  dailySeed,
+  generateForLevel,
   generateLevel,
   isPegComplete,
   isSolved,
   movableCount,
+  progressOf,
   solve,
-  specForLevel,
   specForShow,
   starsFor,
   usefulMoves,
@@ -23,6 +27,9 @@ import { Theme, rollTheme, themeName } from './themes';
 
 const KEY_LEVEL = 'pawty_ring_level';
 const KEY_BEST = 'pawty_best_ring';
+const KEY_STREAK = 'pawty_ring_streak';
+const KEY_DAILY = 'pawty_ring_daily';
+const KEY_CHANNEL = 'pawty_ring_channel';
 const KEY_SOUND = 'pawty_ring_sound';
 
 const svg = (body: string): string =>
@@ -64,6 +71,8 @@ function store(key: string, value: string): void {
 
 type Stage = 'title' | 'game';
 type Driver = 'human' | 'ai';
+/** solo 闖關、duel 對決 AI、chat 聊天室一起玩、daily 每日挑戰 */
+type Mode = 'solo' | 'duel' | 'chat' | 'daily';
 type Flow = 'playing' | 'won' | 'clearing';
 
 class RingSortApp {
@@ -74,6 +83,25 @@ class RingSortApp {
   private stage: Stage = 'title';
   private driver: Driver = 'ai';
   private flow: Flow = 'playing';
+  private mode: Mode = 'solo';
+
+  private combo = 0;
+  private comboLeft = 0;
+  private bestCombo = 0;
+
+  /** 對決：AI 走完全程需要的秒數與已用時間 */
+  private rivalTotal = 1;
+  private rivalTime = 0;
+  private rivalLost = false;
+  private streak = readNumber(KEY_STREAK, 0);
+
+  private round = new VoteRound(6);
+  private twitch: TwitchChat | null = null;
+  private chatStatus: ChatStatus | 'demo' = 'demo';
+  private demoWait = 1;
+  private chatMoves = 0;
+  private chatVoters = new Set<string>();
+  private dailyDate = '';
 
   private level!: PuzzleLevel;
   private theme!: Theme;
@@ -128,7 +156,14 @@ class RingSortApp {
     const sp = Number(q.get('speed'));
     if (sp === 2 || sp === 4) this.speed = sp;
     if (q.get('auto') === '1') this.enterGame('ai');
+    else if (q.get('daily') === '1') this.enterGame('human', 'daily');
+    else if (q.get('chat')) {
+      (this.el('channel') as HTMLInputElement).value = q.get('chat')!;
+      this.enterGame('human', 'chat');
+      this.connectChat();
+    }
     if (q.get('ui') === '0') this.setUiHidden(true);
+    this.renderVotes();
     this.syncUI();
     requestAnimationFrame((t) => this.loop(t));
   }
@@ -136,13 +171,18 @@ class RingSortApp {
   // ───────────────────────── 關卡流程 ─────────────────────────
 
   private newLevel(driver: Driver): void {
-    const rng = new SeededRng(generateSeed());
-    const maxColors = window.innerWidth < window.innerHeight ? 6 : 8;
-    const spec = driver === 'ai' ? specForShow(rng, maxColors) : specForLevel(this.playerLevel, rng, maxColors);
-    this.level = generateLevel(spec, rng);
-    this.theme = rollTheme(rng, spec.colors, this.theme);
+    const daily = driver === 'human' && this.mode === 'daily';
+    this.dailyDate = dailyKey(new Date());
+    const rng = new SeededRng(daily ? dailySeed(this.dailyDate) : generateSeed());
+    // 每日挑戰固定 6 色：手機與電腦必須拿到同一關
+    const maxColors = daily || window.innerWidth < window.innerHeight ? 6 : 8;
+    this.level =
+      driver === 'ai'
+        ? generateLevel(specForShow(rng, maxColors), rng)
+        : generateForLevel(daily ? 14 : this.playerLevel, rng, maxColors);
+    this.theme = rollTheme(rng, this.level.spec.colors, daily ? undefined : this.theme);
     this.driver = driver;
-    this.ranked = driver === 'human';
+    this.ranked = driver === 'human' && !daily;
     this.sound.setKey(rng.next());
     this.deal();
   }
@@ -160,9 +200,18 @@ class RingSortApp {
     this.plan = null;
     this.aiPicked = false;
     this.aiWait = 0.6;
+    this.combo = this.comboLeft = this.bestCombo = 0;
+    this.rivalTime = 0;
+    this.rivalLost = false;
+    // 連勝越多 AI 越快；手感起點約每步 3.4 秒
+    this.rivalTotal = this.level.par * Math.max(1.5, 3.4 * 0.93 ** this.streak);
+    this.round.clear();
+    this.chatMoves = 0;
+    this.chatVoters.clear();
     this.scene.loadLevel(this.board, this.hidden, this.level.spec.capacity, this.theme);
     this.syncUI();
-    if (this.stage === 'game' && this.driver === 'human') {
+    this.coach();
+    if (this.stage === 'game' && this.driver === 'human' && this.ranked) {
       if (this.level.spec.boss) this.toast('👑 魔王關！神秘環要露出來才看得到顏色');
       else if (this.level.spec.mystery > 0) this.toast('❓ 這關有神秘環，搬開上面的環才會現形');
     }
@@ -180,11 +229,14 @@ class RingSortApp {
 
   private next(): void {
     if (this.flow !== 'won') return;
+    // 每日挑戰玩完就回到一般闖關
+    if (this.mode === 'daily') this.mode = 'solo';
     this.clearThen(() => this.newLevel(this.driver));
   }
 
-  private enterGame(driver: Driver): void {
+  private enterGame(driver: Driver, mode: Mode = 'solo'): void {
     this.stage = 'game';
+    this.mode = mode;
     if (driver === 'human') this.clearThen(() => this.newLevel('human'));
     this.driver = driver;
     this.syncUI();
@@ -209,7 +261,11 @@ class RingSortApp {
       this.playerLevel++;
       store(KEY_LEVEL, String(this.playerLevel));
     }
-    this.wonTotal = this.wonTimer = this.driver === 'ai' ? 3.4 : 8;
+    if (this.mode === 'duel' && this.driver === 'human' && !this.rivalLost && this.ranked) {
+      this.streak++;
+      store(KEY_STREAK, String(this.streak));
+    }
+    this.wonTotal = this.wonTimer = this.driver === 'ai' ? 3.4 : this.mode === 'daily' ? Infinity : 8;
     // AI 過關也要填好內容：玩家可能在慶祝途中換手，面板會立刻出現
     this.showWin();
     this.syncUI();
@@ -230,6 +286,7 @@ class RingSortApp {
     const count = this.countFor(from, to);
     if (count === 0) return 0;
     const move = { from, to, count };
+    const merged = this.board[to].length > 0;
     applyMove(this.board, move);
     this.hidden[from].length = this.board[from].length;
     while (this.hidden[to].length < this.board[to].length) this.hidden[to].push(false);
@@ -249,7 +306,11 @@ class RingSortApp {
       this.hidden[to].fill(false);
       this.scene.setPegDone(to, true);
     }
+    this.bumpCombo(merged);
+    this.round.clear();
+    if (isSolved(this.board, this.level.spec.capacity)) this.scene.finale(to);
     this.syncUI();
+    this.coach();
     return count;
   }
 
@@ -283,6 +344,7 @@ class RingSortApp {
     this.selected = peg;
     this.scene.select(peg, this.visibleRun(peg));
     this.sound.pick();
+    this.coach();
   }
 
   private reject(peg: number): void {
@@ -294,6 +356,7 @@ class RingSortApp {
   private deselect(): void {
     this.selected = -1;
     this.scene.select(-1, 0);
+    this.coach();
   }
 
   private checkStuck(): void {
@@ -314,6 +377,8 @@ class RingSortApp {
     this.hidden[m.to].length = this.board[m.to].length;
     while (this.hidden[m.from].length < this.board[m.from].length) this.hidden[m.from].push(false);
     this.moves--;
+    this.combo = this.comboLeft = 0;
+    this.round.clear();
     this.plan = null;
     this.deselect();
     this.scene.moveRings(back, true);
@@ -329,6 +394,7 @@ class RingSortApp {
       this.selected = m.from;
       this.scene.select(m.from, this.visibleRun(m.from));
       this.scene.hint(m.to);
+      this.scene.point(m.to);
       this.sound.pick();
       this.toast(`${m.from + 1} 號桿 → ${m.to + 1} 號桿`);
       return;
@@ -373,6 +439,186 @@ class RingSortApp {
     this.scene.addPeg();
     this.sound.reveal();
     this.syncUI();
+  }
+
+  // ───────────────────────── 引導與連擊 ─────────────────────────
+
+  /** 第一關前兩步用箭頭帶著做；其他時候負責收起箭頭。 */
+  private coach(): void {
+    this.scene.point(-1);
+    this.el('coach').textContent = '';
+    const learning =
+      this.stage === 'game' && this.driver === 'human' && this.ranked && this.playerLevel === 1 && this.mode !== 'chat' &&
+      this.moves < 2 && this.flow === 'playing';
+    if (!learning) return;
+    const r = solve(this.board, this.level.spec.capacity);
+    if (r.status !== 'solved' || r.moves.length === 0) return;
+    const picked = this.selected >= 0;
+    // 玩家自己拿了別根也沒關係：能放就指向能放的地方
+    const target = picked
+      ? (r.moves[0].from === this.selected ? r.moves[0].to : usefulMoves(this.board, this.level.spec.capacity).find((m) => m.from === this.selected)?.to)
+      : r.moves[0].from;
+    if (target === undefined) return;
+    this.scene.point(target);
+    this.el('coach').textContent = picked ? '放到箭頭那根桿' : '點箭頭那根桿，拿起木環';
+  }
+
+  private bumpCombo(merged: boolean): void {
+    if (this.driver !== 'human') return;
+    this.combo = merged ? this.combo + 1 : 0;
+    this.comboLeft = 4;
+    this.bestCombo = Math.max(this.bestCombo, this.combo);
+    if (this.combo < 2) return;
+    this.sound.combo(this.combo);
+    const el = this.el('combo');
+    el.textContent = `${this.combo} 連擊`;
+    el.classList.remove('pop');
+    void el.offsetWidth;
+    el.classList.add('pop');
+  }
+
+  // ───────────────────────── 對決與聊天室 ─────────────────────────
+
+  private tickDuel(dt: number): void {
+    const duel = this.mode === 'duel' && this.driver === 'human' && this.stage === 'game';
+    if (!duel || this.flow !== 'playing') return;
+    // 玩家走第一步才開始計時，看盤面不扣時間；自己已解完、環還在落下時也不再計時
+    if (this.started && !this.rivalLost && !isSolved(this.board, this.level.spec.capacity)) {
+      this.rivalTime += dt;
+      if (this.rivalTime >= this.rivalTotal) {
+        this.rivalLost = true;
+        this.streak = 0;
+        store(KEY_STREAK, '0');
+        this.sound.lose();
+        this.toast('🤖 AI 先完成了！按「重來」再拚一次，或慢慢解完', 5);
+      }
+    }
+    this.el('me').style.transform = `scaleX(${progressOf(this.board, this.level.board)})`;
+    const rival = Math.min(1, this.rivalTime / this.rivalTotal);
+    this.el('rival').style.transform = `scaleX(${rival})`;
+    this.el('duel').classList.toggle('danger', rival > 0.8 && !this.rivalLost);
+    const text = this.rivalLost ? '連勝中斷' : `🔥 ${this.streak} 連勝`;
+    if (this.el('streak').textContent !== text) this.el('streak').textContent = text;
+  }
+
+  private onChat(m: ChatMessage): void {
+    if (this.mode !== 'chat' || this.driver !== 'human' || this.flow !== 'playing') return;
+    const vote = parseVote(m.text, this.board.length);
+    // 走不通的票直接忽略，不讓它浪費整輪
+    if (!vote || this.countFor(vote.from, vote.to) === 0) return;
+    this.round.cast(m.user, vote);
+    this.chatVoters.add(m.user);
+    const lead = this.round.tally()[0];
+    // 把目前領先的選擇直接演在桿子上，觀眾馬上看到自己的影響
+    if (this.selected !== lead.from) this.sound.pick();
+    this.selected = lead.from;
+    this.scene.select(lead.from, this.visibleRun(lead.from));
+    this.scene.hint(lead.to);
+    this.scene.point(lead.to);
+    this.renderVotes();
+  }
+
+  private tickChat(dt: number): void {
+    if (this.mode !== 'chat' || this.driver !== 'human' || this.stage !== 'game' || this.flow !== 'playing') return;
+    if (this.chatStatus === 'demo' && !this.scene.busy && (this.demoWait -= dt) <= 0) {
+      this.demoWait = 0.25 + Math.random() * 1.1;
+      this.demoVote();
+    }
+    const win = this.round.tick(dt);
+    this.el('vote-bar').style.transform = `scaleX(${this.round.remaining / this.round.seconds})`;
+    if (!win) return;
+    if (this.commit(win.from, win.to) > 0) {
+      this.chatMoves++;
+      this.toast(`${win.leader} 帶頭：${win.from + 1} → ${win.to + 1}（${win.votes} 票）`);
+      this.checkStuck();
+    }
+    this.renderVotes();
+  }
+
+  /** 還沒接頻道時的模擬觀眾：多半投好棋，偶爾亂投。 */
+  private demoVote(): void {
+    const cap = this.level.spec.capacity;
+    const moves = usefulMoves(this.board, cap);
+    if (moves.length === 0) {
+      this.undo();
+      return;
+    }
+    let m = moves[Math.floor(Math.random() * moves.length)];
+    if (Math.random() < 0.65) {
+      const r = solve(this.board, cap, 3000);
+      if (r.status === 'solved' && r.moves[0]) m = r.moves[0];
+      else if (r.status === 'dead' && Math.random() < 0.5) {
+        this.undo();
+        return;
+      }
+    }
+    const names = ['模擬觀眾小虎', '模擬觀眾阿貓', '模擬觀眾珍奶', '模擬觀眾夜貓', '模擬觀眾豆花', '模擬觀眾鹹酥雞'];
+    this.onChat({ user: names[Math.floor(Math.random() * names.length)], text: `${m.from + 1}到${m.to + 1}` });
+  }
+
+  private renderVotes(): void {
+    const list = this.el('votes');
+    list.replaceChildren();
+    const rows = this.round.tally().slice(0, 3);
+    for (const t of rows) {
+      const li = document.createElement('li');
+      const bar = document.createElement('i');
+      bar.style.width = `${(100 * t.votes) / Math.max(1, this.round.voters)}%`;
+      const label = document.createElement('span');
+      label.textContent = `${t.from + 1} → ${t.to + 1}`;
+      const n = document.createElement('b');
+      n.textContent = `${t.votes} 票`;
+      li.append(bar, label, n);
+      list.append(li);
+    }
+    if (rows.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'idle';
+      li.textContent = '在聊天室打「2到5」就能投票';
+      list.append(li);
+    }
+  }
+
+  private connectChat(): void {
+    const input = this.el('channel') as HTMLInputElement;
+    if (this.twitch) {
+      this.twitch.close();
+      this.twitch = null;
+      this.chatStatus = 'demo';
+      this.round.clear();
+      this.renderVotes();
+      this.syncUI();
+      return;
+    }
+    const channel = cleanChannel(input.value);
+    if (!channel) {
+      this.toast('頻道名稱是 3～25 個英文、數字或底線');
+      return;
+    }
+    store(KEY_CHANNEL, channel);
+    this.round.clear();
+    this.deselect();
+    this.renderVotes();
+    this.twitch = new TwitchChat(
+      channel,
+      (m) => this.onChat(m),
+      (s) => {
+        this.chatStatus = s;
+        this.syncUI();
+      }
+    );
+  }
+
+  private async shareDaily(): Promise<void> {
+    const stars = starsFor(this.moves, this.level.par, this.extraPeg);
+    const url = `${location.origin}${location.pathname}?daily=1`;
+    const text = `疊環大師 每日挑戰 ${this.dailyDate}\n${'⭐'.repeat(stars)} ${this.moves} 步・${this.clockText()}・最高 ${this.bestCombo} 連擊\n${url}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      this.toast('成績已複製，貼給朋友比一比');
+    } catch {
+      this.toast('這個瀏覽器不允許複製，請直接截圖分享');
+    }
   }
 
   // ───────────────────────── AI 自動播放 ─────────────────────────
@@ -468,21 +714,44 @@ class RingSortApp {
         <button type="button" class="tool" id="rs-speed" title="播放速度"><b></b><span>速度</span></button>
         ${tool('skip', ICON.shuffle, '下一關', 'N')}
       </footer>
+      <div class="coach" id="rs-coach" role="status"></div>
+      <div class="combo" id="rs-combo" aria-hidden="true"></div>
+      <div class="duel" id="rs-duel">
+        <label>你</label><u><i id="rs-me"></i></u>
+        <label>AI</label><u class="ai"><i id="rs-rival"></i></u>
+        <em id="rs-streak"></em>
+      </div>
+      <aside class="chat" id="rs-chat">
+        <h3>聊天室投票<small id="rs-chat-state"></small></h3>
+        <div class="vote-time"><i id="rs-vote-bar"></i></div>
+        <ul id="rs-votes"></ul>
+        <form id="rs-chat-form">
+          <input id="rs-channel" placeholder="Twitch 頻道名稱" aria-label="Twitch 頻道名稱" autocomplete="off" spellcheck="false" maxlength="60" />
+          <button type="submit" id="rs-connect"></button>
+        </form>
+      </aside>
       <div class="toast" id="rs-toast" role="status"></div>
       <section class="title" id="rs-title">
         <h1>疊環大師</h1>
         <p>把同色木環疊成一整根。每一關都是隨機洗出來的，而且保證有解。</p>
         <div class="cta">
           <button type="button" class="big" id="rs-play"></button>
-          <button type="button" class="big ghost" id="rs-watch">${ICON.auto}自動播放</button>
         </div>
-        <small>點一根桿拿起環，再點另一根放下。鍵盤可直接按桿子號碼。</small>
+        <div class="modes">
+          <button type="button" id="rs-m-chat"><b>聊天室一起玩</b><span>觀眾打「2到5」投票</span></button>
+          <button type="button" id="rs-m-duel"><b>對決 AI</b><span id="rs-duel-sub"></span></button>
+          <button type="button" id="rs-m-daily"><b>每日挑戰</b><span id="rs-daily-sub"></span></button>
+          <button type="button" id="rs-watch"><b>自動播放</b><span>直播待機背景</span></button>
+        </div>
       </section>
       <section class="win" id="rs-win" aria-live="polite">
         <div class="stars" id="rs-stars"></div>
         <h2 id="rs-win-title"></h2>
         <p id="rs-win-meta"></p>
-        <button type="button" class="big" id="rs-next"><i id="rs-bar"></i><span>下一關</span></button>
+        <div class="win-btns">
+          <button type="button" class="big ghost" id="rs-share">複製成績</button>
+          <button type="button" class="big" id="rs-next"><i id="rs-bar"></i><span id="rs-next-label">下一關</span></button>
+        </div>
       </section>`;
   }
 
@@ -523,6 +792,20 @@ class RingSortApp {
     on('eye', () => this.setUiHidden(true));
     on('play', () => this.enterGame('human'));
     on('watch', () => this.enterGame('ai'));
+    on('m-chat', () => this.enterGame('human', 'chat'));
+    on('m-duel', () => this.enterGame('human', 'duel'));
+    on('m-daily', () => this.enterGame('human', 'daily'));
+    on('share', () => void this.shareDaily());
+    this.el('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.connectChat();
+      (this.el('channel') as HTMLInputElement).blur();
+    });
+    try {
+      (this.el('channel') as HTMLInputElement).value = localStorage.getItem(KEY_CHANNEL) ?? '';
+    } catch {
+      // ignore
+    }
     on('next', () => this.next());
     on('speed', () => {
       this.speed = SPEEDS[(SPEEDS.indexOf(this.speed) + 1) % SPEEDS.length];
@@ -537,7 +820,9 @@ class RingSortApp {
       }
       this.tapPeg(this.scene.pick(e.clientX, e.clientY));
     });
+    window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || this.stage !== 'game') return;
       this.sound.unlock();
       const human = this.driver === 'human';
@@ -559,6 +844,8 @@ class RingSortApp {
     });
   }
 
+  private onResize = (): void => this.syncUI();
+
   private setUiHidden(hidden: boolean): void {
     this.uiHidden = hidden;
     this.syncUI();
@@ -574,8 +861,21 @@ class RingSortApp {
   private showWin(): void {
     const stars = starsFor(this.moves, this.level.par, this.extraPeg);
     this.el('stars').innerHTML = [1, 2, 3].map((n) => `<b class="${n <= stars ? 'on' : ''}">★</b>`).join('');
-    this.el('win-title').textContent = this.ranked ? `第 ${this.playerLevel - 1} 關完成` : '完成！';
-    this.el('win-meta').textContent = `${this.moves} 步・${this.clockText()}・AI 參考解 ${this.level.par} 步`;
+    const duel = this.mode === 'duel' && this.ranked;
+    const name = this.ranked ? `第 ${this.playerLevel - 1} 關完成` : this.mode === 'daily' ? `${this.dailyDate} 挑戰完成` : '完成！';
+    this.el('win-title').textContent = !duel
+      ? name
+      : this.rivalLost
+        ? '完成！這次 AI 比較快'
+        : `贏 AI ${(this.rivalTotal - this.rivalTime).toFixed(1)} 秒・${this.streak} 連勝`;
+    this.el('win-meta').textContent = `${this.moves} 步・${this.clockText()}・${
+      this.mode === 'chat' && this.chatMoves > 0
+        ? `聊天室 ${this.chatVoters.size} 人投出 ${this.chatMoves} 步`
+        : `AI 參考解 ${this.level.par} 步`
+    }${this.bestCombo > 2 ? `・最高 ${this.bestCombo} 連擊` : ''}`;
+    if (this.mode === 'daily' && this.driver === 'human') {
+      store(KEY_DAILY, `${this.dailyDate}|${stars}`);
+    }
   }
 
   private clockText(): string {
@@ -611,7 +911,36 @@ class RingSortApp {
         ? '自動播放'
         : this.ranked
           ? `第 ${this.flow === 'won' ? this.playerLevel - 1 : this.playerLevel} 關${this.level.spec.boss ? ' 👑' : ''}`
-          : '接手局';
+          : this.mode === 'daily'
+            ? '每日挑戰'
+            : '接手局';
+    if (this.flow === 'clearing') this.el('level').textContent = '準備下一關';
+    c.toggle('is-daily', this.mode === 'daily');
+    c.toggle('is-duel', this.stage === 'game' && this.mode === 'duel' && this.driver === 'human');
+    c.toggle('is-chat', this.stage === 'game' && this.mode === 'chat' && this.driver === 'human');
+    // 讓鏡頭避開目前顯示的面板（標題畫面維持原構圖）
+    const wide = window.innerWidth > window.innerHeight;
+    const short = window.innerHeight <= 480;
+    const duel = c.contains('is-duel') && wide;
+    const chat = c.contains('is-chat') && wide;
+    this.scene.setSafeArea(duel ? (short ? 128 : 146) : 84, 90, chat ? (short ? 190 : 244) : 0);
+    this.el('duel-sub').textContent = this.streak > 0 ? `目前 ${this.streak} 連勝` : '搶在 AI 之前解完';
+    let daily = '';
+    try {
+      daily = localStorage.getItem(KEY_DAILY) ?? '';
+    } catch {
+      // ignore
+    }
+    const [day, got] = daily.split('|');
+    this.el('daily-sub').textContent = day === dailyKey(new Date()) ? `今天 ${'★'.repeat(Number(got) || 0)}` : '每天一關，大家都一樣';
+    this.el('next-label').textContent = this.mode === 'daily' ? '繼續闖關' : '下一關';
+    this.el('connect').textContent = this.twitch ? '中斷' : '連線';
+    this.el('chat-state').textContent = {
+      demo: '模擬觀眾示範中',
+      connecting: '連線中…',
+      online: '已連線',
+      offline: '斷線，自動重連中',
+    }[this.chatStatus];
     this.el('play').textContent = this.playerLevel > 1 ? `繼續第 ${this.playerLevel} 關` : '開始遊戲';
     const s = this.el('sound');
     s.innerHTML = ICON[this.sound.mode];
@@ -631,10 +960,13 @@ class RingSortApp {
   private tick(dt: number): void {
     this.scene.speed = this.driver === 'ai' ? this.speed : 1;
     if (this.driver === 'ai') this.runAi(dt);
+    this.tickDuel(dt);
+    this.tickChat(dt);
+    if (this.comboLeft > 0 && (this.comboLeft -= dt) <= 0) this.combo = 0;
     if (this.flow === 'playing' && this.started) this.clock += dt;
     if (this.flow === 'won') {
       this.wonTimer -= dt * (this.driver === 'ai' ? this.speed : 1);
-      this.el('bar').style.transform = `scaleX(${Math.max(0, 1 - this.wonTimer / this.wonTotal)})`;
+      this.el('bar').style.transform = `scaleX(${this.wonTotal === Infinity ? 0 : Math.max(0, 1 - this.wonTimer / this.wonTotal)})`;
       if (this.wonTimer <= 0) this.next();
     }
     if (this.flow === 'clearing' && this.scene.empty) {

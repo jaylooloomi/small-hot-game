@@ -102,6 +102,19 @@ export class RingSound {
     this.ping(this.sfx!, 1170, 0.09, 0.1, 0.035);
   }
 
+  /** 連擊音：越連越高 */
+  combo(n: number): void {
+    if (!this.ctx || this.mode === 'off') return;
+    const f = hz(SCALE[Math.min(SCALE.length - 1, n)], this.root * 2);
+    this.ping(this.sfx!, f, 0.35, 0.16);
+    this.ping(this.sfx!, f * 2, 0.2, 0.06, 0.03);
+  }
+
+  lose(): void {
+    if (!this.ctx || this.mode === 'off') return;
+    [7, 4, 0, -5].forEach((s, i) => this.ping(this.sfx!, hz(s, this.root), 0.5, 0.2, i * 0.14, 'triangle'));
+  }
+
   deny(): void {
     if (!this.ctx || this.mode === 'off') return;
     this.ping(this.sfx!, 170, 0.12, 0.3, 0, 'triangle');

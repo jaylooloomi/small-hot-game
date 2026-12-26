@@ -106,9 +106,17 @@ export class RingSortScene {
   private slow = 0;
   private fast = 0;
   speed = 1;
+  /** 收尾慢動作：>0 時時間變慢、鏡頭推向最後一根桿 */
+  private finaleT = 0;
+  private finalePeg = -1;
+  private kick = 0;
+  private arrow: THREE.Mesh;
+  private arrowPeg = -1;
+  private arrowK = 0;
   /** 介面上下佔掉的像素，鏡頭取景會避開 */
-  safeTop = 70;
-  safeBottom = 90;
+  private safeTop = 84;
+  private safeBottom = 90;
+  private safeRight = 0;
 
   constructor(
     private host: HTMLElement,
@@ -196,6 +204,13 @@ export class RingSortScene {
     this.scene.add(this.pegRoot);
     this.ringRenderer = new RingRenderer(this.scene);
     this.fx = new PartyFx(this.scene);
+    this.arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.2, 0.42, 24),
+      new THREE.MeshStandardMaterial({ color: 0xff8a00, emissive: 0xff7a00, emissiveIntensity: 0.45, roughness: 0.3 })
+    );
+    this.arrow.rotation.x = Math.PI;
+    this.arrow.visible = false;
+    this.scene.add(this.arrow);
 
     this.pileHalf = window.innerWidth < window.innerHeight ? 4.6 : 8.2;
     this.pileFront = window.innerWidth < window.innerHeight ? 12 : 5.9;
@@ -408,6 +423,8 @@ export class RingSortScene {
     this.theme = theme;
     this.selected = -1;
     this.hintTo = -1;
+    this.arrowPeg = -1;
+    this.finaleT = 0;
     this.doneCount = 0;
     this.celebrate = 0;
     this.pegs = board.map((_, i) => this.makePeg(i));
@@ -463,6 +480,17 @@ export class RingSortScene {
     this.hintTo = to;
   }
 
+  /** 在桿子上方放一個跳動箭頭；-1 收起。 */
+  point(peg: number): void {
+    this.arrowPeg = peg;
+  }
+
+  /** 最後一步：放慢時間、推近鏡頭，讓最後一顆環落下有份量。 */
+  finale(peg: number): void {
+    this.finaleT = 2.2;
+    this.finalePeg = peg;
+  }
+
   shake(peg: number): void {
     if (this.pegs[peg]) this.pegs[peg].shake = 1;
   }
@@ -499,6 +527,7 @@ export class RingSortScene {
   setPegDone(peg: number, done: boolean): void {
     this.pegs[peg].done = done;
     if (!done) {
+      this.finaleT = 0;
       this.pegs[peg].doneT = 0;
       this.pegs[peg].knobT = 0;
       this.doneCount = this.pegs.filter((p) => p.doneT > 0).length;
@@ -506,6 +535,7 @@ export class RingSortScene {
   }
 
   party(): void {
+    this.finaleT = 0;
     this.celebrate = 1;
     this.fx.party(this.theme!.paints.map((p) => new THREE.Color(p.hex)), (this.pegs.length * GAP) / 2, this.top);
   }
@@ -575,14 +605,27 @@ export class RingSortScene {
     this.fitCamera();
   }
 
+  setSafeArea(top: number, bottom: number, right: number): void {
+    if (top === this.safeTop && bottom === this.safeBottom && right === this.safeRight) return;
+    this.safeTop = top;
+    this.safeBottom = bottom;
+    this.safeRight = right;
+    this.fitCamera();
+  }
+
   /** 找出剛好能把整排桿子框進安全區的最近距離（橫式、直式都適用）。 */
   fitCamera(): void {
     if (this.pegs.length === 0) return;
+    const w = this.host.clientWidth || window.innerWidth;
     const h = this.host.clientHeight || window.innerHeight;
+    // 右側有面板時整個畫面往左讓半個面板寬
+    if (this.safeRight > 0) this.camera.setViewOffset(w, h, this.safeRight / 2, 0, w, h);
+    else this.camera.clearViewOffset();
     const half = ((this.pegs.length - 1) * GAP) / 2 + 0.72;
     const yMax = 1 - (2 * this.safeTop) / h;
     const yMin = -1 + (2 * this.safeBottom) / h;
     const cam = this.camera.clone();
+    cam.clearViewOffset();
     const v = new THREE.Vector3();
     const elevation = 0.29;
     let lo = 5;
@@ -600,12 +643,12 @@ export class RingSortScene {
       let sideX = 0;
       for (let k = 0; k < 6; k++) {
         place();
-        topY = v.set(0, this.top + 0.75, 0).project(cam).y;
+        topY = v.set(0, this.top + 1.05, 0).project(cam).y;
         botY = v.set(0, 0, 2.2).project(cam).y;
         sideX = v.set(half, this.top * 0.6, 0.5).project(cam).x;
         targetY += ((topY + botY) / 2 - (yMax + yMin) / 2) * d * 0.24;
       }
-      if (topY <= yMax && botY >= yMin && sideX <= 0.985) hi = d;
+      if (topY <= yMax && botY >= yMin && sideX <= 0.985 - this.safeRight / w) hi = d;
       else lo = d;
     }
     this.targetGoal.set(0, targetY, 0);
@@ -741,6 +784,7 @@ export class RingSortScene {
       if (settled) {
         p.doneT = 0.001;
         this.doneCount++;
+        this.kick = 1;
         this.events.onPegDone(this.doneCount - 1);
         const ring = this.rings.find((r) => r.peg === i);
         const at = new THREE.Vector3(g.x, this.top, g.z);
@@ -761,7 +805,9 @@ export class RingSortScene {
   }
 
   update(rawDt: number): void {
-    const dt = rawDt * this.speed;
+    if (this.finaleT > 0) this.finaleT -= rawDt;
+    const slow = this.finaleT > 0;
+    const dt = rawDt * this.speed * (slow ? 0.42 : 1);
     this.time += dt;
     if (this.theme) this.applyMood(MOODS[this.theme.mood], 1 - Math.exp(-2.4 * rawDt));
     this.spawnPile(rawDt);
@@ -791,13 +837,30 @@ export class RingSortScene {
 
     const portrait = this.camera.aspect < 1;
     const sway = this.celebrate > 0 ? Math.sin(this.time * 0.7) * 0.9 : 0;
-    const zoom = this.celebrate > 0 ? 1.03 : 1;
-    const px = (portrait ? 0 : this.pointer.x * 0.9) + Math.sin(this.time * 0.23) * 0.25 + sway;
-    this.camPos.x = damp(this.camPos.x, this.camGoal.x + px, 2.6, rawDt);
+    const zoom = slow ? 0.86 : this.celebrate > 0 ? 1.03 : 1;
+    const focus = slow ? (this.pegs[this.finalePeg]?.group.position.x ?? 0) * 0.8 : 0;
+    const px = (portrait ? 0 : this.pointer.x * 0.9) + Math.sin(this.time * 0.23) * 0.25 + sway + focus;
+    this.camPos.x = damp(this.camPos.x, this.camGoal.x + px, slow ? 6 : 2.6, rawDt);
     this.camPos.y = damp(this.camPos.y, this.camGoal.y * zoom - (portrait ? 0 : this.pointer.y * 0.4), 2.6, rawDt);
     this.camPos.z = damp(this.camPos.z, this.camGoal.z * zoom, 2.6, rawDt);
-    this.camTarget.lerp(this.targetGoal, 1 - Math.exp(-3 * rawDt));
+    this.camTarget.x = damp(this.camTarget.x, focus, slow ? 6 : 3, rawDt);
+    this.camTarget.y = damp(this.camTarget.y, this.targetGoal.y, 3, rawDt);
+    this.kick = damp(this.kick, 0, 7, rawDt);
     this.camera.position.copy(this.camPos);
+    this.camera.position.y += Math.sin(this.time * 60) * 0.05 * this.kick;
+    this.arrowK = damp(this.arrowK, this.arrowPeg >= 0 ? 1 : 0, 12, rawDt);
+    const aim = this.pegs[this.arrowPeg];
+    if (aim) {
+      const lifted = this.arrowPeg === this.selected ? 0.5 : 0;
+      this.arrow.position.set(
+        aim.group.position.x,
+        this.top + 0.55 + lifted + Math.abs(Math.sin(this.time * 4.5)) * 0.3,
+        aim.group.position.z
+      );
+    }
+    this.arrow.rotation.y += rawDt * 3;
+    this.arrow.scale.setScalar(Math.max(0.001, this.arrowK));
+    this.arrow.visible = this.arrowK > 0.02;
     this.camera.lookAt(this.camTarget);
     this.ringRenderer.sync([this.rings, this.pile.rings]);
   }

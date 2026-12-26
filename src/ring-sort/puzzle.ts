@@ -321,3 +321,89 @@ export function starsFor(moves: number, par: number, usedExtraPeg: boolean): 1 |
   if (moves <= Math.ceil(par * 1.6) + 2) return 2;
   return 1;
 }
+
+export interface CasualStats {
+  /** 直覺型玩家卡死的比例 0..1 */
+  fail: number;
+  /** 只有一種（或沒有）有意義走法的步驟比例；越高代表越沒得選 */
+  forced: number;
+}
+
+/** 讓「不往前想」的模擬玩家試玩，用卡死率當難度指標。 */
+export function playtest(board: Board, capacity: number, rng: SeededRng, runs = 24): CasualStats {
+  let dead = 0;
+  let forced = 0;
+  let steps = 0;
+  for (let r = 0; r < runs; r++) {
+    const b = cloneBoard(board);
+    let from = -1;
+    let to = -1;
+    let done = false;
+    for (let n = 0; n < 200; n++) {
+      if (isSolved(b, capacity)) {
+        done = true;
+        break;
+      }
+      const moves = usefulMoves(b, capacity).filter((m) => m.from !== to || m.to !== from);
+      steps++;
+      if (moves.length <= 1) forced++;
+      if (moves.length === 0) break;
+      let best = moves[0];
+      let bestScore = -1;
+      for (const m of moves) {
+        const score =
+          (b[m.to].length > 0 ? 2 : 0) +
+          (m.count === topRun(b[m.from]) ? 1 : 0) +
+          rng.next() * (rng.next() < 0.1 ? 6 : 0.9);
+        if (score > bestScore) [best, bestScore] = [m, score];
+      }
+      from = best.from;
+      to = best.to;
+      applyMove(b, best);
+    }
+    if (!done) dead++;
+  }
+  return { fail: dead / runs, forced: steps ? forced / steps : 0 };
+}
+
+/** 鋸齒難度：每 5 關一個小高峰，高峰後先放鬆再往上爬。 */
+export function targetFail(level: number): number {
+  if (level <= 5) return [0, 0, 0.03, 0.08, 0.14][Math.max(0, level - 1)];
+  const base = Math.min(0.4, 0.16 + (level - 6) * 0.008);
+  const saw = [-0.1, 0, 0.07, 0.13, 0.22][(level - 6) % 5];
+  return Math.min(0.7, base + saw + (level % 10 === 0 ? 0.08 : 0));
+}
+
+/** 洗出多個候選關卡，挑試玩結果最接近目標難度、而且選擇較多的那個。 */
+export function generateForLevel(level: number, rng: SeededRng, maxColors = 8, candidates = 14): PuzzleLevel {
+  const target = targetFail(level);
+  let best: PuzzleLevel | null = null;
+  let bestCost = Infinity;
+  for (let i = 0; i < candidates; i++) {
+    const spec = specForLevel(level, rng, maxColors);
+    // 大盤面多給一根空桿，否則後期幾乎每步都只有一種走法
+    if (level > 5 && spec.colors >= 6 && rng.next() < 0.5) spec.empties = 3;
+    const made = generateLevel(spec, rng);
+    const stats = playtest(made.board, made.spec.capacity, rng);
+    const cost = Math.abs(stats.fail - target) + stats.forced * 0.18;
+    if (cost < bestCost) [best, bestCost] = [made, cost];
+  }
+  return best!;
+}
+
+/** 台灣時間的日期字串，每日挑戰以此為種子，全世界同一天同一關。 */
+export function dailyKey(now: Date): string {
+  return new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+}
+
+export function dailySeed(key: string): number {
+  let h = 2166136261;
+  for (const ch of `ring-sort:${key}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+/** 完成度 0..1：用估計剩餘步數換算，供對決進度條使用。 */
+export function progressOf(board: Board, start: Board): number {
+  const total = heuristic(start);
+  return total === 0 ? 1 : Math.min(1, Math.max(0, 1 - heuristic(board) / total));
+}
