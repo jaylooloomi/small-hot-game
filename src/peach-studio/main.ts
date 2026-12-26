@@ -1,4 +1,5 @@
-﻿import * as T from 'three';
+import { layout, onSurface, pushFilm, type Point } from './design';
+import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { dot, palettes, pick, random, sticker, surface } from './art';
@@ -203,15 +204,58 @@ for (const s of [-1, 1]) {
   print.position.set(s * 750, s * 315, -97);
   print.rotation.z = -0.27;
 }
-let span = 0;
+let dirty = true;
+let span = 0,
+  center = 0.48;
+let manual = false,
+  finished = false,
+  choice = 0,
+  total = 0;
+const interval = 0.88;
+const backdrop = surface(600, 1200);
+const colors = [
+  '#cf4563',
+  '#f48a79',
+  '#ffd373',
+  '#77b99f',
+  '#629ce6',
+  '#b57de3',
+  '#694066',
+  '#fff3e9',
+];
+const names = [
+  '小熊',
+  '兔子',
+  '小花',
+  '愛心',
+  '櫻桃',
+  '星星',
+  '蝴蝶結',
+  '雲朵',
+];
+let style = 0,
+  lacquer: CanvasGradient;
+type Action = { points: Point[]; color: string; decal?: Deco; start: number };
+const actions: Action[] = [];
+let pointer: number | undefined;
+
 function resize() {
-  span = Math.max(1990, (innerHeight / innerWidth) * 850);
+  dirty = true;
+  const landscape = innerHeight <= 510 && innerWidth > innerHeight;
+  const top = landscape ? 8 : 78,
+    bottom = landscape ? 8 : manual && !finished && mode !== 1 ? 158 : 112;
+  center = (innerHeight + top - bottom) / (2 * innerHeight);
+  span = Math.max(
+    1730,
+    (1380 * innerHeight) / Math.max(180, innerHeight - top - bottom),
+    (innerHeight / innerWidth) * 850,
+  );
   const w = (span * innerWidth) / innerHeight;
   Object.assign(camera, {
     left: -w / 2,
     right: w / 2,
-    top: span * 0.48,
-    bottom: -span * 0.52,
+    top: span * center,
+    bottom: -span * (1 - center),
   });
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -222,7 +266,7 @@ window.onresize = resize;
 const buttons = document.querySelectorAll<HTMLButtonElement>('header button');
 const el = (id: string) => document.getElementById(id)!;
 let mode = 0,
-  selection = 0,
+  selection = 3,
   p = palettes[0],
   time = 0,
   speed = 1,
@@ -238,6 +282,10 @@ function stamp(c: CanvasRenderingContext2D, d: Deco) {
 }
 function reset() {
   time = front = 0;
+  pointer = undefined;
+  actions.length = 0;
+  finished = false;
+  choice = 0;
   drag = false;
   p = pick(palettes.filter((v) => v !== p));
   frame.material.color.set(mode === 1 ? '#393548' : p[1]);
@@ -255,13 +303,20 @@ function reset() {
   base.fillRect(0, 0, 600, 1200);
   for (let i = 0; i < 200; i++)
     dot(base, random(600), random(1200), random(5), '#fff9');
-  pieces = Array.from({ length: 15 }, (_, i) => ({
-    x: 100 + 200 * (i % 3) + random(24) - 12,
-    y: 112 + 239 * Math.floor(i / 3) + random(34) - 17,
-    r: 71 + random(20),
-    k: Math.floor(random(8)),
-    a: random(0.8) - 0.4,
-  })).slice(2);
+
+  style = (style + pick([1, 2])) % 3;
+  const motif = Math.floor(random(8));
+  pieces = layout(style).map(({ x, y, r }, i) => ({
+    x: x + random(18) - 9,
+    y: y + random(22) - 11,
+    r: r * (0.94 + random(0.11)),
+    k: i % 3 === 0 ? motif : Math.floor(random(8)),
+    a: random(0.76) - 0.38,
+  }));
+  lacquer = base.createLinearGradient(120, 200, 480, 1000);
+  lacquer.addColorStop(0, p[1]);
+  lacquer.addColorStop(0.62, style === 2 ? p[2] : p[1]);
+  lacquer.addColorStop(1, style === 0 ? p[4] : p[0]);
   bubbles = Array.from({ length: 30 }, () => ({
     x: 45 + random(510),
     y: 80 + random(1050),
@@ -284,31 +339,92 @@ function reset() {
     base.roundRect(208, 25, 184, 46, 23);
     base.fill();
   }
-  duration = [pieces.length * 0.88, 7, 8][mode];
+  total = pieces.length;
+  backdrop.drawImage(base.canvas, 0, 0);
+  duration = [total * interval, 7, 8][mode];
   el('hint').textContent = [
     '點一下貼上貼紙',
     '向下拖曳刮板，推走氣泡',
     '拖曳筆刷，自由上色',
   ][mode];
+
+  controls();
 }
-function paint(x: number, y: number) {
-  base.fillStyle = p[1];
+function controls() {
+  el('auto').hidden = manual;
+  el('edit').hidden = !manual || finished;
+  el('result').hidden = !finished;
+  const tray = el('tray');
+  tray.replaceChildren();
+  if (finished)
+    el('hint').textContent = [
+      '專屬手機殼完成！',
+      '氣泡清空，貼膜完成！',
+      '指彩完成！',
+    ][mode];
+  else if (manual) {
+    el('hint').textContent = [
+      '選圖案，再點手機殼貼上',
+      '在手機上向下滑，慢慢推出氣泡',
+      '選顏色，在指甲上拖曳混搭',
+    ][mode];
+    if (mode !== 1)
+      for (let i = 0; i < 8; i++) {
+        const swatch = surface(100, 100),
+          button = document.createElement('button');
+        if (mode === 0) sticker(swatch, 50, 50, 35, 0, i, p);
+        else dot(swatch, 50, 50, 39, colors[i]);
+        button.setAttribute(
+          'aria-label',
+          mode === 0
+            ? names[i]
+            : ['莓紅', '珊瑚', '奶黃', '薄荷', '晴藍', '紫藤', '葡萄', '奶白'][
+                i
+              ],
+        );
+        button.setAttribute('aria-pressed', String(choice === i));
+        button.append(swatch.canvas);
+        button.onclick = () => {
+          choice = i;
+          for (const child of Array.from(tray.children))
+            child.setAttribute('aria-pressed', String(child === button));
+        };
+        tray.append(button);
+      }
+  }
+  resize();
+}
+function stroke(from: Point, to: Point, color: string) {
+  base.lineWidth = 106;
+  base.lineCap = 'round';
+  base.strokeStyle = color;
   base.beginPath();
-  base.roundRect(x - 74, y - 76, 148, 105, 24);
-  base.fill();
+  base.moveTo(from.x, from.y);
+  base.lineTo(to.x, to.y);
+  base.stroke();
+  dot(base, to.x, to.y, 53, color);
 }
 const moving = surface(320, 320);
 let cached: Deco | undefined;
 function update() {
+  dirty = true;
+  if (manual) {
+    (el('undo') as HTMLButtonElement).disabled = !actions.length;
+    (el('finish') as HTMLButtonElement).disabled =
+      mode === 1 ? front < 1250 : !actions.length;
+    if (mode === 1 && !finished)
+      el('hint').textContent =
+        '向下滑動排氣泡 · ' + Math.floor(front / 12.5) + '%';
+  }
   const t = Math.min(time, duration),
     tool = tools[mode];
-  tool.visible = time < duration && !drag;
+  tool.visible = !finished && (manual ? mode === 1 || drag : time < duration);
   if (mode === 0) {
-    const n = Math.min(13, Math.floor(t / 0.88 + 1e-8)),
-      f = t / 0.88 - n;
-    while (pieces.length > 13 - n) stamp(base, pieces.shift()!);
+    const n = Math.min(total, Math.floor(t / interval + 1e-8)),
+      f = t / interval - n;
+    while (pieces.length > total - n) stamp(base, pieces.shift()!);
     const d = pieces[0];
-    if (d) {
+    if (d && !manual) {
       const lift = (1 - f) ** 3;
       tool.position.set(d.x - 300 + lift * 360, 600 - d.y + lift * 350, 130);
       tool.rotation.z = -0.66;
@@ -321,8 +437,8 @@ function update() {
       f = t / 1.6 - n;
     const y = 145 + Math.min(1, f * 1.18) * 930,
       x = 40 + n * 130;
-    if (!drag) {
-      base.fillStyle = p[1];
+    if (!manual) {
+      base.fillStyle = lacquer;
       base.beginPath();
       base.roundRect(x - 74, 65, 148, y - 36, 24);
       base.fill();
@@ -335,9 +451,9 @@ function update() {
   art.roundRect(0, 0, 600, 1200, 56);
   art.clip();
   art.drawImage(base.canvas, 0, 0);
-  if (mode === 0 && pieces.length && !drag) {
+  if (mode === 0 && pieces.length && !manual) {
     const d = pieces[0],
-      lift = (1 - ((t / 0.88) % 1)) ** 3;
+      lift = (1 - ((t / interval) % 1)) ** 3;
     if (cached !== d) {
       cached = d;
       moving.clearRect(0, 0, 320, 320);
@@ -370,64 +486,178 @@ function update() {
     art.fillStyle = shine;
     art.fillRect(0, 0, 600, 1200);
   }
-  if (mode === 2 && time >= duration) {
-    for (let i = 0; i < 3; i++)
-      stamp(art, { ...pieces[i], x: 215 + i * 83, y: 451 + i * 141, r: 62 });
+  if (mode === 2 && (finished || time >= duration)) {
+    if (!manual)
+      for (let i = 0; i < 3; i++)
+        stamp(art, { ...pieces[i], x: 215 + i * 83, y: 451 + i * 141, r: 62 });
     for (const b of bubbles) dot(art, b.x, b.y, b.r * 0.18, '#ffedba');
   }
   art.restore();
   sheet.material.map!.needsUpdate = true;
 }
-function interact(e: PointerEvent) {
+
+// Render glints in front of the curved nail and glass without re-uploading the artwork.
+const glint = surface(128, 128);
+const glow = glint.createRadialGradient(64, 64, 0, 64, 64, 64);
+glow.addColorStop(0, '#fff');
+glow.addColorStop(0.3, '#fff9');
+glow.addColorStop(1, '#fff0');
+glint.fillStyle = glow;
+glint.fillRect(0, 0, 128, 128);
+glint.fillStyle = '#fff';
+glint.fill(
+  new Path2D('M64 0 Q69 58 120 64 Q69 69 64 128 Q59 69 8 64 Q59 58 64 0'),
+);
+const stars = Array.from({ length: 7 }, () =>
+  plane(stage, glint, 138, 138, 210),
+);
+let elapsed = 0;
+function reveal(dt: number) {
+  const complete = finished || (!manual && time >= duration);
+  elapsed = complete ? elapsed + dt : 0;
+  stars.forEach((star, i) => {
+    const f = elapsed * 1.7 - i * 0.16;
+    star.visible = complete && f > 0 && f < 1;
+    if (!star.visible) return;
+    const a = i * 2.4;
+    star.position.set(
+      Math.cos(a) * (mode === 2 ? 206 : 266),
+      Math.sin(a) * (mode === 2 ? 350 : 502),
+      210,
+    );
+    star.scale.setScalar(Math.sin(f * Math.PI));
+    star.rotation.z = f * 0.7;
+  });
+}
+const canvas = renderer.domElement;
+function local(e: PointerEvent): Point {
   const v = stage.worldToLocal(
     new T.Vector3(
       ((e.clientX - innerWidth / 2) * span) / innerHeight,
-      (0.48 - e.clientY / innerHeight) * span,
+      (center - e.clientY / innerHeight) * span,
       0,
     ),
   );
-  const x = v.x + 300,
-    y = 600 - v.y;
-  if (mode === 0) {
-    if (
-      pieces.length &&
-      x > 0 &&
-      x < 600 &&
-      y > 0 &&
-      y < 1200 &&
-      !(x < 286 && y < 305)
-    ) {
-      stamp(base, { ...pieces.shift()!, x, y });
-      time = (13 - pieces.length) * 0.88;
-    }
-  } else if (mode === 1) {
-    front = Math.max(front, Math.min(1250, y + 50));
-    time = duration * (front / 1250) ** (1 / 1.2);
-  } else paint(x, y);
+  return { x: v.x + 300, y: 600 - v.y };
+}
+function takeOver() {
+  manual = true;
+  time = 0;
+  select(mode);
+  backdrop.drawImage(base.canvas, 0, 0);
+  controls();
   update();
 }
-const canvas = renderer.domElement;
+function select(index: number) {
+  selection = index;
+  buttons.forEach((b, i) => b.classList.toggle('active', i === index));
+}
+function applyPoint(pt: Point) {
+  const action = actions.at(-1)!;
+  const prev = action.points.at(-1) ?? pt;
+  if (mode === 1) {
+    front = pushFilm(front, prev, pt);
+  } else if (mode === 2) {
+    stroke(prev, pt, action.color);
+    brush.material.color.set(action.color);
+    tools[2].position.set(pt.x - 300, 600 - pt.y, 148);
+  }
+  action.points.push(pt);
+  update();
+}
 canvas.onpointerdown = (e) => {
   if (document.body.classList.contains('clean')) {
     document.body.classList.remove('clean');
     return;
   }
-  canvas.setPointerCapture(e.pointerId);
+  if (finished || pointer !== undefined || e.button !== 0) return;
+  const pt = local(e);
+  if (!onSurface(mode, pt)) return;
+  if (!manual) {
+    takeOver();
+    if (mode === 1) Object.assign(pt, local(e));
+  }
+  pointer = e.pointerId;
+  canvas.setPointerCapture(pointer);
   drag = true;
-  interact(e);
+  const action: Action = { points: [], color: colors[choice], start: front };
+  actions.push(action);
+  if (mode === 0) {
+    action.decal = { ...pt, k: choice, r: 76, a: random(0.5) - 0.25 };
+    stamp(base, action.decal);
+    tools[0].position.set(pt.x - 300, 600 - pt.y, 130);
+  }
+  applyPoint(pt);
 };
 canvas.onpointermove = (e) => {
-  if (drag && mode !== 0) interact(e);
+  if (pointer === e.pointerId && mode !== 0) {
+    const pt = local(e);
+    if (mode === 2 && !onSurface(mode, pt)) {
+      pt.x = Math.min(600, Math.max(0, pt.x));
+      pt.y = Math.min(1200, Math.max(0, pt.y));
+    }
+    applyPoint(pt);
+  }
 };
-canvas.onlostpointercapture = () => {
+canvas.onlostpointercapture = (e) => {
+  if (pointer !== e.pointerId) return;
   drag = false;
+  pointer = undefined;
+  if (mode === 1) {
+    if (actions.at(-1)?.start === front) actions.pop();
+    if (front >= 1250) {
+      finished = true;
+      controls();
+    }
+  }
+  update();
 };
+el('undo').onclick = () => {
+  const action = actions.pop();
+  if (!action) return;
+  front = action.start;
+  base.drawImage(backdrop.canvas, 0, 0);
+  for (const a of actions) {
+    if (a.decal) stamp(base, a.decal);
+    else if (mode === 2)
+      a.points.forEach((pt, i) => stroke(a.points[i - 1] ?? pt, pt, a.color));
+  }
+  update();
+};
+el('make').onclick = () => {
+  manual = true;
+  select(mode);
+  reset();
+  update();
+};
+el('finish').onclick = () => {
+  finished = true;
+  controls();
+  update();
+};
+el('save').onclick = () => {
+  stars.forEach((s) => (s.visible = false));
+  renderer.render(scene, camera);
+  const a = document.createElement('a');
+  a.download = 'Peach-Studio-' + Date.now() + '.png';
+  a.href = canvas.toDataURL();
+  a.click();
+};
+el('fresh').onclick = el('again').onclick = () => {
+  reset();
+  update();
+};
+el('watch').onclick = el('resume').onclick = () => buttons[3].click();
 buttons.forEach(
   (b, i) =>
     (b.onclick = () => {
-      buttons[selection].classList.remove('active');
-      b.classList.add('active');
-      selection = i;
+      if (i === selection && !finished) return;
+      if (i === 3) {
+        manual = false;
+        paused = false;
+        el('play').textContent = 'Ⅱ 暫停';
+      }
+      select(i);
       mode = i % 3;
       reset();
       update();
@@ -457,11 +687,14 @@ reset();
 update();
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
-  if (!paused && !drag) {
-    time += Math.min(0.1, (now - last) / 1000) * speed;
-    if (time > duration + 2.4) next();
+  if (!manual && !paused && !drag) {
+    time += Math.max(0, Math.min(0.1, (now - last) / 1000)) * speed;
+    if (time > duration + 2.8) next();
     else if (time <= duration + 0.21) update();
   }
+  reveal(Math.max(0, Math.min(0.1, (now - last) / 1000)));
   last = now;
-  renderer.render(scene, camera);
+  if ((!manual && !paused) || (elapsed > 0 && elapsed < 1.5) || dirty)
+    renderer.render(scene, camera);
+  dirty = false;
 });

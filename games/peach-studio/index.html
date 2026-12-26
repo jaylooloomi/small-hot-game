@@ -93,21 +93,114 @@
           font-size: 14px;
         }
       }
+      #tray:empty,
+      [hidden] {
+        display: none !important;
+      }
+      #tray {
+        max-width: 96vw;
+        overflow: auto;
+        gap: 3px;
+      }
+      #tray button {
+        padding: 2px;
+        width: 40px;
+        height: 40px;
+        flex: none;
+      }
+      #tray canvas {
+        width: 100%;
+        border-radius: 50%;
+        pointer-events: none;
+      }
+      #tray [aria-pressed='true'] {
+        outline: 2px solid #a34351;
+        outline-offset: -2px;
+      }
+      #hint {
+        font-weight: 600;
+        background: #fffbf1eb;
+      }
+      #make,
+      #finish {
+        background: #913948;
+        color: white;
+      }
+      footer {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        gap: 6px;
+      }
+      header {
+        top: max(12px, env(safe-area-inset-top));
+      }
+      button {
+        white-space: nowrap;
+      }
+      @media (max-width: 440px) {
+        button {
+          padding: 10px 8px;
+          font-size: 13px;
+        }
+        #tray button {
+          width: min(10.6vw, 40px);
+          height: min(10.6vw, 40px);
+        }
+      }
+      @media (max-height: 510px) and (orientation: landscape) {
+        aside {
+          display: none;
+        }
+        header {
+          right: auto;
+          left: 8px;
+        }
+        footer {
+          left: auto;
+          right: 8px;
+        }
+        nav {
+          flex-direction: column;
+        }
+        footer {
+          flex-direction: row;
+          align-items: flex-end;
+        }
+        #tray {
+          max-height: 90vh;
+        }
+        #hint {
+          display: none;
+        }
+        button {
+          font-size: 13px;
+          padding: 8px;
+        }
+      }
     </style>
   </head>
   <body>
     <aside>Peach Studio<small>蜜桃手作室</small></aside>
     <header>
       <nav>
-        <button class="active">手機殼</button><button>貼膜</button
-        ><button>美甲</button><button>輪播</button>
+        <button>手機殼</button><button>貼膜</button><button>美甲</button
+        ><button class="active">輪播</button>
       </nav>
     </header>
     <footer>
       <div id="hint"></div>
-      <nav>
+      <nav id="tray" aria-label="選擇素材"></nav>
+      <nav id="auto">
+        <button id="make">自己玩</button>
         <button id="play">Ⅱ 暫停</button><button id="speed">1×</button
         ><button id="next">換款 ↻</button><button id="hide">隱藏</button>
+      </nav>
+      <nav id="edit" hidden>
+        <button id="undo">復原</button><button id="finish">完成</button>
+        <button id="fresh">換款</button><button id="watch">回輪播</button>
+      </nav>
+      <nav id="result" hidden>
+        <button id="save">儲存照片</button><button id="again">再玩一次</button>
+        <button id="resume">回輪播</button>
       </nav>
     </footer>
     <script type="module" src="/src/peach-studio/main.ts"></script>
