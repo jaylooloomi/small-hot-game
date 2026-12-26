@@ -79,12 +79,6 @@ function mesh(parent, g, color, x, y, z, opts = {}) {
   m.castShadow = m.receiveShadow = true;
   return m;
 }
-const sphere = new T.SphereGeometry(1, 32, 20);
-function oval(p, c, x, y, z, a, b, d) {
-  const o = mesh(p, sphere, c, x, y, z, { roughness: 0.47 });
-  o.scale.set(a, b, d);
-  return o;
-}
 // Long grain and fine flour noise
 function woodTexture() {
   const canvas = document.createElement("canvas");
@@ -173,14 +167,13 @@ for (let i = 0; i < 15; i++)
   );
 stack.add(wrappers);
 const recipes = [
-  ["韭菜鮮肉", ivory, 0xa9543d],
-  ["菠菜鮮蝦", 0xb5d580, 0xff8654],
-  ["南瓜玉米", 0xffbd52, 0xef9e29],
-  ["紅麴干貝", 0xffa699, 0xffdbab],
-  ["紫薯芋泥", 0xcaa7df, 0x955985],
-  ["竹炭香菇", 0x514a49, 0x835034],
+  ["韭菜鮮肉", ivory],
+  ["菠菜鮮蝦", 0xb5d580],
+  ["南瓜玉米", 0xffbd52],
+  ["紅麴干貝", 0xffa699],
+  ["紫薯芋泥", 0xcaa7df],
+  ["竹炭香菇", 0x514a49],
 ];
-const baseFilling = oval(bowl, ivory, 0, 0.635, 0, 1.61, 0.96, 1.61);
 const ingredients = filling(bowl, 1650, 1.62);
 ingredients.position.y = 0.59;
 const flour = new T.InstancedMesh(
@@ -199,7 +192,6 @@ for (let i = 0; i < flour.count; i++) {
 scene.add(flour);
 const work = put(scene, new T.Group());
 const stuffing = put(work, new T.Group());
-const core = oval(stuffing, 0xffffff, 0, 0.22, 0, 0.56, 0.21, 0.46);
 const mince = filling(stuffing, 305, 0.64);
 const fillingShadow = contact(work);
 fillingShadow.position.y = 0.036;
@@ -419,10 +411,8 @@ function begin() {
     const spec = run.order[run.piece - 1];
     state = { ...spec, recipe: recipes[spec.flavor] };
   } else state = sample(total + 1);
-  const [name, dough, meat] = state.recipe;
+  const [name, dough] = state.recipe;
   skin.material.color.set(dough);
-  baseFilling.material.color.set(meat).multiplyScalar(0.76);
-  core.material.color.set(meat);
   for (const batch of [mince, ingredients])
     batch.userData.prepare(recipes.indexOf(state.recipe));
   document.querySelector("#dish").textContent =

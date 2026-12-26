@@ -48,12 +48,14 @@ describe("dough during folding", () => {
     );
   }
 });
-it("reuses the same three instance buffers through repeated recipe changes", () => {
+it("reuses the same four instance buffers through repeated recipe changes", () => {
   const batch = filling(new Group(), 305, 0.64);
   const buffers = batch.children.map((m) => m.instanceMatrix);
   for (let i = 0; i < 60; i++) {
     batch.userData.prepare(i % 6);
-    const [base, cuts, shrimp] = batch.children;
+    const [base, cuts, shrimp, body] = batch.children;
+    expect(body.count).toBe(1);
+    expect(shrimp.count).toBe(i % 6 === 1 ? 1 : 0);
     expect(base.count + cuts.count).toBe(305);
     expect(shrimp.visible).toBe(i % 6 === 1);
     batch.children.forEach((m, j) => {
@@ -61,4 +63,21 @@ it("reuses the same three instance buffers through repeated recipe changes", () 
       expect(m.count).toBeLessThanOrEqual(buffers[j].count);
     });
   }
+});
+
+it("restores the kernel geometry after switching detail and recipes", () => {
+  const batch = filling(new Group(), 305, 0.64);
+  const cuts = batch.children[1];
+  batch.userData.prepare(2);
+  const kernel = cuts.geometry;
+  batch.userData.setDetail(1);
+  const simple = cuts.geometry;
+  expect(simple.index.count).toBe(36);
+  batch.userData.prepare(0);
+  batch.userData.prepare(2);
+  expect(cuts.geometry).toBe(simple);
+  batch.userData.setDetail(0);
+  expect(cuts.geometry).toBe(kernel);
+  batch.userData.prepare(3);
+  expect(cuts.geometry).not.toBe(kernel);
 });
