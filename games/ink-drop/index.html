@@ -726,16 +726,33 @@
         transform: translateX(-4%);
       }
     }
+    .pilot .badge path { display: none; }
+    .pilot[data-pose='attack'] .bolt,
+    .pilot[data-pose='counter'] .bolt,
+    .pilot[data-pose='counter'] .shield,
+    .pilot[data-pose='block'] .shield { display: inline; }
+    .pilot[data-pose='counter'] .shield { transform: translateX(-32px); }
+    .pilot[data-pose='danger'] .eyes { stroke: #ffda63; }
+    .pilot[data-pose='win'] .eyes { stroke: white; }
+    .reaction {
+      height: 2.2cqw;
+      color: #ffe578;
+      font: 900 1.9cqw system-ui;
+      letter-spacing: .12em;
+    }
     svg[data-pose='loss'] {
       opacity: 0.6;
     }
     @media (prefers-reduced-motion: no-preference) {
+      svg[data-pose='counter'],
       svg[data-pose='attack'] {
         animation: charge 0.4s ease-out;
       }
+      .pink svg[data-pose='counter'],
       .pink svg[data-pose='attack'] {
         scale: -1 1;
       }
+      svg[data-pose='block'],
       svg[data-pose='win'] {
         animation: jump 0.62s ease 2;
       }

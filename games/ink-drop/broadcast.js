@@ -33,7 +33,7 @@ export function createBroadcast() {
       qr.width = qr.height = (n + 8) * scale;
       g.fillStyle = '#fff';
       g.fillRect(0, 0, qr.width, qr.height);
-      g.fillStyle = '#06091b';
+      g.fillStyle = '#000';
       for (let y = 0; y < n; y++)
         for (let x = 0; x < n; x++)
           if (code.isDark(y, x))

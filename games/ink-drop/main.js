@@ -1,6 +1,6 @@
 import { createSolo, difficulties, summary, verdict } from './solo.js';
 import { createBroadcast } from './broadcast';
-import { faces } from './mascot';
+import { faces, portrait } from './mascot';
 import { controlsFor } from './controls';
 import { createHud } from './hud';
 import { toggleSound, effect } from './effects';
@@ -213,7 +213,7 @@ function start(seed = Math.floor(Math.random() * 4294967296)) {
   $('.stats').innerHTML = boards
     .map(
       (b, i) =>
-        `<div class="${i ? 'pink' : 'blue'}"><svg viewBox="0 0 13 10"><path d="${i ? 'M1 0h2v2h7V0h2v3h1v5h-2v2H9V8H4v2H2V8H0V3h1Z' : 'M3 0h2v2h3V0h2v2h2v2h1v4h-2V6h-1v3H8V8H5v1H3V6H2v2H0V4h1V2h2Z'}"/><path fill="#090c20" d="M3 4h2v2H3zM8 4h2v2H8z"/></svg>${names[i]} · ${b.auto ? 'CPU' : i + 1 + 'P'}<b></b></div>`,
+        `<div class="${i ? 'pink' : 'blue'}">${portrait(i)}<span class="pilot-name">${names[i]}<span class="seat"> · ${b.auto ? 'CPU' : i + 1 + 'P'}</span><span class="callout"></span></span><b></b></div>`,
     )
     .join('');
   hud.score(wins);
@@ -221,7 +221,7 @@ function start(seed = Math.floor(Math.random() * 4294967296)) {
     el.innerHTML =
       $('.stats').children[i].querySelector('svg').outerHTML +
       names[i] +
-      '<small>消行</small><b>0</b><small>發送行數</small><b>0</b><small>最高連擊</small><b>0</b>';
+      '<div class="reaction"></div><small>消行</small><b>0</b><small>發送行數</small><b>0</b><small>最高連擊</small><b>0</b>';
   });
   updateFaces = faces();
 }
@@ -391,7 +391,7 @@ function drawImpact({ event: e, side, age }) {
       if (t >= 0 && t <= 1 && cubes.count < cubes.instanceMatrix.count)
         cube(
           5.5 + 14 * (side ? 1 - t : t),
-          2 + 2.55 * Math.sin(t * Math.PI),
+          2 + 1.94 * Math.sin(t * Math.PI),
           side ? 5 : 1,
           0.38 - k * 0.023,
         );
@@ -585,7 +585,11 @@ function frame(now) {
   updateGuess();
   hud.render(view, replay?.left ?? left, dt);
   broadcast.render(replay?.left ?? left);
-  updateFaces(view, replay ? null : winner(boards, left), dt);
+  updateFaces(
+    view,
+    replay ? null : winner(boards, left),
+    replay?.impacts ?? impacts,
+  );
   solo.render(boards[0], !delay);
   // Keep the composited WebGL image between board steps. The handwriting,
   // clock and HUD above are driven independently.

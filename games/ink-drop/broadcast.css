@@ -46,6 +46,9 @@
   image-rendering: pixelated;
   background: white;
 }
+.callout {
+  display: none;
+}
 @media (max-aspect-ratio: 4/5) {
   body.clean main {
     width: min(99vw, 56dvh, 1200px);
@@ -95,6 +98,27 @@
   .clean .stats {
     font-size: 3cqw;
     margin-bottom: 2cqw;
+  }
+  .clean .stats .pilot {
+    width: 8.4cqw;
+    height: 4.8cqw;
+    overflow: visible;
+  }
+  .clean .stats .pilot-name {
+    font-size: 2.8cqw;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .clean .stats .seat,
+  .clean .stats .callout:not(:empty) {
+    display: block;
+    font-size: 2.4cqw;
+  }
+  .clean .stats .callout {
+    color: #ffe578;
+  }
+  .clean .stats .pilot-name:has(.callout:not(:empty)) .seat {
+    display: none;
   }
   .clean .stats b {
     font-size: 4cqw;
@@ -219,7 +243,7 @@
     font-size: min(1.1vw, 17px);
   }
   #qr {
-    width: min(100%, 18.65vw);
+    width: min(100%, 18vw);
   }
 }
 
