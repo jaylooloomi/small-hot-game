@@ -33,9 +33,11 @@ import { trackEvent } from './ui/analytics';
 import { GameSoundEngine } from './ui/audio';
 import {
   RankingResponse,
+  displayPercentile,
   getPersonalBest,
   submitRoundAndRank,
 } from './ui/ranking';
+import { copyShareText } from './ui/shareCopy';
 import { ShareCardInput, downloadShareCard } from './ui/shareCard';
 
 const LOCALE_ORDER: Locale[] = ['zh-TW', 'en', 'ja'];
@@ -47,6 +49,17 @@ const LOCALE_LABELS: Record<Locale, string> = {
 
 const TIME_ORDER: TimeOfDay[] = ['day', 'sunset', 'night'];
 const QUALITY_ORDER: QualityTier[] = ['high', 'medium', 'low'];
+/** Shown when clipboard/share is unavailable or denied (not part of the skin copy). */
+const COPY_FAILED_TOAST: Record<Locale, string> = {
+  'zh-TW': '無法自動複製，請在下方手動選取複製',
+  en: 'Could not copy automatically. Select and copy the text below.',
+  ja: '自動コピーできませんでした。下の文章を選んでコピーしてください',
+};
+const MANUAL_COPY_HINT: Record<Locale, string> = {
+  'zh-TW': '手動複製：',
+  en: 'Copy by hand:',
+  ja: '手動でコピー：',
+};
 const QUALITY_SHORT: Record<QualityTier, string> = {
   high: 'HD',
   medium: 'MD',
@@ -974,7 +987,7 @@ class DontLookBackApp {
       score: ranking.verifiedScore,
       items: snap.itemsCompleted,
       escaped,
-      percentile: ranking.percentile ?? 'none',
+      percentile: displayPercentile(ranking.percentile) ?? 'none',
     });
   }
 
@@ -1028,7 +1041,7 @@ class DontLookBackApp {
       completedItemIds: snap.completedItemIds,
       itemMap: this.skin.itemMap,
       closeCalls: snap.closeCalls,
-      percentile: ranking.percentile,
+      percentile: displayPercentile(ranking.percentile),
       personalBest: ranking.personalBest,
       escaped,
       endingEmoji,
@@ -1092,8 +1105,8 @@ class DontLookBackApp {
           <span>⚡ ${t.closeCallsLabel(snap.closeCalls)}</span>
         </div>
         <div class="percentile-banner">${
-          ranking.percentile !== null
-            ? t.percentileText(ranking.percentile)
+          displayPercentile(ranking.percentile) !== null
+            ? t.percentileText(displayPercentile(ranking.percentile)!)
             : t.personalBestText(personalBestText)
         }</div>
         ${countryStripHtml}
@@ -1150,26 +1163,54 @@ class DontLookBackApp {
         formatSkinScore(ranking.verifiedScore, this.skin.id, this.locale),
         snap.itemsCompleted,
         t.shareProof(
-          ranking.percentile,
+          displayPercentile(ranking.percentile),
           formatSkinScore(ranking.personalBest, this.skin.id, this.locale)
         ),
         escaped
       );
       const url = typeof window !== 'undefined' ? window.location.href : '';
-      const fullText = `${shareText}\n${url}`;
-
-      try {
-        if (navigator.share && /Mobi|Android|iPhone/i.test(navigator.userAgent)) {
-          await navigator.share({ title: t.title, text: shareText, url });
-        } else if (navigator.clipboard) {
-          await navigator.clipboard.writeText(fullText);
+      const outcome = await copyShareText(
+        { title: t.title, text: shareText, url },
+        {
+          isMobile: /Mobi|Android|iPhone/i.test(navigator.userAgent),
+          share: navigator.share ? (data) => navigator.share(data) : undefined,
+          writeText: navigator.clipboard
+            ? (text) => navigator.clipboard.writeText(text)
+            : undefined,
+          track: () => trackEvent('share_copy', { score: ranking.verifiedScore, skin: this.skin.id }),
         }
-        trackEvent('share_copy', { score: ranking.verifiedScore, skin: this.skin.id });
+      );
+
+      if (outcome === 'shared' || outcome === 'copied') {
         this.showToast(t.copiedToast);
-      } catch {
-        this.showToast(t.copiedToast);
+      } else if (outcome === 'failed') {
+        // Copy did not work (no clipboard, or permission denied): say so and offer the text to select by hand.
+        this.showToast(COPY_FAILED_TOAST[this.locale]);
+        this.showManualCopyBox(`${shareText}\n${url}`);
       }
+      // 'cancelled': the user closed the share sheet; no message.
     });
+  }
+
+  private showManualCopyBox(text: string): void {
+    const modal = document.getElementById('result-modal');
+    if (!modal) return;
+    let box = document.getElementById('share-manual-text') as HTMLTextAreaElement | null;
+    if (!box) {
+      const wrap = document.createElement('div');
+      wrap.className = 'manual-copy-wrap';
+      wrap.innerHTML = `<div class="manual-copy-hint">${MANUAL_COPY_HINT[this.locale]}</div>`;
+      box = document.createElement('textarea');
+      box.id = 'share-manual-text';
+      box.className = 'manual-copy-box';
+      box.readOnly = true;
+      box.rows = 4;
+      wrap.appendChild(box);
+      modal.appendChild(wrap);
+    }
+    box.value = text;
+    box.focus();
+    box.select();
   }
 
   private showToast(msg: string): void {

@@ -3,6 +3,14 @@ import { SkinId } from '../i18n/locales';
 import { GameSkinDefinition } from '../skins/types';
 import { getAnonId } from './analytics';
 
+/**
+ * The percentile to DISPLAY. Real values below 1 (0 = nobody scored lower yet) are not shown as
+ * "beats 0%"; callers fall back to the personal best instead. Returns null when nothing should be shown.
+ */
+export function displayPercentile(percentile: number | null | undefined): number | null {
+  return typeof percentile === 'number' && percentile >= 1 ? percentile : null;
+}
+
 export interface RankingResponse {
   verified: boolean;
   verifiedScore: number;

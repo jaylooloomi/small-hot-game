@@ -96,12 +96,18 @@ export function sanitizeAnonId(value: unknown): string | null {
 }
 
 /**
- * Real percentile: share of runs with a strictly lower score among all runs of the skin.
- * Returns null until REAL_PERCENTILE_MIN_RUNS runs exist, so no estimate is ever published.
+ * Real percentile: share of runs (among all runs of the skin, this one included) with a
+ * strictly lower score, rounded DOWN to a whole percent. Returns null until
+ * REAL_PERCENTILE_MIN_RUNS runs exist, so no estimate is ever published.
+ *
+ * - Not clamped to 1..99: 0 means "no run scored lower" (lowest or tied-lowest), shown honestly.
+ * - Rounded down with integer math, so the value never claims more than the data supports
+ *   and 100 can never appear (a tie with everyone is 0, not 100).
  */
 export function computeRealPercentile(lowerCount: number, totalRuns: number): number | null {
   if (totalRuns < REAL_PERCENTILE_MIN_RUNS) return null;
-  return Math.max(1, Math.min(99, Math.round((lowerCount / totalRuns) * 100)));
+  const lower = Math.min(Math.max(0, Math.floor(lowerCount)), totalRuns - 1);
+  return Math.floor((lower * 100) / totalRuns);
 }
 
 export async function handleWorkerRequest(request: Request, env: Env): Promise<Response> {

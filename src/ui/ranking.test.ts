@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { catSkin } from '../skins/cat/skin';
-import { submitRoundAndRank } from './ranking';
+import { displayPercentile, submitRoundAndRank } from './ranking';
 import { ANON_ID_STORAGE_KEY } from './analytics';
 
 function memoryStorage() {
@@ -14,7 +14,22 @@ function memoryStorage() {
 
 const params = { skin: catSkin, seed: 42, inputs: [], endingKey: 'caught_red_pawed' };
 
+describe('displayPercentile: 0 is not shown as "beats 0%"', () => {
+  it('shows real values from 1 to 99 and hides null and 0', () => {
+    expect(displayPercentile(null)).toBeNull();
+    expect(displayPercentile(undefined)).toBeNull();
+    expect(displayPercentile(0)).toBeNull();
+    expect(displayPercentile(1)).toBe(1);
+    expect(displayPercentile(99)).toBe(99);
+  });
+});
+
 describe('submitRoundAndRank: real data only (排名只用真實資料)', () => {
+  beforeEach(() => {
+    // Tests must not depend on the developer's environment: pin the ranking API off explicitly.
+    vi.stubEnv('VITE_RANKING_API', '');
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

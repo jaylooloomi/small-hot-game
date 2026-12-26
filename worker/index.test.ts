@@ -88,8 +88,17 @@ describe('real percentile threshold (全體滿 1,000 局才回傳真實百分比
     seedRuns(db, 999);
     const { json } = await postScore(env);
     expect(typeof json.percentile).toBe('number');
-    expect(json.percentile).toBeGreaterThanOrEqual(1);
-    expect(json.percentile).toBeLessThanOrEqual(99);
+    // Current run scores 0 and every seeded run scores 0 => nobody is strictly lower => honest 0.
+    expect(json.percentile).toBe(0);
+    expect(json.percentileMode).toBe('real');
+  });
+
+  it('lowest real score is reported as 0, not clamped to 1', async () => {
+    const { db, env } = setup();
+    seedRuns(db, 999, { score: 5 });
+    const { json } = await postScore(env);
+    expect(json.score).toBe(0);
+    expect(json.percentile).toBe(0);
     expect(json.percentileMode).toBe('real');
   });
 
@@ -226,5 +235,37 @@ describe('sanitizeAnonId', () => {
     expect(sanitizeAnonId('user@example.com')).toBeNull();
     expect(sanitizeAnonId(undefined)).toBeNull();
     expect(sanitizeAnonId(123)).toBeNull();
+  });
+});
+
+describe('computeRealPercentile edge cases (真實排名極值與同分)', () => {
+  it('no run strictly lower (lowest or all tied) is 0', () => {
+    expect(computeRealPercentile(0, 1000)).toBe(0);
+    expect(computeRealPercentile(0, 1_000_000)).toBe(0);
+  });
+
+  it('all runs tied at the same score: every run is 0, never 100', () => {
+    for (const total of [1000, 1001, 5000]) {
+      expect(computeRealPercentile(0, total)).toBe(0);
+    }
+  });
+
+  it('highest possible: all other runs lower gives 99 (rounded down), never 100', () => {
+    expect(computeRealPercentile(999, 1000)).toBe(99);
+    expect(computeRealPercentile(9999, 10000)).toBe(99);
+    expect(computeRealPercentile(1_000_000 - 1, 1_000_000)).toBe(99);
+  });
+
+  it('rounds down with integer math (no floating-point surprises)', () => {
+    expect(computeRealPercentile(2900, 10000)).toBe(29); // 29/100*100 = 28.999... in floats
+    expect(computeRealPercentile(2999, 10000)).toBe(29); // 29.99 rounds down to 29
+    expect(computeRealPercentile(570, 1000)).toBe(57);
+    expect(computeRealPercentile(1, 1000)).toBe(0); // 0.1% is not reported as 1%
+    expect(computeRealPercentile(10, 1000)).toBe(1);
+  });
+
+  it('clamps impossible inputs instead of exceeding 99 or going negative', () => {
+    expect(computeRealPercentile(-5, 1000)).toBe(0);
+    expect(computeRealPercentile(5000, 1000)).toBe(99);
   });
 });

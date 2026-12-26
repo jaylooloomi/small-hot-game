@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANON_ID_STORAGE_KEY, getAnonId, trackEvent } from './analytics';
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -10,6 +10,12 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 describe('anonymous analytics (匿名統計)', () => {
+  beforeEach(() => {
+    // Pin both endpoint variables off so results do not depend on the developer's .env or shell.
+    vi.stubEnv('VITE_RANKING_API', '');
+    vi.stubEnv('VITE_ANALYTICS_ENDPOINT', '');
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
