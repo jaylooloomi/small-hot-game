@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>暮森棋譚 · Duskwood</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c080a;
+      color: #ffebc1;
+      font: 15px system-ui;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    body:after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      box-shadow: inset 0 0 12vw #080309db;
+      pointer-events: none;
+    }
+    aside,
+    footer,
+    header {
+      position: fixed;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    header {
+      top: 18px;
+      left: 2vw;
+      right: 2vw;
+      justify-content: space-between;
+    }
+    strong {
+      font: bold 24px serif;
+      letter-spacing: 4px;
+      text-shadow: 0 2px 5px black;
+    }
+    small {
+      display: block;
+      color: #dfb670;
+      font: 11px Georgia;
+      letter-spacing: 5px;
+    }
+    aside,
+    footer {
+      background: #140f12ec;
+      border: 1px solid #86643b;
+      padding: 12px;
+      border-radius: 9px;
+      box-shadow: 0 6px 24px #0008;
+    }
+    aside {
+      left: 2vw;
+      bottom: 17%;
+      display: grid;
+      width: 165px;
+      line-height: 1.7;
+    }
+    footer {
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+    }
+    button,
+    select,
+    a {
+      font: inherit;
+      text-decoration: none;
+      color: #ffeac0;
+      border: 1px solid #977046;
+      background: #221b1c;
+      padding: 9px 13px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:hover,
+    a:hover,
+    #step {
+      background: #ecbf71;
+      color: #24100c;
+    }
+    b {
+      font: 18px Georgia;
+    }
+    #note {
+      color: #d9c9ae;
+      font-size: 13px;
+    }
+    dialog {
+      background: #20171a;
+      color: #ffeac0;
+      border: 1px solid tan;
+      max-width: min(410px, 94vw);
+      line-height: 1.9;
+    }
+    dialog::backdrop {
+      background: #070413aa;
+    }
+    .clean :is(header, aside, footer),
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 960px) {
+      aside {
+        bottom: 82px;
+        display: flex;
+        width: 96%;
+        justify-content: center;
+        flex-wrap: wrap;
+        padding: 5px;
+        font-size: 12px;
+      }
+      b {
+        font-size: 14px;
+      }
+      header {
+        top: 8px;
+      }
+      footer {
+        padding: 6px;
+        gap: 4px;
+        bottom: 10px;
+      }
+      button,
+      select,
+      a {
+        font-size: 13px;
+        padding: 8px;
+      }
+      strong {
+        font-size: 17px;
+      }
+      small {
+        letter-spacing: 2px;
+      }
+    }
+  </style>
+  <header>
+    <strong>暮森棋譚<small>DUSKWOOD</small></strong>
+    <div>
+      <select id="mode" aria-label="模式">
+        <option>無盡沙盒</option>
+        <option>單人探索</option>
+        <option>雙人對戰</option>
+      </select>
+      <button id="help">玩法</button> <a href="../../">大廳</a>
+    </div>
+  </header>
+  <aside>
+    <span id="world"></span><b id="hp"></b><span id="turn"></span
+    ><span id="note"></span>
+  </aside>
+  <footer>
+    <button id="step"></button
+    ><select id="brush" aria-label="沙盒工具">
+      <option>移動視角</option>
+      <option>種松樹</option>
+      <option>砌石牆</option>
+      <option>點營火</option>
+      <option>放水晶</option>
+      <option>雷擊</option>
+      <option>清除</option></select
+    ><button id="speed">1×</button><button id="retry">重演</button
+    ><button id="fresh">換境</button>
+  </footer>
+  <dialog>
+    <strong>暮森棋譚</strong>
+    <p>
+      沙盒會自動循環。選擇工具後點棋格改造戰場。水晶回復 2 點，營火回復 4
+      點，雷擊造成 2 點傷害。保留連通的道路才能造牆或種樹。
+    </p>
+    <p>
+      雙人共用裝置。點己方棋子，再點亮格移動或紅框攻擊。共享 3
+      點行動，每步或每擊花 1 點。劍士近戰傷害 3，術士射程 3、傷害
+      2，可隔牆。紫格輪末扣 2 點。消滅對手即獲勝。
+    </p>
+    <p>
+      單人操控藍隊，收集三枚金晶後到右上方光門。重演會從相同初始地圖重新開始，換境會產生新地圖。
+    </p>
+    拖曳旋轉，滾輪或雙指縮放。按 H 切換介面。
+    <form method="dialog"><button>繼續</button></form>
+  </dialog>
+  <script type="module" src="./game.js"></script>
+</html>

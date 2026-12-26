@@ -553,6 +553,55 @@ export const PORTAL_GAMES: readonly PortalGameEntry[] = [
     },
   },
   {
+    "id": "duskwood",
+    "status": "playable",
+    "size": "half",
+    "route": "games/duskwood/",
+    "coverImage": "portal/thumb-duskwood.jpg",
+    "copy": {
+      "zh-TW": {
+        "title": "暮森棋譚",
+        "description": "在燭光和彩窗下看兩隊棋子交鋒。種樹、砌牆、降下雷擊，或親自帶隊尋找金晶。",
+        "playLabel": "進入棋局",
+        "howToLabel": "玩法說明",
+        "howToSteps": [
+          "預設自動循環，選工具後點棋格，按繼續觀戰。也能切換單人探索或同機雙人。"
+        ],
+        "tip": "按 H 隱藏介面，適合直播。"
+      },
+      "en": {
+        "title": "Duskwood",
+        "description": "Watch a candlelit duel, reshape the forest or hunt for golden shards.",
+        "playLabel": "Play",
+        "howToLabel": "How to play",
+        "howToSteps": [
+          "Pick a tool, tap tiles and resume the loop. Switch to solo exploration or local duels in the top menu."
+        ],
+        "tip": "Press H to hide controls."
+      },
+      "ja": {
+        "title": "暮れの森の棋譚",
+        "description": "ろうそくの光で戦う駒たち。森を作り変えたり、金の結晶を探したりしよう。",
+        "playLabel": "遊ぶ",
+        "howToLabel": "遊び方",
+        "howToSteps": [
+          "道具でマスを編集し、再開して観戦。上のメニューで探索や対人戦にも切り替えられます。"
+        ],
+        "tip": "H キーで画面の表示を切り替えます。"
+      },
+      "ko": {
+        "title": "황혼의 숲",
+        "description": "촛불 아래의 결투를 지켜보거나 숲을 바꾸고 황금 수정을 찾으세요.",
+        "playLabel": "플레이",
+        "howToLabel": "게임 방법",
+        "howToSteps": [
+          "도구로 칸을 편집하고 재개하세요. 상단 메뉴에서 탐험이나 2인 대전도 선택할 수 있습니다."
+        ],
+        "tip": "H 키로 조작 화면을 숨깁니다."
+      }
+    }
+  },
+  {
     id: 'off-time',
     status: 'coming-soon',
     size: 'third',
