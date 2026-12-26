@@ -78,9 +78,6 @@ body:not(.playing) #game,
   background: #ffce53;
 }
 @media (max-width: 600px) {
-  aside {
-    flex-direction: column;
-  }
   #game {
     bottom: 3vh;
   }
@@ -117,11 +114,6 @@ body:not(.playing) #game,
   transform: translateY(2px);
 }
 @media (max-width: 360px) {
-  #start,
-  #hide {
-    font-size: 12px;
-    padding: 8px;
-  }
   #feedback {
     font-size: 14px;
   }
@@ -171,107 +163,6 @@ body:not(.playing) #game,
     padding: 6px;
   }
 }
-@media (min-width: 601px) and (max-width: 760px) {
-  aside button {
-    padding: 9px;
-    font-size: 12px;
-  }
-  header {
-    padding: 10px;
-  }
-}
-header {
-  border-radius: 22px;
-  padding: 14px 19px;
-  background: linear-gradient(140deg, #fffffff2, #effcfee0);
-  box-shadow: 0 5px 28px #13334b14;
-}
-#weather {
-  pointer-events: auto;
-  display: block;
-  background: #d1edef;
-  font-size: 12px;
-  margin-top: 10px;
-  padding: 6px 12px;
-}
-#weather:hover {
-  background: #ffcf56;
-}
-.playing #weather,
-.following #weather {
-  display: none;
-}
-@media (max-height: 520px) {
-  header {
-    padding: 6px 10px;
-  }
-  header small {
-    display: none;
-  }
-  #weather {
-    margin-top: 3px;
-  }
-}
-@media (max-width: 450px) {
-  header {
-    padding: 10px 12px;
-    left: 3vw;
-  }
-  h1 {
-    font-size: 21px;
-  }
-}
-@media (max-height: 550px) and (min-width: 480px) {
-  aside {
-    flex-direction: row;
-    top: 3vh;
-    right: 2vw;
-    gap: 5px;
-  }
-  aside button {
-    font-size: 12px;
-    padding: 8px 10px;
-  }
-  nav {
-    bottom: 2vh;
-    padding: 5px;
-    gap: 4px;
-    width: auto;
-    flex-wrap: nowrap;
-  }
-  nav button {
-    padding: 8px;
-  }
-  label {
-    padding: 0 4px;
-  }
-  input {
-    width: 65px;
-  }
-  header {
-    top: 3vh;
-    left: 2vw;
-    font-size: 12px;
-  }
-  header h1 {
-    font-size: 17px;
-  }
-  #weather {
-    padding: 4px 9px;
-  }
-}
-#album {
-  pointer-events: auto;
-  display: inline-block;
-  background: #ffe292;
-  margin-top: 7px;
-  padding: 6px 11px;
-  font-size: 12px;
-}
-#weather {
-  display: inline-block;
-}
-:is(.playing, .following) :is(#album, #weather),
 :is(.playing, .following, .clean) :is(#star, #notice) {
   display: none;
 }
@@ -361,17 +252,15 @@ header {
 @media (max-width: 900px) {
   #notice {
     top: auto;
-    bottom: 17vh;
+    bottom: max(17vh, 105px);
+  }
+}
+@media (max-width: 700px) {
+  #notice {
+    bottom: max(22vh, 142px);
   }
 }
 @media (max-width: 600px) {
-  #notice {
-    bottom: 22vh;
-  }
-  #weather,
-  #album {
-    display: block;
-  }
   #roster {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -389,13 +278,6 @@ header {
     left: 35%;
     padding: 6px;
     font-size: 11px;
-  }
-  #album,
-  #weather {
-    display: inline-block;
-    font-size: 10px;
-    padding: 4px;
-    margin-top: 3px;
   }
 }
 @media (max-width: 700px) and (max-height: 550px) {
@@ -571,32 +453,5 @@ header {
 @media (max-height: 520px) {
   #history.paired span {
     line-height: 19px;
-  }
-}
-#route {
-  pointer-events: auto;
-  display: inline-block;
-  font-size: 12px;
-  background: #146572;
-  color: white;
-  margin-top: 6px;
-  padding: 6px 10px;
-}
-#route:hover {
-  background: #084955;
-}
-:is(.playing, .following) #route {
-  display: none;
-}
-@media (max-width: 930px) {
-  #route {
-    display: block;
-  }
-}
-@media (max-height: 550px) {
-  #route {
-    font-size: 10px;
-    padding: 4px 7px;
-    margin-top: 4px;
   }
 }

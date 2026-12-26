@@ -19,6 +19,7 @@ import {
   tricks,
   type Trick,
 } from "./motion";
+import "./hud.css";
 import "./game.css";
 import { Summit, rounds, gap, timingZone } from "./summit";
 let challenge: Summit | undefined;
@@ -243,7 +244,7 @@ function mountRoute() {
   const model = stages.get(route) ?? buildStage(route);
   stages.set(route, model);
   scene.add(model.stage);
-  routeButton.textContent = route.name + "  ↻";
+  routeButton.querySelector("span")!.textContent = route.name;
   return model;
 }
 let current = mountRoute();
@@ -373,20 +374,44 @@ function layout(n: number) {
     b.lastTime = b.phase;
   });
   el("count").textContent = count + " 隻";
+  el("minus").disabled = count === 1;
+  el("plus").disabled = count === birds.length;
 }
 layout(count);
 el("plus").onclick = () => layout(count + 1);
 el("minus").onclick = () => layout(count - 1);
 el("pause").onclick = () => {
   paused = !paused;
-  el("pause").textContent = paused ? "▶　繼續" : "Ⅱ　暫停";
+  const button = el("pause");
+  button.classList.toggle("paused", paused);
+  button.title = paused ? "繼續" : "暫停";
+  button.setAttribute("aria-label", button.title);
 };
+function displayTuning() {
+  const speed = (Number(el("speed").value) / 100).toFixed(2) + "×";
+  const variation = el("variation").value + "%";
+  el("speedValue").textContent = speed;
+  el("variationValue").textContent = variation;
+  el("speed").setAttribute("aria-valuetext", speed);
+  el("variation").setAttribute("aria-valuetext", variation);
+}
+el("speed").oninput = el("variation").oninput = displayTuning;
+displayTuning();
+let hintTimer: number | undefined;
 function hide() {
   if (challenge) return;
-  document.body.classList.toggle("clean");
+  const clean = document.body.classList.toggle("clean");
+  const hint = el("restoreHint");
+  clearTimeout(hintTimer);
+  hint.hidden = !clean;
+  if (clean)
+    hintTimer = window.setTimeout(() => {
+      hint.hidden = true;
+    }, 2100);
 }
 el("hide").onclick = hide;
-if (new URLSearchParams(location.search).get("clean") === "1") hide();
+if (new URLSearchParams(location.search).get("clean") === "1")
+  document.body.classList.add("clean");
 onkeydown = (e) => {
   if (!book.open && e.key.toLowerCase() === "h") hide();
 };
@@ -810,7 +835,11 @@ const topControls = document.querySelector("aside")!,
 let feedbackTime = 0;
 let message = "";
 function updateBadge() {
-  el("album").textContent = "★ " + hunt.album.size + " / " + names.length;
+  el("albumLabel").textContent = hunt.album.size + " / " + names.length;
+  el("album").setAttribute(
+    "aria-label",
+    "幸運星圖鑑，已收集 " + hunt.album.size + " 隻，共 " + names.length + " 隻",
+  );
 }
 updateBadge();
 el("album").onclick = () => {

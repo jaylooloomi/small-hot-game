@@ -5,117 +5,69 @@
     content="width=device-width, initial-scale=1"
   />
   <title>企鵝登登隊 · Stair Loop</title>
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      margin: 0;
-      overflow: hidden;
-      color: #113e50;
-      background: #c2e5e8;
-      font: 600 14px system-ui;
-    }
-    canvas {
-      display: block;
-    }
-    header,
-    nav,
-    aside {
-      position: fixed;
-      z-index: 1;
-    }
-    header {
-      left: 4vw;
-      top: 5vh;
-      pointer-events: none;
-    }
-    small {
-      letter-spacing: 4px;
-      color: #167885;
-      font-weight: 900;
-    }
-    h1 {
-      font-size: clamp(24px, 3vw, 44px);
-      margin: 5px 0;
-      letter-spacing: 2px;
-    }
-    aside {
-      right: 4vw;
-      top: 5vh;
-    }
-    nav {
-      bottom: 4vh;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #ffffffee;
-      padding: 8px;
-      border-radius: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      box-shadow: 0 8px 30px #10445624;
-      white-space: nowrap;
-    }
-    button {
-      background: #fff;
-      border: 0;
-      border-radius: 17px;
-      color: inherit;
-      font: inherit;
-      padding: 12px;
-      cursor: pointer;
-    }
-    button:hover {
-      background: #ffdc87;
-    }
-    #pause {
-      background: #124656;
-      color: white;
-    }
-    label {
-      display: grid;
-      gap: 4px;
-      padding: 0 8px;
-      font-size: 12px;
-    }
-    input {
-      width: 90px;
-      accent-color: #ed6247;
-      margin: 0;
-    }
-    body.clean :is(header, aside, nav) {
-      display: none;
-    }
-    @media (max-width: 570px) {
-      nav {
-        width: 94%;
-        flex-wrap: wrap;
-        gap: 2px;
-      }
-      button {
-        padding: 10px;
-      }
-      input {
-        width: 104px;
-      }
-      aside {
-        top: 3vh;
-      }
-      header {
-        top: 3vh;
-      }
-    }
-  </style>
   <header>
-    <small>STAIR LOOP</small>
-    <h1>企鵝登登隊</h1>
-    登頂　<span id="laps">000</span> 次
-    <button id="route" aria-label="切換滑道"></button
-    ><button id="weather" aria-label="切換日夜與天氣"></button>
-    <button id="album" aria-haspopup="dialog">★ 0 / 15</button>
+    <div class="identity">
+      <svg class="mascot" viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="32" r="26" fill="#163a50" />
+        <path
+          fill="#fff9ee"
+          d="M9 34Q12 18 30 26Q48 18 51 34C59 59 1 59 9 34"
+        />
+        <g fill="#16324a">
+          <ellipse cx="21" cy="34" rx="2.6" ry="3.7" />
+          <ellipse cx="39" cy="34" rx="2.6" ry="3.7" />
+        </g>
+        <g fill="#ff9b87">
+          <ellipse cx="15" cy="40" rx="4" ry="2.5" />
+          <ellipse cx="45" cy="40" rx="4" ry="2.5" />
+        </g>
+        <path fill="#ffac27" d="M23 39Q30 32 37 39Q30 48 23 39" />
+        <g transform="rotate(-9 30 20)">
+          <path fill="#fc6345" d="M8 20Q9 3 30 3T52 20" />
+          <rect x="4" y="15" width="52" height="8" rx="4" fill="#ef482f" />
+          <circle cx="29" cy="5" r="5" fill="white" />
+          <path
+            stroke="white"
+            stroke-width="3"
+            stroke-linecap="round"
+            d="M15 13L19 10"
+          />
+        </g>
+      </svg>
+      <div>
+        <h1>企鵝登登隊</h1>
+        <div class="record">登頂 <strong id="laps">000</strong> 次</div>
+      </div>
+    </div>
+    <div class="modes">
+      <button id="route" title="切換滑道">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 5h11a4 4 0 0 1 0 8H8a3 3 0 1 0 0 6h11M8 2 5 5l3 3" />
+        </svg>
+        <span id="routeLabel"></span>
+      </button>
+      <button id="weather" title="切換日夜與天氣">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path
+            d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"
+          />
+        </svg>
+        <span id="skyLabel"></span>
+      </button>
+      <button id="album" aria-haspopup="dialog" title="幸運星圖鑑">
+        <svg viewBox="0 0 24 24">
+          <path
+            fill="#ffbe27"
+            stroke="#ba7009"
+            d="m12 2 3 6 7 1-5 5 1.2 7L12 18l-6.2 3L7 14 2 9l7-1z"
+          />
+        </svg>
+        <span id="albumLabel">0 / 15</span>
+      </button>
+    </div>
   </header>
+
   <button id="star" hidden aria-label="收集幸運星">★</button>
   <output id="notice" hidden></output>
   <dialog id="book" aria-labelledby="bookTitle">
@@ -127,10 +79,24 @@
   </dialog>
 
   <aside>
-    <button id="follow">跟拍特技</button>
-    <button id="start">登頂敲鈴挑戰</button
-    ><button id="hide">隱藏介面 H</button>
+    <button id="start">
+      <svg viewBox="0 0 24 24">
+        <path d="M6 10a6 6 0 0 1 12 0q0 5 3 7H3q3-2 3-7M10 20q2 3 4 0M12 2v2" />
+      </svg>
+      <span>敲鈴挑戰</span>
+    </button>
+    <button
+      id="hide"
+      title="隱藏介面（H）"
+      aria-label="隱藏介面，雙擊或按 H 恢復"
+    >
+      <svg viewBox="0 0 24 24">
+        <path d="M3 3l18 18M9 5.5Q16 3 22 12l-3 4M6 7Q3 9 2 12q6 10 15 6M10 10a3 3 0 0 0 4 4" />
+      </svg>
+    </button>
   </aside>
+  <div id="restoreHint" role="status" hidden>雙擊畫面或按 H 恢復介面</div>
+
   <button hidden id="bellTarget" aria-label="敲山頂的鈴"></button>
   <dialog id="handoff" aria-labelledby="turnTitle">
     <small>STAIR LOOP　 /　 2P</small>
@@ -170,15 +136,44 @@
       <button id="next">下一隻 →</button><button id="back">返回全景</button>
     </div>
   </section>
-  <nav>
-    <button id="pause">Ⅱ　暫停</button
-    ><button id="minus" aria-label="減少">−</button><span id="count"></span
-    ><button id="plus" aria-label="增加">＋</button
-    ><button id="view">切換視角</button>
-    <label
-      >速度<input id="speed" type="range" min="30" max="220" value="100"
-    /></label>
-    <label>亂數<input id="variation" type="range" value="60" /></label>
+  <nav aria-label="沙盒控制">
+    <div class="playback">
+      <button id="pause" aria-label="暫停" title="暫停">
+        <svg viewBox="0 0 24 24">
+          <path class="pauseIcon" stroke-width="4.5" d="M8 6v12m8-12v12" />
+          <path class="playIcon" fill="currentColor" d="M6 4v16l13-8z" />
+        </svg>
+      </button>
+      <div class="flock">
+        <button id="minus" aria-label="減少企鵝">−</button>
+        <span id="count"></span>
+        <button id="plus" aria-label="增加企鵝">＋</button>
+      </div>
+      <button id="view" title="切換視角">
+        <svg viewBox="0 0 24 24">
+          <path d="m3 8 4 0 2-3h6l2 3h4v12H3z" />
+          <circle cx="12" cy="13.5" r="3.5" /></svg
+        >視角
+      </button>
+      <button id="follow" title="跟拍企鵝並預約特技">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="7.5" />
+          <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+          <circle cx="12" cy="12" r="1.5" /></svg
+        >跟拍
+      </button>
+    </div>
+    <div class="tune">
+      <label for="speed"
+        >速度 <output id="speedValue" for="speed"></output
+        ><input id="speed" type="range" min="30" max="220" value="100"
+      /></label>
+      <label for="variation"
+        >亂數 <output id="variationValue" for="variation"></output
+        ><input id="variation" type="range" value="60"
+      /></label>
+    </div>
   </nav>
+
   <script type="module" src="/src/stair-loop/main.ts"></script>
 </html>

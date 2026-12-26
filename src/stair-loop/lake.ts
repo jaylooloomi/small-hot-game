@@ -132,7 +132,12 @@ export function createLake(
   if (preset) mode = ["day", "sunset", "night"].indexOf(preset);
   const button = document.getElementById("weather")!;
   function label() {
-    button.textContent = ["自動日夜", "晴日", "夕照", "雪夜"][mode + 1] + "  ↻";
+    button.querySelector("span")!.textContent = [
+      "自動日夜",
+      "晴日",
+      "夕照",
+      "雪夜",
+    ][mode + 1];
   }
   button.onclick = () => {
     mode = ((mode + 2) % 4) - 1;
