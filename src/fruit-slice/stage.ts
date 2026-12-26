@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LEVELS } from './quality';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { SeededRng } from '../engine/prng';
 
@@ -78,7 +79,7 @@ function addBoard(scene: THREE.Scene, rng: SeededRng): void {
   scene.add(slot);
 }
 
-function addGrass(scene: THREE.Scene, rng: SeededRng, count: number): void {
+function addGrass(scene: THREE.Scene, rng: SeededRng, count: number): THREE.InstancedMesh {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 40), new THREE.MeshStandardMaterial({ color: 0x2a5210, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = GROUND_Y - 0.1;
@@ -135,6 +136,7 @@ function addGrass(scene: THREE.Scene, rng: SeededRng, count: number): void {
   }
   petals.frustumCulled = hearts.frustumCulled = false;
   scene.add(petals, hearts);
+  return grass;
 }
 
 /** 刀刃沿 -z、刀鋒在 y=0；原點位於刀身中央。 */
@@ -186,6 +188,7 @@ export interface Stage {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   resize(): void;
+  setQuality(level: number): void;
   /** 落刀震動，power 約 0–1 */
   shake(power: number): void;
   /** push：0 為全景、1 為特寫；特寫距離依 focus.width（散落寬度）計算 */
@@ -217,7 +220,8 @@ export function createStage(host: HTMLElement, rng: SeededRng): Stage {
   rim.position.set(5, 5, -7);
   scene.add(key, rim);
 
-  addGrass(scene, rng, mobile ? 20000 : 38000);
+  const grassTotal = mobile ? 20000 : 38000;
+  const grass = addGrass(scene, rng, grassTotal);
   addBoard(scene, rng);
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
@@ -226,16 +230,25 @@ export function createStage(host: HTMLElement, rng: SeededRng): Stage {
   let distance = 11;
   let shift = 0;
   let trauma = 0;
+  let quality: (typeof LEVELS)[number] = LEVELS[0];
   let lastTime = 0;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
     renderer,
     scene,
     camera,
+    setQuality(level) {
+      quality = LEVELS[level];
+      grass.count = Math.round(grassTotal * quality.grass);
+      key.shadow.mapSize.setScalar((mobile ? 1024 : 2048) * quality.shadow);
+      key.shadow.map?.dispose();
+      key.shadow.map = null;
+      this.resize();
+    },
     resize() {
       const w = host.clientWidth || innerWidth;
       const h = host.clientHeight || innerHeight;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2));
+      renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? 1.75 : 2) * quality.scale);
       renderer.setSize(w, h);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();

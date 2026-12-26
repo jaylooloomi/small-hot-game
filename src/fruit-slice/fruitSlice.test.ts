@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SeededRng } from '../engine/prng';
 import { FRUITS } from './catalog';
 import { dailyId, duelUrl, makePuzzles, makeTargets, parseDuel, rankTitle, ratioText, scoreShot, shareText, SHOTS, smallerShare, verdict } from './challenge';
+import { LEVELS, QualityGovernor } from './quality';
 import { loadProgress, recordFruit, saveProgress } from './progress';
 import { FruitBag, planRound } from './director';
 import { buildFruit, soupBounds } from './fruitMesh';
@@ -141,5 +142,31 @@ describe('圖鑑存檔', () => {
       data.set('fruit_slice_v1', bad);
       expect(loadProgress(store)).toEqual({ seen: {}, gold: {}, best: 0, daily: { id: 0, score: 0 } });
     }
+  });
+});
+
+describe('自動畫質', () => {
+  /** frame(level) 模擬裝置在該畫質下的每幀毫秒數 */
+  const run = (frame: (level: number) => number, frames = 3000) => {
+    const g = new QualityGovernor();
+    const changes: number[] = [];
+    for (let i = 0; i < frames; i++) {
+      const next = g.sample(frame(g.level));
+      if (next !== null) changes.push(next);
+    }
+    return changes;
+  };
+  it('順的裝置不動；慢的裝置逐級降到夠順為止', () => {
+    expect(run(() => 16.7)).toEqual([]);
+    expect(run((l) => [32, 18, 14][l])).toEqual([1]);
+    expect(run((l) => [60, 40, 28][l])).toEqual([1, LEVELS.length - 1]);
+  });
+  it('鎖 30 FPS 的裝置：降了沒用就還原，不再反覆切換', () => {
+    expect(run(() => 33.3)).toEqual([1, 0]);
+  });
+  it('偶發卡頓與切換分頁不會觸發降級', () => {
+    let i = 0;
+    expect(run(() => (++i % 20 === 0 ? 200 : 16.7))).toEqual([]);
+    expect(run(() => 5000)).toEqual([]);
   });
 });

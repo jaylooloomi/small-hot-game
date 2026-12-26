@@ -4,6 +4,7 @@ import { generateSeed } from '../engine/prng';
 import { SliceAudio } from './audio';
 import { FRUITS } from './catalog';
 import { dailyId, duelUrl, MAX_SCORE, parseDuel, rankTitle, ratioText, shareText, SHOTS, TIME_LIMIT, verdict, type Shot } from './challenge';
+import { QualityGovernor } from './quality';
 import { loadProgress, recordFruit, saveProgress } from './progress';
 import { FruitSandbox } from './sandbox';
 
@@ -282,8 +283,11 @@ async function start(): Promise<void> {
     });
   };
   if (params.get('debug') === '1') Object.assign(window, { fruitOverlay: updateOverlay });
+  const governor = new QualityGovernor();
   let last = performance.now();
   const frame = (now: number) => {
+    const level = governor.sample(now - last);
+    if (level !== null) box.stage.setQuality(level);
     box.update((now - last) / 1000);
     last = now;
     box.render();

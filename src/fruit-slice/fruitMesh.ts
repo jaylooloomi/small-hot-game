@@ -458,6 +458,9 @@ function createMaterial(kind: FruitKind, seed: number, radMap: THREE.DataTexture
           vec2 dh = vec2(dFdx(surf.h), dFdy(surf.h));
           float slope = length(dh) / max(length(sx) + length(sy), 1e-6);
           dh *= .75 / (1. + slope * 1.6);
+          // 一個像素橫跨多少果肉：越大代表紋理越細，差分只剩雜訊
+          float texel = length(fwidth(vP));
+          dh *= mix(1., vPart > .5 && vPart < 1.5 ? .08 : .45, smoothstep(.007, .026, texel));
           vec3 g = sign(det) * (dh.x * r1 + dh.y * r2);
           normal = normalize(abs(det) * normal - g);
         }`)
