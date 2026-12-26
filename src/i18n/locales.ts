@@ -148,7 +148,7 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
           badge: '結局 #3 堅壁清野',
         },
         balcony_timeout: {
-          emoji: '🪟',
+          emoji: '🌇',
           title: '陽台反省中！',
           desc: '你被請到陽台冷靜，只好隔著玻璃窗瞪著屋內的主人。',
           badge: '結局 #4 陽台反省',
@@ -343,7 +343,7 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
           badge: 'Ending #3 Empty Desk',
         },
         balcony_timeout: {
-          emoji: '🪟',
+          emoji: '🌇',
           title: 'BALCONY TIMEOUT!',
           desc: 'Banished outside, glaring furiously through the sliding glass door.',
           badge: 'Ending #4 Balcony',
@@ -538,7 +538,7 @@ export const LOCALES: Record<Locale, Record<SkinId, SkinLocaleCopy>> = {
           badge: 'ED #3 完全撤去',
         },
         balcony_timeout: {
-          emoji: '🪟',
+          emoji: '🌇',
           title: 'ベランダで反省中！',
           desc: 'ベランダに出され、ガラス越しに飼い主を睨みつけている。',
           badge: 'ED #4 ベランダ反省',

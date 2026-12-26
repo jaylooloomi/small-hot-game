@@ -18,6 +18,21 @@ export interface SkinCountryBenchmark {
 
 export type PettingStyle = 'mochi_cheeks' | 'back_ruffle' | 'belly_huff';
 
+export type QualityTier = 'high' | 'medium' | 'low';
+
+export interface SceneMetrics {
+  fps: number;
+  frameTimeMs: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  pixelRatio: number;
+  qualityTier: QualityTier;
+  jsHeapMB: number | null;
+  ready: boolean;
+}
+
 export interface GameSceneAdapter {
   render(dtSec: number, snapshot: EngineSnapshot): void;
   launchCompletedItem(itemId: string): void;
@@ -34,6 +49,8 @@ export interface GameSceneAdapter {
   } | null;
   clearFallingFX(): void;
   setRoomTheme?(room: 'studio' | 'girls', time: 'day' | 'sunset' | 'night'): void;
+  setQualityTier?(tier: QualityTier): void;
+  getQualityTier?(): QualityTier;
   dispose(): void;
 }
 

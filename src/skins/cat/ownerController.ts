@@ -35,8 +35,6 @@ export class RealisticOwnerController {
   private bodyMaterials: THREE.MeshPhysicalMaterial[] = [];
   private bones = new Map<string, THREE.Bone>();
   private baseQuats = new Map<string, THREE.Quaternion>();
-  private warnArcsGroup = new THREE.Group();
-  private warnArcMats: THREE.MeshBasicMaterial[] = [];
   private time = 0;
   private turnAmount = 0;
   private stretchAmount = 0;
@@ -75,31 +73,20 @@ export class RealisticOwnerController {
 
     this.root = normalizeModelToHeight(this.model, 1.74);
     this.root.name = 'RealisticOwnerCharacter';
-
-    this.buildWarningArcs();
   }
 
-  private buildWarningArcs(): void {
-    this.warnArcsGroup.position.set(0.18, 1.56, 0.02);
-    for (let i = 0; i < 2; i++) {
-      const r = 0.045 + i * 0.032;
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xffc857,
-        transparent: true,
-        opacity: 0,
-        side: THREE.DoubleSide,
-        depthTest: false,
-      });
-      this.warnArcMats.push(mat);
-      const arc = new THREE.Mesh(
-        new THREE.TorusGeometry(r, 0.0055, 8, 24, Math.PI * 0.62),
-        mat
-      );
-      arc.rotation.z = Math.PI * 0.69;
-      arc.position.x = i * 0.022;
-      this.warnArcsGroup.add(arc);
+  /** Returns world position next to owner's turning left ear for Scene 03 glowing amber `<<` chevrons! */
+  getWarningEarWorldPos(out: THREE.Vector3): THREE.Vector3 {
+    const head = this.bones.get('Head');
+    if (head) {
+      this.root.updateMatrixWorld(true);
+      head.getWorldPosition(out);
+      out.x -= 0.145;
+      out.y += 0.055;
+      out.z += 0.04;
+      return out;
     }
-    this.root.add(this.warnArcsGroup);
+    return out.set(this.root.position.x - 0.145, 1.38, this.root.position.z + 0.04);
   }
 
   private poseBoneInRootSpace(name: string, eulerX: number, eulerY: number, eulerZ: number): void {
@@ -458,16 +445,5 @@ export class RealisticOwnerController {
       this.orientHandInWorldSpace('LeftHand', leftFinger, leftPalm, approach);
       this.orientHandInWorldSpace('RightHand', rightFinger, rightPalm, approach);
     }
-
-    // Glowing golden `((` warning arcs beside head during tell / turning
-    const showArcs = isTell || isTurning;
-    const pulse = 0.72 + Math.sin(this.time * 22) * 0.28;
-    const arcColor = isLook || isCaught ? 0xff4d4d : 0xffc857;
-    for (let i = 0; i < this.warnArcMats.length; i++) {
-      const targetOp = showArcs ? (0.92 - i * 0.2) * pulse : 0;
-      this.warnArcMats[i].color.setHex(arcColor);
-      this.warnArcMats[i].opacity += (targetOp - this.warnArcMats[i].opacity) * Math.min(1, dt * 18);
-    }
-    this.warnArcsGroup.scale.setScalar(0.92 + Math.sin(this.time * 18) * 0.1);
   }
 }

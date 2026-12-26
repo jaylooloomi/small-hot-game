@@ -25,6 +25,8 @@ import {
   GameSceneAdapter,
   GameSkinDefinition,
   PettingStyle,
+  QualityTier,
+  SceneMetrics,
   SkinItemVisual,
 } from './skins/types';
 import { trackEvent } from './ui/analytics';
@@ -44,6 +46,24 @@ const LOCALE_LABELS: Record<Locale, string> = {
 };
 
 const TIME_ORDER: TimeOfDay[] = ['day', 'sunset', 'night'];
+const QUALITY_ORDER: QualityTier[] = ['high', 'medium', 'low'];
+const QUALITY_SHORT: Record<QualityTier, string> = {
+  high: 'HD',
+  medium: 'MD',
+  low: 'LD',
+};
+
+const ENDING_SVG_ICONS: Record<string, string> = {
+  perfect_escape: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+  caught_red_pawed: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/></svg>`,
+  viral_star: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/><polygon points="10 8 15 11 10 14 10 8" fill="currentColor" stroke="none"/></svg>`,
+  empty_desk: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+  balcony_timeout: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/><path d="M3 12h18"/><circle cx="8" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></svg>`,
+  revenge_can: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.66 3.13 3 7 3s7-1.34 7-3V6"/><path d="M5 12c0 1.66 3.13 3 7 3s7-1.34 7-3"/></svg>`,
+  secret_cat: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/></svg>`,
+  teacher_eats: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><path d="M8 15c1.2 1.2 2.5 1.8 4 1.8s2.8-.6 4-1.8"/></svg>`,
+  called_on: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>`,
+};
 
 const SVG_ICONS = {
   studio: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9 21v-6h6v6"/></svg>`,
@@ -111,8 +131,11 @@ class DontLookBackApp {
   private actionHintEl!: HTMLElement;
   private btnRoomEl!: HTMLButtonElement;
   private btnTimeEl!: HTMLButtonElement;
+  private btnQualityEl!: HTMLButtonElement;
   private btnMuteEl!: HTMLButtonElement;
   private btnLangEl!: HTMLButtonElement;
+  private debugOverlayEl: HTMLElement | null = null;
+  private debugEnabled = false;
   private themePickerEl!: HTMLElement;
   private startOverlayEl!: HTMLElement;
   private resultOverlayEl!: HTMLElement;
@@ -144,9 +167,21 @@ class DontLookBackApp {
     this.mountUI();
     this.bindInputs();
     this.applyRoomTheme(this.roomTheme.room, this.roomTheme.time, false);
+    this.syncQualityControl();
     this.renderLocalizedStaticCopy();
     this.syncHud(this.engine.getSnapshot());
     requestAnimationFrame((t) => this.loop(t));
+  }
+
+  private syncQualityControl(): void {
+    const isCat = this.skin.id === 'cat' && Boolean(this.scene.getQualityTier);
+    this.btnQualityEl.style.display = isCat ? '' : 'none';
+    if (isCat && this.scene.getQualityTier) {
+      const q = this.scene.getQualityTier();
+      this.btnQualityEl.textContent = QUALITY_SHORT[q];
+      this.btnQualityEl.dataset.quality = q;
+      this.btnQualityEl.title = `Quality: ${q.toUpperCase()}`;
+    }
   }
 
   private applyRoomTheme(room: RoomStyle, time: TimeOfDay, persist = true): void {
@@ -206,6 +241,7 @@ class DontLookBackApp {
     this.finishPettingShow(true);
     this.lastPettingSummary = null;
     this.applyRoomTheme(this.roomTheme.room, this.roomTheme.time, false);
+    this.syncQualityControl();
     this.renderLocalizedStaticCopy();
     this.syncHud(this.engine.getSnapshot());
   }
@@ -232,6 +268,7 @@ class DontLookBackApp {
           <div class="top-controls">
             <button type="button" class="icon-btn" id="btn-room-toggle" aria-label="Switch Room Style">${SVG_ICONS.studio}</button>
             <button type="button" class="icon-btn" id="btn-time-toggle" aria-label="Switch Time of Day">${SVG_ICONS.sunset}</button>
+            <button type="button" class="icon-btn icon-btn-quality" id="btn-quality" aria-label="Switch Graphics Quality">HD</button>
             <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Sound">${SVG_ICONS.soundOn}</button>
             <button type="button" class="icon-btn icon-btn-lang" id="btn-lang" aria-label="Switch Language"></button>
           </div>
@@ -347,8 +384,20 @@ class DontLookBackApp {
     this.actionHintEl = document.getElementById('hud-action-hint')!;
     this.btnRoomEl = document.getElementById('btn-room-toggle') as HTMLButtonElement;
     this.btnTimeEl = document.getElementById('btn-time-toggle') as HTMLButtonElement;
+    this.btnQualityEl = document.getElementById('btn-quality') as HTMLButtonElement;
     this.btnMuteEl = document.getElementById('btn-mute') as HTMLButtonElement;
     this.btnLangEl = document.getElementById('btn-lang') as HTMLButtonElement;
+
+    this.debugEnabled =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('debug') === '1';
+    if (this.debugEnabled) {
+      const dbg = document.createElement('div');
+      dbg.className = 'debug-metrics-pill';
+      dbg.id = 'debug-metrics-pill';
+      this.uiLayer.appendChild(dbg);
+      this.debugOverlayEl = dbg;
+    }
     this.themePickerEl = document.getElementById('theme-picker')!;
     this.startOverlayEl = document.getElementById('start-overlay')!;
     this.resultOverlayEl = document.getElementById('result-overlay')!;
@@ -393,6 +442,15 @@ class DontLookBackApp {
       const idx = TIME_ORDER.indexOf(this.roomTheme.time);
       const nextTime = TIME_ORDER[(idx + 1) % TIME_ORDER.length];
       this.applyRoomTheme(this.roomTheme.room, nextTime);
+    });
+
+    this.btnQualityEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!this.scene.getQualityTier || !this.scene.setQualityTier) return;
+      const cur = this.scene.getQualityTier();
+      const next = QUALITY_ORDER[(QUALITY_ORDER.indexOf(cur) + 1) % QUALITY_ORDER.length];
+      this.scene.setQualityTier(next);
+      this.syncQualityControl();
     });
 
     this.themePickerEl.addEventListener('click', (e) => {
@@ -678,10 +736,23 @@ class DontLookBackApp {
     }
 
     const sec = (snap.remainingMs / 1000).toFixed(1);
-    this.hudTimerEl.textContent = sec;
+    const isPlayingWarn =
+      snap.status === 'playing' &&
+      (snap.watcherState === 'tell' || snap.watcherState === 'turning');
+    const isPlayingLook = snap.status === 'playing' && snap.watcherState === 'look';
+    this.hudTimerEl.textContent = isPlayingWarn ? `⚠ ${sec}` : sec;
     const isUrgent = snap.status === 'playing' && snap.remainingMs <= 20_000;
-    this.hudTimerEl.classList.toggle('is-urgent', isUrgent);
+    this.hudTimerEl.classList.toggle('is-urgent', isUrgent && !isPlayingWarn && !isPlayingLook);
+    this.hudTimerEl.classList.toggle('is-warning', isPlayingWarn);
+    this.hudTimerEl.classList.toggle('is-looking', isPlayingLook);
     this.hudPhaseEl.classList.toggle('visible', isUrgent);
+
+    if (this.debugEnabled && this.debugOverlayEl) {
+      const m = (window as unknown as { __SCENE_METRICS__?: SceneMetrics }).__SCENE_METRICS__;
+      if (m) {
+        this.debugOverlayEl.textContent = `${m.qualityTier.toUpperCase()} · ${m.fps} FPS · DC ${m.drawCalls} · ${(m.triangles / 1000).toFixed(0)}k tri${m.jsHeapMB !== null ? ` · ${m.jsHeapMB}MB` : ''}`;
+      }
+    }
 
     // Optional trigger bar (e.g. chewing noise in Snack Sneak)
     if (this.skin.engineConfig.triggerBar?.enabled) {
@@ -992,10 +1063,13 @@ class DontLookBackApp {
       `
       : '';
 
+    const endingKey = escaped ? 'perfect_escape' : (snap.failEndingId ?? 'caught_red_pawed');
+    const endingAvatarHtml = ENDING_SVG_ICONS[endingKey] ?? endingEmoji;
+
     modal.innerHTML = `
       ${polaroidHtml}
       <div class="result-header">
-        <div class="ending-avatar ${escaped ? 'is-escaped' : ''}">${endingEmoji}</div>
+        <div class="ending-avatar ${escaped ? 'is-escaped' : ''}">${endingAvatarHtml}</div>
         <div class="ending-meta">
           <div class="ending-tag-row">
             <span class="ending-kicker ${escaped ? 'is-escaped' : ''}">${endingKicker}</span>

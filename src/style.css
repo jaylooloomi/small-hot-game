@@ -213,11 +213,57 @@ body,
   transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
+.timer-pill.is-warning {
+  background: rgba(180, 96, 8, 0.88);
+  border: 1.5px solid #ffd166;
+  color: #fff6d6;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  animation: timerBounce 0.42s ease-in-out infinite alternate;
+}
+
+.timer-pill.is-looking {
+  background: rgba(185, 28, 28, 0.9);
+  border: 1.5px solid #fca5a5;
+  color: #fff;
+  box-shadow: 0 0 22px rgba(230, 57, 70, 0.65);
+}
+
 .timer-pill.is-urgent {
   background: rgba(185, 28, 28, 0.86);
   border-color: rgba(254, 202, 202, 0.65);
   color: #fff;
   animation: timerBounce 0.6s ease-in-out infinite alternate;
+}
+
+.icon-btn-quality[data-quality='high'] {
+  color: #ffd166;
+  border-color: rgba(255, 209, 102, 0.42);
+}
+
+.icon-btn-quality[data-quality='medium'] {
+  color: #7dd3fc;
+  border-color: rgba(125, 211, 252, 0.42);
+}
+
+.icon-btn-quality[data-quality='low'] {
+  color: #86efac;
+  border-color: rgba(134, 239, 172, 0.42);
+}
+
+.debug-metrics-pill {
+  position: fixed;
+  left: 14px;
+  top: 86px;
+  z-index: 60;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(10, 14, 18, 0.84);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  color: #bae6fd;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 @keyframes timerBounce {
@@ -896,16 +942,18 @@ body,
   border-radius: 50%;
   background: rgba(242, 122, 61, 0.16);
   border: 2px solid rgba(255, 168, 108, 0.75);
+  color: #ffb878;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
+  font-size: 26px;
   flex-shrink: 0;
 }
 
 .ending-avatar.is-escaped {
-  border-color: #2dd4bf;
   background: rgba(45, 212, 191, 0.16);
+  border-color: rgba(45, 212, 191, 0.78);
+  color: #5eead4;
 }
 
 .ending-meta {
