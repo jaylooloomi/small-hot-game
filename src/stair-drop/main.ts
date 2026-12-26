@@ -378,9 +378,8 @@ class StairDropApp {
     this.bot2 = this.demo && two ? new Autopilot(seed ^ 0x2f6e2b1, SKILLS.demo) : null;
     this.hintLeft = this.hintRight = false;
     this.setMode('playing');
-    this.audio.setMood(0, 1);
     this.audio.resume();
-    this.audio.startMusic();
+    this.audio.startMusic(two);
   }
 
   private pause(auto: boolean): void {
@@ -727,7 +726,7 @@ class StairDropApp {
         break;
       case 'theme':
         a.themeUp();
-        a.setMood(e.index, 1 + Math.min(0.32, e.floor * 0.0022));
+        a.setMood(e.index);
         this.banner(c.themes[e.index], c.themeLine[e.index]);
         break;
       case 'over':

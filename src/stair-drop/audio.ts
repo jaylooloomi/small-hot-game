@@ -1,44 +1,5 @@
-/**
- * 全部以 Web Audio 即時合成，無外部音檔。
- * 配樂旋律：貝多芬《給愛麗絲》WoO 59（公版），節奏與編排為本專案原創。
- */
-const N: Record<string, number> = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
-
-function hz(note: string): number {
-  const oct = Number(note.slice(-1));
-  return 440 * 2 ** ((N[note.slice(0, -1)] + (oct + 1) * 12 - 69) / 12);
-}
-
-const bar = (s: string) => s.split(' ');
-
-const M1 = bar('E5 D#5 E5 B4 D5 C5');
-const M2 = bar('A4 . . C4 E4 A4');
-const M3 = bar('B4 . . E4 G#4 B4');
-const M4 = bar('C5 . . E4 E5 D#5');
-const M7 = bar('B4 . . E4 C5 B4');
-const M8 = bar('A4 . . . E5 D#5');
-const M8b = bar('A4 . . B4 C5 D5');
-const REST = bar('. . . . . .');
-
-/** [旋律, 低音根音, 和弦] 每小節 6 個十六分音符 */
-const SONG: [string[], string, string[]][] = [
-  [M1, 'E2', ['E3', 'B3']], [M2, 'A2', ['E3', 'A3']], [M3, 'E2', ['E3', 'G#3']], [M4, 'A2', ['E3', 'A3']],
-  [M1, 'E2', ['E3', 'B3']], [M2, 'A2', ['E3', 'A3']], [M7, 'E2', ['E3', 'G#3']], [M8b, 'A2', ['E3', 'A3']],
-  [bar('E5 . . G4 F5 E5'), 'C3', ['G3', 'C4']], [bar('D5 . . F4 E5 D5'), 'G2', ['G3', 'B3']],
-  [bar('C5 . . E4 D5 C5'), 'A2', ['E3', 'A3']], [bar('B4 . . E4 E5 D#5'), 'E2', ['E3', 'G#3']],
-  [M1, 'E2', ['E3', 'B3']], [M2, 'A2', ['E3', 'A3']], [M7, 'E2', ['E3', 'G#3']], [M8, 'A2', ['E3', 'A3']],
-  // 間奏：只剩節奏與低音，讓耳朵休息
-  [REST, 'A2', ['E3', 'C4']], [bar('. . . A5 . E5'), 'A2', ['E3', 'C4']], [REST, 'F2', ['F3', 'C4']], [bar('. . . A5 . F5'), 'F2', ['F3', 'C4']],
-  [REST, 'C3', ['G3', 'E4']], [bar('. . . G5 . E5'), 'C3', ['G3', 'E4']], [REST, 'E2', ['G#3', 'D4']], [bar('. . . . E5 D#5'), 'E2', ['G#3', 'D4']],
-];
-
-const LEAD: { type: OscillatorType; cut: number; gain: number }[] = [
-  { type: 'square', cut: 2400, gain: 0.075 },
-  { type: 'square', cut: 3600, gain: 0.075 },
-  { type: 'triangle', cut: 5000, gain: 0.15 },
-  { type: 'sawtooth', cut: 1500, gain: 0.085 },
-  { type: 'triangle', cut: 2600, gain: 0.16 },
-];
+const TRACKS = ['apartment', 'market', 'mall', 'garage', 'spring'];
+type Loop = { source: AudioBufferSourceNode; gain: GainNode };
 
 const MUTE_KEY = 'stairdrop_muted';
 
@@ -48,11 +9,11 @@ export class StairDropAudio {
   private music!: GainNode;
   private sfx!: GainNode;
   private noise!: AudioBuffer;
-  private timer: number | null = null;
-  private step = 0;
-  private nextAt = 0;
-  private theme = 0;
-  private tempo = 1;
+  private buffers = new Map<string, Promise<AudioBuffer>>();
+  private score?: Loop;
+  private street?: Loop;
+  private revision = 0;
+  private playing = false;
   muted = false;
   /** 遊戲暫停中：只有 resume() 能解除，其他按鈕的 unlock() 不行 */
   private held = false;
@@ -250,53 +211,77 @@ export class StairDropAudio {
   }
 
   // ---------- 配樂 ----------
-  startMusic(): void {
+  startMusic(duel = false): void {
     this.stopMusic();
-    this.step = 0;
-    this.nextAt = 0;
-    this.timer = window.setInterval(() => this.schedule(), 40);
+    this.playing = true;
+    // 雙人開場採用試聽票選最高的追逐曲。
+    this.setMood(0, duel);
   }
 
   stopMusic(): void {
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
+    this.playing = false;
+    this.revision++;
+    this.fade(this.score, 0.12);
+    this.fade(this.street, 0.12);
+    this.score = this.street = undefined;
   }
 
-  setMood(theme: number, tempo: number): void {
-    this.theme = theme;
-    this.tempo = tempo;
-  }
-
-  private schedule(): void {
-    if (!this.ready) return;
-    const now = (this.ctx as AudioContext).currentTime;
-    if (this.nextAt < now) this.nextAt = now + 0.05;
-    while (this.nextAt < now + 0.14) {
-      this.playStep(this.nextAt - now);
-      this.nextAt += 0.132 / this.tempo;
-      this.step = (this.step + 1) % (SONG.length * 6);
+  setMood(theme: number, duelOpening = false): void {
+    if (!this.playing || !this.ctx) return;
+    const revision = ++this.revision;
+    void this.swap('score', duelOpening ? 'garage' : TRACKS[theme], revision);
+    if (theme < 2) {
+      if (!this.street) void this.swap('street', 'alley', revision);
+    } else {
+      this.fade(this.street, 0.8);
+      this.street = undefined;
     }
   }
 
-  private playStep(at: number): void {
-    const [mel, bass, chord] = SONG[Math.floor(this.step / 6)];
-    const k = this.step % 6;
-    const lead = LEAD[this.theme];
-    const n = mel[k];
-    if (n !== '.') {
-      this.tone(hz(n) * 2, 0.24, lead.type, lead.gain, at, undefined, this.music, lead.cut);
-      this.tone(hz(n) * 2.005, 0.2, 'sine', 0.05, at, undefined, this.music);
+  private fade(loop: Loop | undefined, seconds: number): void {
+    if (!loop || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const volume = loop.gain.gain;
+    const current = volume.value;
+    volume.cancelScheduledValues(now);
+    volume.setValueAtTime(current, now);
+    volume.linearRampToValueAtTime(0, now + seconds);
+    loop.source.stop(now + seconds);
+  }
+
+  private async swap(layer: 'score' | 'street', name: string, revision: number): Promise<void> {
+    const ctx = this.ctx!;
+    let pending = this.buffers.get(name);
+    if (!pending) {
+      pending = fetch(`${import.meta.env.BASE_URL}stair-drop/audio/${name}.mp3`)
+        .then(response => {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.arrayBuffer();
+        })
+        .then(data => ctx.decodeAudioData(data));
+      this.buffers.set(name, pending);
     }
-    if (k === 0) {
-      this.tone(hz(bass), 0.26, 'triangle', 0.26, at, undefined, this.music);
-      this.tone(130, 0.12, 'sine', 0.34, at, 45, this.music);
+    let buffer: AudioBuffer;
+    try {
+      buffer = await pending;
+    } catch {
+      // 網路失敗時保留音效與上一首，下一局再試。
+      if (this.buffers.get(name) === pending) this.buffers.delete(name);
+      return;
     }
-    if (k === 4) this.tone(hz(bass) * 1.5, 0.14, 'triangle', 0.16, at, undefined, this.music);
-    if (k === 3) {
-      this.hit(0.1, 0.15, 1900, 0.7, at, 'bandpass', this.music);
-      for (const c of chord) this.tone(hz(c), 0.13, 'square', 0.028, at, undefined, this.music, 1600);
-    }
-    if (k % 2 === 0) this.hit(0.03, 0.07, 7500, 0.8, at, 'highpass', this.music);
+    if (revision !== this.revision) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = ctx.createGain();
+    source.connect(gain).connect(this.music);
+    const seconds = this[layer] ? 0.8 : 0.16;
+    const level = layer === 'street' ? 0.07 : name === 'apartment' ? 0.48 : 0.58;
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(level, ctx.currentTime + seconds);
+    this.fade(this[layer], seconds);
+    this[layer] = { source, gain };
+    source.start();
   }
 
   suspend(): void {
